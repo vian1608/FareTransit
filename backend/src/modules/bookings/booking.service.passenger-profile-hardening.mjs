@@ -77,15 +77,15 @@ if (!bookingService.__fareTransitPassengerProfileHardening) {
   const coreDetails = bookingService.getDetailsByCodeOrId?.bind(bookingService);
 
   if (coreCreate) {
-    bookingService.create = async (payload = {}) => {
-      const result = await coreCreate(payload);
+    bookingService.create = async (payload = {}, options = {}) => {
+      const result = await coreCreate(payload, options);
       const bookingId = result?.id || result?.booking?.id;
       const passengers = Array.isArray(payload.passengers)
         ? payload.passengers
         : (() => {
             try { return JSON.parse(payload.passengers || '[]'); } catch { return []; }
           })();
-      if (!bookingId || !passengers.length) return result;
+      if (!bookingId || !passengers.length || options.adminCreate || result?.idempotentReused) return result; // Admin profile fields are saved with the initial traveller row.
       try {
         return await persistProfiles(bookingId, passengers, result);
       } catch (error) {

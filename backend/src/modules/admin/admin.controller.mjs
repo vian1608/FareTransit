@@ -1,5 +1,6 @@
 import adminService from './admin.service.mjs';
 import bookingService from '../bookings/booking.service.mjs';
+import { normalizeAdminPassengers } from '../bookings/primary-passenger.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import bookingMapper from '../bookings/booking.mapper.mjs';
 import { BOOKING_STATUSES, PAYMENT_OPERATIONAL_STATES } from '../bookings/booking.constants.mjs';
@@ -18,7 +19,9 @@ import { emailRendererService } from '../emails/email-renderer.service.mjs';
 export const adminController = {
   createBooking: async (req, res, next) => {
     try {
-      const payload = req.body;
+      const input = req.body || {};
+      const rows = normalizeAdminPassengers(input.passengers, input.primaryPassengerIndex, input.actionType === 'create_draft');
+      const payload = { ...input, passengers: rows, primaryPassengerIndex: rows.findIndex(p => p.is_primary) };
       const result = await bookingService.create(payload, { adminCreate: true });
 
       const booking = result?.booking || result;

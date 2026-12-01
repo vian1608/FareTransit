@@ -97,7 +97,7 @@ export const bookingService = {
         travellers = await bookingRepository.insertTravellers(
           passengerList.map((p, index) => ({
             booking_id: booking.id,
-            ...(adminCreate ? { passenger_sequence: index + 1, is_primary: p.is_primary === true } : {}),
+            ...(adminCreate ? { passenger_sequence: index + 1, is_primary: p.is_primary === true, suffix: p.suffix || null, loyalty_program: p.loyaltyProgram || p.loyalty_program || null, frequent_flyer_number: p.frequentFlyerNumber || p.frequent_flyer_number || null, known_traveler_number: p.knownTravelerNumber || p.known_traveler_number || null, redress_number: p.redressNumber || p.redress_number || null } : {}),
             role: (p.role || 'adult').toLowerCase(),
             title: p.title || null,
             first_name: p.firstName || '',
