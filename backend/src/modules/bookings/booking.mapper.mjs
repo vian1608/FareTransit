@@ -1,4 +1,5 @@
 import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
+import { orderedPrimaryPassengers } from './primary-passenger.mjs';
 
 export function resolvePositiveAmount(...values) {
   for (const value of values) {
@@ -100,6 +101,7 @@ export const bookingMapper = {
   toCanonicalModel: (booking, travellers = [], contacts = [], flights = [], payments = [], paymentMethod = null) => {
     if (!booking) return null;
 
+    travellers = orderedPrimaryPassengers(travellers, booking.passenger_name);
     const contact = contacts[0] || {};
     const paymentRecord = payments[0] || {};
     const pm = paymentMethod || {};
@@ -220,6 +222,8 @@ export const bookingMapper = {
       travellers: travellers.map(t => ({
         id: t.id,
         role: t.role,
+        is_primary: t.is_primary,
+        passenger_sequence: t.passenger_sequence,
         title: t.title,
         firstName: t.first_name,
         middleName: t.middle_name,

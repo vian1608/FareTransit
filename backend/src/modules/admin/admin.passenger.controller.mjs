@@ -2,6 +2,7 @@ import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import logger from '../../config/logger.mjs';
 import adminService from './admin.service.mjs';
+import { eligiblePrimaryPassenger } from '../bookings/primary-passenger.mjs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,6 +74,7 @@ async function saveTravellers(realId, passengers, replacePassengers = true) {
     ({ data: existingRows, error: existingError } = await supabase.from('travellers').select('*').eq('booking_id', realId).order('created_at', { ascending: true }).order('id', { ascending: true }));
   }
   if (existingError) throw new Error(`Unable to load existing passengers: ${existingError.message}`);
+  if (!supportsSequence) throw new Error('Primary passenger storage is not available yet. Refresh and retry.');
 
   const existing = Array.isArray(existingRows) ? existingRows : [];
   const existingById = new Map(existing.map(row => [String(row.id), row]));
@@ -185,7 +187,13 @@ const adminPassengerController = {
         return res.status(400).json({ success: false, error: { code: 'TOO_MANY_PASSENGERS', message: 'A maximum of 12 passengers can be edited at once.' } });
       }
 
-      const passengers = rawPassengers.map(normalizePassenger);
+      const normalized = rawPassengers.map(normalizePassenger);
+      const requestedPrimary = req.body?.primaryPassengerIndex;
+      const primaryIndex = requestedPrimary === undefined ? normalized.findIndex(p => eligiblePrimaryPassenger(p)) : requestedPrimary;
+      if (!Number.isInteger(primaryIndex) || !eligiblePrimaryPassenger(normalized[primaryIndex])) {
+        throw new Error('Select an adult aged 18 or older as the primary passenger. Children and infants cannot be primary.');
+      }
+      const passengers = [normalized[primaryIndex], ...normalized.filter((_, index) => index !== primaryIndex)];
       const requestedEmail = cleanText(req.body?.contact?.email ?? booking.email, 180);
       if (requestedEmail && !EMAIL_RE.test(requestedEmail)) throw new Error('Passenger contact email is not valid.');
       const previous = await adminService.getBookingDetails(booking.id);
@@ -197,7 +205,7 @@ const adminPassengerController = {
       const contact = await savePrimaryContact(booking.id, req.body?.contact || {}, booking);
       const primaryName = [passengers[0].first_name, passengers[0].middle_name, passengers[0].last_name].filter(Boolean).join(' ');
 
-      const identityChanged = JSON.stringify((previous.travellers || []).map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry])) !==
+      const identityChanged = previous.travellers?.[0]?.id !== savedTravellers[0]?.id || JSON.stringify((previous.travellers || []).map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry])) !==
         JSON.stringify(passengers.map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry]));
       const currentState = String(booking.status || '').toUpperCase();
       const updateFields = {
@@ -236,7 +244,7 @@ const adminPassengerController = {
         const read = actual.get(String(row.id));
         return read && fields.every(field => String(read[field] ?? '') === String(passengers[index][field] ?? ''));
       });
-      if (!updated?.id || !matches || (req.body?.replacePassengers !== false && actual.size !== passengers.length) || String(updated.email ?? '') !== String(contact.email ?? '') || String(updated.phone ?? '') !== String(contact.phone ?? '')) {
+      if (!updated?.id || !matches || updated.travellers?.[0]?.id !== savedTravellers[0]?.id || updated.travellers?.[0]?.is_primary !== true || (req.body?.replacePassengers !== false && actual.size !== passengers.length) || String(updated.email ?? '') !== String(contact.email ?? '') || String(updated.phone ?? '') !== String(contact.phone ?? '')) {
         throw new Error('Saved passenger/contact details could not be verified. Refresh the booking and review before retrying.');
       }
       res.set('Cache-Control', 'no-store');

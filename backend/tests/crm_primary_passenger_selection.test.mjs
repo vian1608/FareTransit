@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { eligiblePrimaryPassenger, orderedPrimaryPassengers } from '../src/modules/bookings/primary-passenger.mjs';
+test('primary selection excludes children and adult-coded minors',()=>{assert.equal(eligiblePrimaryPassenger({role:'adult',date_of_birth:'2010-01-01'},'2026-11-30'),false);assert.equal(eligiblePrimaryPassenger({role:'child',date_of_birth:'2021-01-01'},'2026-11-30'),false);assert.equal(eligiblePrimaryPassenger({role:'adult',date_of_birth:'2008-11-30'},'2026-11-30'),true);});
+test('persisted eligible primary wins; legacy child primary falls back to adult',()=>{const child={id:'c',role:'child',is_primary:true,passenger_sequence:1};const adult={id:'a',role:'adult',passenger_sequence:2};assert.deepEqual(orderedPrimaryPassengers([child,adult]).map(p=>[p.id,p.is_primary]),[['a',true],['c',false]]);const other={id:'b',role:'adult',is_primary:true,passenger_sequence:3};assert.equal(orderedPrimaryPassengers([adult,other])[0].id,'b');});
