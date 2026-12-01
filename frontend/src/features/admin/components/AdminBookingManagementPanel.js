@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AdminEmailPreviewModal from '../../../shared/components/admin/AdminEmailPreviewModal';
 import AdminGdsImportModalV2 from './AdminGdsImportModalV2';
@@ -197,6 +197,7 @@ function PaymentMerchantSelect({ split, options, onSelect, onManualChange }) {
 
 export default function AdminBookingManagementPanel() {
   const { code } = useParams();
+  const navigate = useNavigate();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -535,6 +536,7 @@ export default function AdminBookingManagementPanel() {
 
   const sendEmail = async type => {
     if (!booking?.id) return;
+    if (type === 'final_ticket') { navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(booking.id)}`); return; }
     const info = emailInfo[type];
     const resend = emailWasSent(info.status);
     const action = type === 'booking_request'
@@ -804,7 +806,7 @@ export default function AdminBookingManagementPanel() {
             ].map(([type, title]) => {
               const info = emailInfo[type];
               const key = `email-${type}`;
-              return <div className="abm-email-card" key={type}><div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${normalizeStatus(info.status).toLowerCase()}`}>{normalizeStatus(info.status)}</span></div><small>{info.recipient || booking.email || 'No recipient'}</small><small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>{info.error && <small className="abm-inline-error">{info.error}</small>}<div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({ open: true, type })}>Preview</button><button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key] ? 'Sending…' : (emailWasSent(info.status) ? 'Resend' : 'Send')}</button></div></div>;
+              return <div className="abm-email-card" key={type}><div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${normalizeStatus(info.status).toLowerCase()}`}>{normalizeStatus(info.status)}</span></div><small>{info.recipient || booking.email || 'No recipient'}</small><small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>{info.error && <small className="abm-inline-error">{info.error}</small>}<div><button className="abm-button abm-button--secondary" type="button" onClick={() => type === 'final_ticket' ? navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(booking.id)}` + '&preview=1') : setPreviewModal({ open: true, type })}>Preview</button><button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key] ? 'Sending…' : (type === 'final_ticket' ? 'Review & Send' : emailWasSent(info.status) ? 'Resend' : 'Send')}</button></div></div>;
             })}
           </div>
           <div className="abm-toolbar"><button className="abm-button abm-button--secondary" type="button" onClick={downloadAuthorizationPdf} disabled={busy.pdf}>{busy.pdf ? 'Generating PDF…' : 'Download Authorization Evidence PDF'}</button></div>

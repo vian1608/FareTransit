@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url';
 import Handlebars from 'handlebars';
 import env from '../../config/env.mjs';
 import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
+import { mapBooking, validateTicket } from '../independent-tickets/ticket.model.mjs';
+import { renderTicket, ticketText } from '../independent-tickets/ticket.renderer.mjs';
+import { ticketSubject } from '../independent-tickets/ticket.subject.mjs';
 import { buildCanonicalItinerary } from '../../shared/utils/airline-lookup.mjs';
 import passengerAuthorizationService from '../authorizations/passenger-authorization.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -315,94 +318,9 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
    * Render Final Ticket Email
    */
   renderFinalTicketEmail: async (booking) => {
-    const missingFields = [];
-    if (!booking) {
-      return { success: false, missingFields: ['Booking record'] };
-    }
-
-    const customerEmail = booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
-    if (!customerEmail || !customerEmail.includes('@')) {
-      missingFields.push('Valid Customer Email');
-    }
-
-    const pnr = (booking.pnr || booking.airline_pnrs?.[0] || booking.confirmation_code || '').trim().toUpperCase();
-    if (!pnr || pnr.length !== 6) {
-      missingFields.push('Valid 6-Character Airline PNR');
-    }
-
-    const ticketNo = booking.ticket_number || booking.ticketNo || booking.e_ticket_number || '';
-    if (!ticketNo) {
-      missingFields.push('Ticket Number');
-    }
-
-    const itinerary = buildCanonicalItinerary(booking);
-    if (!itinerary.outbound || itinerary.outbound.length === 0) {
-      missingFields.push('Flight Itinerary Segments');
-    }
-
-    const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = resolvePrimaryPassengerName(booking);
-    const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
-    const currency = (booking.currency || 'USD').toUpperCase();
-    const customerTotal = parseFloat(booking.customer_price || booking.total_amount || 0).toFixed(2);
-
-    const templatePath = path.join(TEMPLATES_DIR, 'e-ticket-delivery.html');
-    let templateSource = await fs.readFile(templatePath, 'utf8').catch(() => null);
-
-    let html = '';
-    if (templateSource) {
-      const template = Handlebars.compile(templateSource);
-      html = template({
-        confirmationCode,
-        pnr: pnr || 'PNR-REQUIRED',
-        ticketNumber: ticketNo || 'TICKET-REQUIRED',
-        passengerName,
-        passengerFirstName,
-        customerTotal,
-        currency,
-        supportEmail: 'support@faretransit.com',
-        supportPhone: env.supportPhoneDisplay
-      });
-    } else {
-      html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #cbd5e1; border-radius: 8px;">
-          <h2 style="color: #8b1236;">Your E-Ticket Confirmation — ${pnr || confirmationCode}</h2>
-          <p>Dear ${passengerFirstName},</p>
-          <p>Your flight ticket has been issued! Here are your official ticket details:</p>
-          <ul>
-            <li><strong>Airline PNR:</strong> ${pnr || 'N/A'}</li>
-            <li><strong>E-Ticket Number:</strong> ${ticketNo || 'N/A'}</li>
-            <li><strong>Total Amount Paid:</strong> $${customerTotal} ${currency}</li>
-          </ul>
-          <hr />
-          <p style="font-size: 12px; color: #64748b;">FareTransit Support: support@faretransit.com | ${env.supportPhoneDisplay}</p>
-        </div>
-      `;
-    }
-
-    const subject = `Official E-Ticket Confirmation — PNR ${pnr || confirmationCode}`;
-    const text = `
-FareTransit — OFFICIAL E-TICKET CONFIRMATION
-
-Dear ${passengerFirstName},
-
-Your flight reservation has been ticketed.
-
-Airline PNR: ${pnr || 'NOT_ISSUED'}
-E-Ticket Number: ${ticketNo || 'NOT_ISSUED'}
-Customer Total: $${customerTotal} ${currency}
-
-Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.com
-    `.trim();
-
-    return {
-      success: missingFields.length === 0,
-      type: 'final_ticket',
-      recipient: customerEmail || 'N/A',
-      subject,
-      html,
-      text,
-      missingFields
-    };
+    if(!booking)return {success:false,missingFields:['Booking record']};
+    const draft=mapBooking(booking);
+    const missingFields=validateTicket(draft);
+    return {success:missingFields.length===0,type:'final_ticket',recipient:draft.customer.email,subject:ticketSubject(draft),html:renderTicket(draft,{draft:true}),text:'DRAFT — NOT VALID FOR TRAVEL\n\n'+ticketText(draft),missingFields,previewOnly:true};
   }
 };

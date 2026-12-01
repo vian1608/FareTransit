@@ -1184,74 +1184,8 @@ export const adminController = {
       }
 
       if (['send_final_ticket_email', 'resend_final_ticket_email'].includes(action)) {
-        const recipientEmail = booking.final_confirmation_email_recipient || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email;
-        if (!recipientEmail || !recipientEmail.includes('@')) {
-          return res.status(400).json({
-            success: false,
-            requestId: reqId,
-            emailType: 'final_ticket',
-            error: { code: 'EMAIL_RECIPIENT_MISSING', message: 'No valid recipient email address exists on this booking.' }
-          });
-        }
-
-        // Validate PNR format
-        const pnr = String(booking.pnr || booking.pnr_code || booking.ticketDetails?.pnr || '').trim().toUpperCase();
-        if (!pnr || pnr.length !== 6) {
-          return res.status(400).json({
-            success: false,
-            requestId: reqId,
-            emailType: 'final_ticket',
-            error: { code: 'INVALID_PNR', message: 'Valid 6-character PNR code is required before sending final ticket email.' }
-          });
-        }
-
-        const ticketRes = await sendFinalTicketEmail(booking);
-        if (!ticketRes.success) {
-          return res.status(400).json({
-            success: false,
-            requestId: reqId,
-            emailType: 'final_ticket',
-            error: { code: 'TICKET_EMAIL_FAILED', message: ticketRes.error || 'Final ticket email failed to send.' }
-          });
-        }
-
-        const providerMsgId = ticketRes.providerMessageId || ticketRes.emailId || ticketRes.id || null;
-        if (!providerMsgId) {
-          return res.status(502).json({
-            success: false,
-            requestId: reqId,
-            emailType: 'final_ticket',
-            error: { code: 'EMAIL_PROVIDER_ID_MISSING', message: 'Provider did not return a message identifier.' }
-          });
-        }
-
-        // Final ticket delivery marks the workflow COMPLETED
-        await bookingRepository.updateStatus(booking.id, { status: 'COMPLETED' });
-        const updated = await bookingRepository.getCompleteBookingById(booking.id);
-        const sentTime = new Date().toISOString();
-
-        return res.json({
-          success: true,
-          message: `Final ticket email sent cleanly to ${recipientEmail}`,
-          requestId: reqId,
-          emailType: 'final_ticket',
-          email: {
-            type: 'final_ticket',
-            recipient: recipientEmail,
-            providerMessageId: providerMsgId,
-            status: 'SENT',
-            sentAt: sentTime
-          },
-          delivery: {
-            status: 'SENT',
-            recipient: recipientEmail,
-            providerId: providerMsgId,
-            sentAt: sentTime
-          },
-          booking: updated
-        });
+        return res.status(409).json({success:false,error:{code:'USE_SHARED_TICKET_GENERATOR',message:'Open the E-Ticket Generator from this booking, verify supplier details, preview, and send through the shared ticket workflow.'}});
       }
-
 
       // Enforce 5 canonical operational payment states
       if (desiredState && !PAYMENT_OPERATIONAL_STATES.includes(desiredState)) {
@@ -1415,26 +1349,8 @@ export const adminController = {
     }
   },
 
-  sendFinalTicketEmail: async (req, res, next) => {
-    try {
-      const { id } = req.params;
-      const emailResult = await sendFinalTicketEmail(id);
-      if (emailResult.success) {
-        return res.json({
-          success: true,
-          message: 'Final E-Ticket email sent successfully.',
-          emailId: emailResult.emailId
-        });
-      } else {
-        return res.status(400).json({
-          success: false,
-          error: { code: 'FINAL_TICKET_EMAIL_FAILED', message: emailResult.error || 'Failed to send final ticket email.' }
-        });
-      }
-    } catch (error) {
-      logger.error(`Error sending final ticket email for booking ${req.params.id}: ${error.message}`);
-      next(error);
-    }
+  sendFinalTicketEmail: async (req, res) => {
+    return res.status(409).json({success:false,error:{code:'USE_SHARED_TICKET_GENERATOR',message:'Use the booking-linked E-Ticket Generator to review and send.'}});
   },
 
   getBookingDiagnosticData: async (req, res, next) => {

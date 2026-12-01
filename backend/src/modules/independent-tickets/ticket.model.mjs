@@ -1,4 +1,5 @@
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
+import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 
 import {normalizePassengerSeats,seatErrors} from './ticket.seats.mjs';
 const str=(v,n=160)=>String(v??'').trim().slice(0,n);
@@ -53,6 +54,8 @@ export function validateTicket(d,{sending=false}={}){
     const journey=d.segments.filter(s=>s.direction===direction);
     journey.forEach((s,i)=>{if(i&&journey[i-1].to!==s.from) errors.push('Disconnected '+direction+' itinerary at segment '+(i+1)+'.');});
   }
+  const outbound=d.segments.filter(s=>s.direction==='outbound'),inbound=d.segments.filter(s=>s.direction==='inbound');
+  if(outbound.length&&inbound.length&&inbound[0].departureDate<outbound[outbound.length-1].arrivalDate)errors.push('Return journey departs before outbound arrival. Verify the actual travel year.');
   if(d.references.some(r=>!/^[A-Z0-9]{6}$/.test(r.pnr)||!/^[A-Z0-9]{2,3}$/.test(r.carrier)))errors.push('Complete valid airline reference rows or remove empty rows.');
   if(d.documentType==='ticket'){
     if(!d.references.length)errors.push('An actual airline PNR is required.');
@@ -75,18 +78,19 @@ export function validateTicket(d,{sending=false}={}){
 }
 export const carrierName=code=>resolveAirlineName(code)||code;
 export function mapBooking(b){
-  const pp=rows(b.travellers||b.passengers);
-  const seg=rows(b.itinerary_segments||b.flights,60);
+  const pp=orderedPrimaryPassengers(rows([b.travellers,b.passengers,b.traveller_details].find(v=>Array.isArray(v)&&v.length)||[]),b.passenger_name);
+  const seg=rows([b.itinerary_segments,b.flights].find(v=>Array.isArray(v)&&v.length)||[],60);
+  const primaryName=resolvePrimaryPassengerName({...b,travellers:pp});
   const pm=b.payment_method||b.paymentMethod||{};
   const sourcePnr=b.airline_confirmation_number||b.airline_pnr||b.pnr;
   const first=seg[0]||{};
   return normalizeTicket({
-    customer:{name:b.passenger_name,email:b.email||b.contacts?.[0]?.email,phone:b.phone},
-    passengers:pp.length?pp.map((p,i)=>({name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||(pp.length===1?b.ticket_number:'')})):[{name:b.passenger_name,ticketNumber:b.ticket_number}],
+    customer:{name:primaryName,email:b.email||b.contacts?.[0]?.email,phone:b.phone||b.contacts?.[0]?.phone_number},
+    passengers:pp.length?pp.map((p,i)=>({name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||p.ticketNumber||(pp.length===1?(b.ticket_number||b.ticketNumber):'')})):[] ,
     references:sourcePnr?[{carrier:first.carrier_code||first.marketing_carrier_code||b.airline_code,pnr:sourcePnr}]:[],
-    segments:seg.map(s=>({direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,departureDate:s.departure_date||s.departureDate,arrivalDate:s.arrival_date||s.arrivalDate,departureTime:s.departure_time||s.departure_time_str||s.departureTime,arrivalTime:s.arrival_time||s.arrival_time_str||s.arrivalTime,cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
+    segments:seg.map(s=>({direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,departureDate:s.departure_date||s.departureDate,arrivalDate:s.arrival_date||s.arrivalDate,departureTime:s.departure_time||s.departure_time_str||s.departureTime,arrivalTime:s.arrival_time||s.arrival_time_str||s.arrivalTime,cabin:s.cabin||s.cabin_class||s.cabinClass,operatingCarrier:s.operating_carrier_code||s.operatingCarrier,baggage:s.baggage||s.baggage_allowance})),
     payment:{show:Boolean(b.payment_splits?.length),merchants:rows(b.payment_splits).map(s=>({merchant:s.merchant_name||s.merchantName,amount:s.amount,currency:s.currency||b.currency,cardBrand:pm.card_brand,cardLast4:pm.card_last4,status:'pending'}))},
-    documentType:'itinerary'
+    documentType:pp.length&&pp.every(p=>/^\d{13}$/.test(String(p.ticket_number||p.ticketNumber||(pp.length===1?(b.ticket_number||b.ticketNumber):'')||'').replace(/[- ]/g,'')))?'ticket':'itinerary'
   });
 }
 export function paymentTotal(d,status){return d.payment.merchants.filter(m=>m.status===status).reduce((a,m)=>a+(cents(m.amount)||0),0);}

@@ -54,6 +54,7 @@ export const adminEmailManualController = {
         });
       }
 
+      if(requestedType==='final_ticket')return res.status(409).json({success:false,error:{code:'USE_SHARED_TICKET_GENERATOR',message:'Send the final ticket through the shared E-Ticket Generator so its PDF and delivery history are archived.'}});
       const timestamp = new Date().toISOString();
       const recipient = String(
         req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
