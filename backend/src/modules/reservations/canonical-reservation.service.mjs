@@ -1,4 +1,5 @@
 import supabase from '../../integrations/supabase/supabase.client.mjs';
+import { withCurrentFlightPrimary } from '../bookings/flight-primary-list.mjs';
 
 const VIEW_COLUMNS = 'id,reference,service_type,status,payment_status,authorization_status,customer_name,customer_email,customer_phone,total_amount,currency,travel_at,created_at,updated_at,assigned_agent_id,team_id,trip_id,origin,destination,airline_name,rental_company_name,vehicle_name,vehicle_category,pickup_location,pickup_at,dropoff_location,dropoff_at,supplier_confirmation,property_name,check_in,check_out,supplier_name';
 const text = value => value === null || value === undefined ? '' : String(value).trim();
@@ -76,6 +77,13 @@ function normalizeViewRow(row = {}) {
   return normalized;
 }
 
+async function normalizeCurrentRows(rows = []) {
+  const normalized = rows.map(normalizeViewRow);
+  const flights = await withCurrentFlightPrimary(normalized.filter(row => row.serviceType === 'FLIGHT'));
+  const byId = new Map(flights.map(row => [row.id,row]));
+  return normalized.map(row => row.serviceType === 'FLIGHT' ? byId.get(row.id) || row : row);
+}
+
 function queryMatches(row, query) {
   const q = text(query).toLowerCase();
   if (!q) return true;
@@ -92,7 +100,7 @@ export async function listCanonicalReservations({ serviceType = null, status = n
   if (status) db = db.eq('status', upper(status));
   const result = await db;
   if (result.error) throw result.error;
-  return (result.data || []).map(normalizeViewRow).filter(row => queryMatches(row, query));
+  return (await normalizeCurrentRows(result.data || [])).filter(row => queryMatches(row, query));
 }
 
 export async function searchCanonicalReservations(query, { limit = 40 } = {}) {
@@ -118,7 +126,7 @@ export async function searchCanonicalReservations(query, { limit = 40 } = {}) {
     const fallback = await listCanonicalReservations({ limit: 500 });
     return fallback.filter(row => queryMatches(row, q)).slice(0, limitValue(limit));
   }
-  return rows.map(normalizeViewRow).filter(row => queryMatches(row, q)).slice(0, limitValue(limit));
+  return (await normalizeCurrentRows(rows)).filter(row => queryMatches(row, q)).slice(0, limitValue(limit));
 }
 
 async function canonicalRow(reference) {
@@ -128,7 +136,7 @@ async function canonicalRow(reference) {
     .eq('reference', upper(reference))
     .maybeSingle();
   if (result.error) throw result.error;
-  return result.data ? normalizeViewRow(result.data) : null;
+  return result.data ? (await normalizeCurrentRows([result.data]))[0] : null;
 }
 
 async function flightDetail(row) {
