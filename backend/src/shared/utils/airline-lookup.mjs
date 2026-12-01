@@ -313,6 +313,11 @@ export function buildCanonicalItinerary(bookingOrSegments) {
   return itinerary;
 }
 
+function hasPassengerValue(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return Boolean(normalized && !['not provided','not specified','not available','unknown','n/a','na','null','undefined','-','–','—'].includes(normalized));
+}
+
 function passengerRowsHtml(data) {
   const passengers = Array.isArray(data?.passengers) && data.passengers.length
     ? data.passengers
@@ -329,13 +334,13 @@ function passengerRowsHtml(data) {
       <div style="border:1px solid #eadfe3;border-radius:10px;padding:13px 14px;margin-top:${index ? '10px' : '0'};background:#fff;">
         <div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">Passenger ${index + 1} · ${escapeHtml(displayRole(role))}</div>
         <div style="font-size:17px;color:#1f2937;font-weight:800;margin:5px 0 9px;">${escapeHtml(name)}</div>
-        <table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
-          <tr><td style="padding:4px 0;color:#667085;">Date of Birth</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(dob))}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Gender</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(displayGender(gender))}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Nationality</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(nationality || 'Not provided')}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Passport / Document</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${maskDocument(passport)}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Document Expiry</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(expiry))}</td></tr>
-        </table>
+        ${[dob, gender, nationality, passport, expiry].some(hasPassengerValue) ? `<table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
+          ${hasPassengerValue(dob) ? `<tr><td style="padding:4px 0;color:#667085;">Date of Birth</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(dob))}</td></tr>` : ''}
+          ${hasPassengerValue(gender) ? `<tr><td style="padding:4px 0;color:#667085;">Gender</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(displayGender(gender))}</td></tr>` : ''}
+          ${hasPassengerValue(nationality) ? `<tr><td style="padding:4px 0;color:#667085;">Nationality</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(nationality || 'Not provided')}</td></tr>` : ''}
+          ${hasPassengerValue(passport) ? `<tr><td style="padding:4px 0;color:#667085;">Passport / Document</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${maskDocument(passport)}</td></tr>` : ''}
+          ${hasPassengerValue(expiry) ? `<tr><td style="padding:4px 0;color:#667085;">Document Expiry</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(expiry))}</td></tr>` : ''}
+        </table>` : ''}
       </div>`;
   }).join('');
 }
@@ -344,11 +349,12 @@ function contactHtml(data) {
   const primary = data?.contacts?.[0] || {};
   const email = primary.email || data?.email || '';
   const phone = primary.phone_number || primary.phone || data?.phone || '';
+  if (!hasPassengerValue(email) && !hasPassengerValue(phone)) return '';
   return `
     <div style="margin-top:12px;border-top:1px solid #f0e8eb;padding-top:10px;">
       <table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
-        <tr><td style="padding:5px 0;color:#667085;">Contact Email</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;word-break:break-all;">${escapeHtml(email || 'Not provided')}</td></tr>
-        <tr><td style="padding:5px 0;color:#667085;">Contact Phone</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(phone || 'Not provided')}</td></tr>
+        ${hasPassengerValue(email) ? `<tr><td style="padding:5px 0;color:#667085;">Contact Email</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;word-break:break-all;">${escapeHtml(email || 'Not provided')}</td></tr>` : ''}
+        ${hasPassengerValue(phone) ? `<tr><td style="padding:5px 0;color:#667085;">Contact Phone</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(phone || 'Not provided')}</td></tr>` : ''}
       </table>
     </div>`;
 }
