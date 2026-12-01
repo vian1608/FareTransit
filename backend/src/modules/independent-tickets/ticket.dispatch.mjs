@@ -28,6 +28,12 @@ async function finish(job,patch){
 }
 async function processJob(job){
  const p=job.payload;
+ if(p.source_booking_id&&!p.source_delivery_id){
+  const {data,error}=await supabase.from('bookings').select('booking_revision,authorization_status,status,email,deleted_at').eq('id',p.source_booking_id).maybeSingle();
+  if(error||!data||data.deleted_at||Number(data.booking_revision)!==Number(p.source_booking_revision)||!['AUTHORIZED','ACCEPTED'].includes(String(data.authorization_status).toUpperCase())||['DRAFT','CANCELLED','FAILED'].includes(String(data.status).toUpperCase())||String(data.email||'').toLowerCase()!==String(p.snapshot?.customer?.email||'').toLowerCase()){
+   await finish(job,{status:'failed',retry_safe:false,last_error:'Source booking or authorization changed or could not be verified; no email was attempted. Reload the booking.'});return;
+  }
+ }
  let pdf;
  try{pdf=await archivedPdf(job);}catch{
   await finish(job,{status:'failed',retry_safe:true,last_error:'PDF could not be generated or archived; no email was attempted'});
@@ -38,6 +44,12 @@ async function processJob(job){
   if(r.ok){
    const data=await r.json();
    await finish(job,data.id?{status:'sent',provider_id:data.id,last_error:null}:{status:'uncertain',last_error:'Provider returned no message ID'});
+   if(data.id&&p.source_booking_id&&!p.source_delivery_id&&String(p.recipient).toLowerCase()===String(p.snapshot?.customer?.email||'').toLowerCase()){
+    try{
+     const synced=await supabase.from('bookings').update({final_confirmation_email_status:'SENT',final_confirmation_email_id:data.id,final_confirmation_email_sent_at:new Date().toISOString(),final_confirmation_email_recipient:p.recipient,final_confirmation_email_error:null}).eq('id',p.source_booking_id).eq('booking_revision',p.source_booking_revision).select('id').maybeSingle();
+     if(synced.error||!synced.data)console.error('Booking ticket email status requires reconciliation',job.id);
+    }catch{console.error('Booking ticket email status requires reconciliation',job.id);}
+   }
   }else if(r.status===429&&job.attempts<4){
    const retry=Math.min(900,Math.max(60,Number(r.headers.get('retry-after'))||60*Math.pow(2,job.attempts-1)));
    await finish(job,{status:'queued',next_attempt_at:new Date(Date.now()+1000*(retry+Math.random()*10)).toISOString(),last_error:'Provider rate limited the request'});

@@ -6,7 +6,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const BOOKING_DETAIL_COLUMNS = [
   'id','confirmation_code','status','payment_status','total_amount','customer_price','supplier_price',
   'discount_percent','discount_amount','currency','passenger_name','email','phone','internal_notes',
-  'original_api_price','created_at','updated_at','version','authorization_token','authorization_status',
+  'original_api_price','created_at','updated_at','version','booking_revision','authorization_token','authorization_status',
   'authorized_amount','airline_code','airline_name','airline_logo_url','airline_confirmation_number',
   'ticket_number','ticket_issued_at','ticket_notes','supplier_confirmation','booking_request_email_status',
   'booking_request_email_id','booking_request_email_sent_at','booking_request_email_recipient','booking_request_email_error',

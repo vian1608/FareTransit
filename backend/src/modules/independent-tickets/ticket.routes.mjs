@@ -76,10 +76,15 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
  const d=normalizeTicket(t.draft);
  const errors=validateTicket(d,{sending:true});
  if(errors.length)return fail(res,422,errors.join(' '));
+ let sourceRevision=null;
  if(t.source_booking_id){
-  const v=await validator.validateBookingIntegrity(t.source_booking_id,{requireItinerary:true,requirePassengers:true,requirePnr:true,requireTicket:d.documentType==='ticket',requireAuthorization:true});
+  const v=await validator.validateBookingIntegrity(t.source_booking_id,{requireItinerary:true,requirePassengers:true,requirePnr:true,requireTicket:false,requireAuthorization:true});
   if(!v.valid)return fail(res,422,'Existing booking integrity or authorization checks failed.');
-  const current=mapBooking(await adminService.getBookingDetails(t.source_booking_id));
+  const sourceBooking=await adminService.getBookingDetails(t.source_booking_id);
+  const live=check(await supabase.from('bookings').select('id,booking_revision,authorization_status,status,email,deleted_at').eq('id',t.source_booking_id).maybeSingle());
+  if(!live||live.deleted_at||['DRAFT','CANCELLED','FAILED'].includes(String(live.status).toUpperCase())||!['AUTHORIZED','ACCEPTED'].includes(String(live.authorization_status).toUpperCase())||Number(sourceBooking?.booking_revision)!==Number(live.booking_revision))return fail(res,409,'Booking or authorization changed. Reload before sending.');
+  sourceRevision=live.booking_revision;
+  const current=mapBooking(sourceBooking);
   // Keep registered booking flight facts, recipient and passenger identities tied to the authorized source.
   const passengerFacts=rows=>rows.map(({name,ticketNumber})=>({name,ticketNumber}));
   for(const k of ['customer','passengers','references','segments'])if(hash(k==='passengers'?passengerFacts(current[k]):current[k])!==hash(k==='passengers'?passengerFacts(d[k]):d[k]))return fail(res,409,'Registered booking facts changed or were edited. Correct the original booking and import again before sending.');
@@ -90,7 +95,7 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
  if(requested.length&&req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized all additional recipients.');
  let entries;
  try{entries=recipientEntries(d.customer.email,requested,key,{includePrimary:true});}catch(e){return fail(res,422,e.message);}
- const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(d),html:renderTicket(d),text:ticketText(d),snapshot:d,reference:t.reference};
+ const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(d),html:renderTicket(d),text:ticketText(d),snapshot:d,reference:t.reference,...(t.source_booking_id?{source_booking_id:t.source_booking_id,source_booking_revision:sourceRevision}:{})};
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:t.id,p_revision:t.revision,p_source:null,p_payload:payload,p_entries:entries,p_actor:req.user.email||'owner'}));
  if(!result)return fail(res,409,'Draft changed before send; reload and retry.');
  // Preserve the original response shape for older CRM tabs on single-recipient sends.

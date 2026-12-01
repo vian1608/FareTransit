@@ -4,6 +4,7 @@ import CompactSection from './CompactSection';
 import TicketHistory,{TicketActivity} from './TicketHistory';
 import {parseBaggageAllowance,formatBaggageAllowance} from './baggageAllowance';
 import React,{useEffect,useRef,useState} from 'react';
+import {useSearchParams, Link} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {parseGdsLine} from '../../shared/utils/gdsItineraryHelper';
 import './IndependentTicket.css';
@@ -76,6 +77,10 @@ function RecipientFields({values,onChange,max=5,label='Additional email addresse
 }
 const validAddress=v=>typeof v==='string'&&v.length<=254&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v.trim());
 export default function IndependentTicketPage(){
+ const [params]=useSearchParams();
+ const requestedBooking=params.get('booking')||'';
+ const requestedPreview=params.get('preview')==='1';
+ const importedFromLink=useRef('');
  const [service,setService]=useState(''),[mode,setMode]=useState(''),[bid,setBid]=useState(''),[source,setSource]=useState(null),[sourceRef,setSourceRef]=useState(''),[draft,setDraft]=useState(blank),[record,setRecord]=useState(null),[deliveries,setDeliveries]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null),[showGds,setShowGds]=useState(false),[confirm,setConfirm]=useState(false);
  const [extraEmails,setExtraEmails]=useState([]),[forward,setForward]=useState(null),[forwardEmails,setForwardEmails]=useState(['']),[forwardVerified,setForwardVerified]=useState(false);
  const changeExtras=v=>{setExtraEmails(v);setConfirm(false);};
@@ -91,6 +96,22 @@ export default function IndependentTicketPage(){
   const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);};
  },[record?.id]);
  const run=async(fn)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.userMessage||e.response?.data?.error?.message||e.message);}finally{lock.current=false;setBusy(false);}};
+ useEffect(()=>{
+  if(!requestedBooking||importedFromLink.current===requestedBooking)return;
+  importedFromLink.current=requestedBooking;
+  let active=true;
+  setService('flight');setMode('booking');setBid(requestedBooking);setBusy(true);setError('');setSource(null);setRecord(null);setPreview(null);setDeliveries([]);setConfirm(false);setExtraEmails([]);
+  (async()=>{try{
+   const result=await api.get(root+'/bookings/'+encodeURIComponent(requestedBooking));
+   if(!active)return;
+   const data=result.data.data;
+   setDraft(data);setSource(result.data.sourceBookingId);setSourceRef(result.data.reference||'');
+   setNotice('Booking loaded into the shared E-Ticket Generator. Verify supplier details before sending.');
+   if(requestedPreview){const view=await api.post(root+'/preview',{data});if(active)setPreview(view.data);}
+  }catch(err){if(active)setError(getApiErrorMessage(err)||'Could not import booking.');}
+  finally{if(active)setBusy(false);}})();
+  return()=>{active=false;importedFromLink.current='';};
+ },[requestedBooking,requestedPreview]);
  const update=fn=>{setDraft(d=>({...reconcileSeats(fn(d)),verified:false}));setPreview(null);setConfirm(false);};
  const patch=(key,value)=>update(d=>({...d,[key]:value}));
  const changeCustomer=(key,value)=>update(d=>({...d,customer:{...d.customer,[key]:value}}));
@@ -137,7 +158,7 @@ export default function IndependentTicketPage(){
  const processQueued=id=>run(async()=>{setNotice('Checking and processing queued delivery…');await processDelivery(id,record.id);});
  const recoverVersion=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id);if(r.data.data.ticket_id!==record.id)throw Error('Delivery does not belong to this ticket.');resetRecipients();resetLayout();setDraft({...r.data.data.snapshot,verified:false});setConfirm(false);setPreview(null);setNotice('Historical snapshot restored to the editor. Save to create a new draft revision.');});
  const download=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id+'/pdf',{responseType:'blob'});const url=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=url;a.download=(delivery.ticket_reference||record?.reference||'FareTransit-ticket')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- return <main className="it-page"><header><div><p>FareTransit / Customer Service</p><h1>E-Ticket Generator</h1><p>Create an independent agency itinerary or receipt from a genuine reservation.</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><button type="button" onClick={clear} disabled={busy}>+ New ticket</button></header>
+ return <main className="it-page"><header><div><p>FareTransit / Customer Service</p><h1>E-Ticket Generator</h1>{requestedBooking&&<p><Link to={'/admin/bookings/flights/'+encodeURIComponent(sourceRef||requestedBooking)}>← Back to booking</Link></p>}<p>Create an independent agency itinerary or receipt from a genuine reservation.</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><button type="button" onClick={clear} disabled={busy}>+ New ticket</button></header>
  {error&&<p role="alert" className="it-error">{error}</p>}{notice&&<p role="status" className="it-notice">{notice}</p>}
  <section className="it-card"><h2>1. Select service</h2><div className="it-row">{[['flight','Flights'],['hotel','Hotels — Under process'],['car','Cars — Under process']].map(([v,l])=><button key={v} type="button" disabled={v!=='flight'||busy} className={service===v?'it-primary':''} onClick={()=>setService(v)}>{l}</button>)}</div>
  {service==='flight'&&<><h2>2. Select entry method</h2><div className="it-row"><button type="button" className={mode==='booking'?'it-primary':''} onClick={()=>selectMode('booking')} disabled={busy}>With Booking ID</button><button type="button" className={mode==='manual'?'it-primary':''} onClick={()=>selectMode('manual')} disabled={busy}>Manual Entry</button></div></>}
