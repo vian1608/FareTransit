@@ -31,6 +31,7 @@ const LIST_COLUMNS = [
 const LIST_CORE_COLUMNS = 'id,confirmation_code,status,payment_status,total_amount,currency,passenger_name,email,phone,created_at,updated_at';
 
 const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry,passenger_sequence,is_primary,created_at';
+const LEGACY_TRAVELLER_COLUMNS = TRAVELLER_COLUMNS.replace(',passenger_sequence,is_primary', '');
 const CONTACT_COLUMNS = 'id,booking_id,email,country_code,phone_number';
 const FLIGHT_COLUMNS = 'id,booking_id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,duration,stops,cabin_class,created_at';
 const PAYMENT_COLUMNS = 'id,booking_id,payment_provider,payment_amount,currency,payment_status,payment_date,refund_reference_id,refund_amount,refund_reason,refund_timestamp,created_at';
@@ -104,9 +105,17 @@ async function loadPaymentSplits(bookingId) {
   return { data: canonical.data || [], error: canonical.error || legacy.error || null };
 }
 
+async function loadTravellers(bookingId) {
+  let result = await safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []);
+  if (result.error && /passenger_sequence|is_primary/i.test(result.error.message || '')) {
+    result = await safeResult(supabase.from('travellers').select(LEGACY_TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }).order('id', { ascending: true }), []);
+  }
+  return result;
+}
+
 async function loadDetailRelations(bookingId) {
   const [travellersRes, contactsRes, flightsRes, paymentsRes, methodRes, splitsRes] = await Promise.all([
-    safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
+    loadTravellers(bookingId),
     safeResult(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeResult(supabase.from('flights').select(FLIGHT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), []),
     safeResult(supabase.from('payments').select(PAYMENT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(5), []),

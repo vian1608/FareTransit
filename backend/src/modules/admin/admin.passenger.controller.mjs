@@ -60,13 +60,18 @@ async function resolveBooking(identifier) {
 }
 
 async function saveTravellers(realId, passengers, replacePassengers = true) {
-  const { data: existingRows, error: existingError } = await supabase
+  let supportsSequence = true;
+  let { data: existingRows, error: existingError } = await supabase
     .from('travellers')
     .select('*')
     .eq('booking_id', realId)
     .order('passenger_sequence', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true }).order('id', { ascending: true });
 
+  if (existingError && /passenger_sequence|is_primary/i.test(existingError.message || '')) {
+    supportsSequence = false;
+    ({ data: existingRows, error: existingError } = await supabase.from('travellers').select('*').eq('booking_id', realId).order('created_at', { ascending: true }).order('id', { ascending: true }));
+  }
   if (existingError) throw new Error(`Unable to load existing passengers: ${existingError.message}`);
 
   const existing = Array.isArray(existingRows) ? existingRows : [];
@@ -81,8 +86,7 @@ async function saveTravellers(realId, passengers, replacePassengers = true) {
     const target = explicitExisting || null;
     const row = {
       booking_id: realId,
-      passenger_sequence: index + 1,
-      is_primary: index === 0,
+      ...(supportsSequence ? { passenger_sequence: index + 1, is_primary: index === 0 } : {}),
       role: passenger.role,
       title: passenger.title,
       first_name: passenger.first_name,
