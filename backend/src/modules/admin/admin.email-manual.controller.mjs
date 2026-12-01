@@ -60,7 +60,7 @@ export const adminEmailManualController = {
         if (!/^fta_[A-Za-z0-9_-]{32}$/.test(token)) return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_REQUIRED',message:'Prepare a valid authorization email before marking it sent.'}});
         let verified;
         try { verified = await passengerAuthorizationService.getAuthorizationByToken(token); } catch { verified = null; }
-        if (!verified?.canAuthorize || verified.bookingId !== booking.id) return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'This authorization link is no longer valid. Prepare a new email.'}});
+        if (!verified || !['PENDING','ACCEPTED'].includes(verified.status) || verified.bookingId !== booking.id) return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'This authorization link is no longer valid. Prepare a new email.'}});
       }
       const timestamp = new Date().toISOString();
       const recipient = String(

@@ -66,7 +66,7 @@ export const adminController = {
             const issued = await passengerAuthorizationService.createAuthorizationToken(booking.id);
             if (!issued?.token || !/^fta_[A-Za-z0-9_-]{32}$/.test(issued.token)) throw new Error('No secure authorization token was created.');
             const verified = await passengerAuthorizationService.getAuthorizationByToken(issued.token);
-            if (!verified?.canAuthorize || verified.bookingId !== booking.id) throw new Error('The generated authorization link could not be verified.');
+            if (!verified?.canAuthorize || verified.status !== 'PENDING' || verified.bookingId !== booking.id) throw new Error('The generated authorization link could not be verified.');
             const snapshot = issued.request_snapshot || issued.snapshot;
             if (!snapshot?.paymentAuthorization || !snapshot?.passenger) throw new Error('Authorization snapshot was not saved.');
             rendered = await emailRendererService.renderAuthorizationEmail(booking, {previewOnly:false, token:issued.token, expiresAt:issued.expiresAt || issued.expires_at, snapshot, splits:snapshot.paymentAuthorization.splits});

@@ -154,7 +154,7 @@ www.faretransit.com
       return { success: false, missingFields: ['Booking record'] };
     }
 
-    const customerEmail = booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
+    const customerEmail = authContext.snapshot?.passenger?.email || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
     if (!customerEmail || !customerEmail.includes('@')) {
       missingFields.push('Valid Customer Email');
     }
