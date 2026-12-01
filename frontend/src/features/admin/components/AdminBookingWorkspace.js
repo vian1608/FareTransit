@@ -139,7 +139,7 @@ function PassengerSummaryCard({ passenger, index }) {
       <div className="abx-passenger-avatar">{index + 1}</div>
       <div>
         <strong>{[passenger.title, passenger.firstName, passenger.middleName, passenger.lastName].filter(Boolean).join(' ') || `Passenger ${index + 1}`}</strong>
-        <span>{passenger.role || 'adult'}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
+        <span>{passenger.role || 'adult'}{age !== null && age >= 12 && age < 18 ? ' (minor)' : ''}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
         <small>{maskedPassport}</small>
       </div>
     </div>
@@ -311,7 +311,7 @@ export default function AdminBookingWorkspace() {
     setError('');
     setMessage('');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/admin/bookings/${booking.id}/passenger-details`, {
@@ -324,15 +324,22 @@ export default function AdminBookingWorkspace() {
         signal: controller.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || data?.success === false) {
+      if (!response.ok || data?.success !== true) {
         throw new Error(data?.error?.message || `Passenger update failed with HTTP ${response.status}.`);
       }
       const next = unwrapBooking(data);
-      if (next?.id) hydrate(next);
+      if (!next?.id || !Array.isArray(next.travellers)) throw new Error('The server did not confirm saved passenger details. Your edits are still open.');
+      const fresh = unwrapBooking(await adminAPI.getBookingById(code, { signal: controller.signal, headers: { 'Cache-Control': 'no-cache' } }));
+      const expectedRows = next.travellers.map(normalizePassenger);
+      const actualRows = (fresh?.travellers || []).map(normalizePassenger);
+      if (fresh?.id !== next.id || expectedRows.length !== actualRows.length || expectedRows.some(row => !actualRows.some(actual => actual.id === row.id && JSON.stringify(actual) === JSON.stringify(row))) || text(fresh?.email) !== text(next.email)) {
+        throw new Error('The refreshed booking did not match the saved details. Your edits are still open; review before retrying.');
+      }
+      hydrate(fresh);
       setMessage(data.message || 'Passenger details saved.');
       setPassengerEditorOpen(false);
     } catch (err) {
-      setError(err?.name === 'AbortError' ? 'Passenger save timed out. Nothing will stay stuck; retry after checking your connection.' : (err?.message || 'Unable to save passenger details.'));
+      setError(err?.name === 'AbortError' ? 'Passenger save could not be verified in time. Refresh and check the saved values before retrying.' : (err?.message || 'Unable to save passenger details.'));
     } finally {
       clearTimeout(timer);
       setSaving(false);
@@ -381,12 +388,12 @@ export default function AdminBookingWorkspace() {
                   <details className="abx-passenger-editor" open={index === 0} key={passenger.id || index}>
                     <summary><strong>Passenger {index + 1}</strong><span>{passenger.firstName} {passenger.lastName}</span><b>⌄</b></summary>
                     <div className="abx-form-grid">
-                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child</option><option value="infant">Infant</option></select></label>
+                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child / minor (CRM)</option><option value="infant">Infant</option></select></label>
                       <label><span>Title</span><select value={passenger.title} onChange={event => updatePassenger(index, 'title', event.target.value)}><option value="">None</option><option>Mr</option><option>Ms</option><option>Mrs</option><option>Dr</option></select></label>
                       <label><span>First name *</span><input value={passenger.firstName} onChange={event => updatePassenger(index, 'firstName', event.target.value)} /></label>
                       <label><span>Middle name</span><input value={passenger.middleName} onChange={event => updatePassenger(index, 'middleName', event.target.value)} /></label>
                       <label><span>Last name *</span><input value={passenger.lastName} onChange={event => updatePassenger(index, 'lastName', event.target.value)} /></label>
-                      <label><span>Date of birth</span><input type="date" value={passenger.dateOfBirth} onChange={event => updatePassenger(index, 'dateOfBirth', event.target.value)} /></label>
+                      <label><span>Date of birth</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={passenger.dateOfBirth} onChange={event => updatePassenger(index, 'dateOfBirth', event.target.value)} /><small>{ageFromDob(passenger.dateOfBirth) !== null ? `Current age: ${ageFromDob(passenger.dateOfBirth)} years. ` : ''}CRM age is independent of airline fare type.</small></label>
                       <label><span>Gender</span><select value={passenger.gender} onChange={event => updatePassenger(index, 'gender', event.target.value)}><option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option><option value="X">X / Unspecified</option></select></label>
                       <label><span>Nationality</span><input value={passenger.nationality} onChange={event => updatePassenger(index, 'nationality', event.target.value)} placeholder="e.g. United States" /></label>
                       <label><span>Passport number</span><input value={passenger.passportNumber} onChange={event => updatePassenger(index, 'passportNumber', event.target.value.toUpperCase())} autoComplete="off" /></label>
