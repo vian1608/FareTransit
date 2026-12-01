@@ -1,5 +1,6 @@
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
+import passengerAuthorizationService from '../authorizations/passenger-authorization.service.mjs';
 
 const TYPE_MAP = {
   booking_request: {
@@ -54,6 +55,13 @@ export const adminEmailManualController = {
         });
       }
 
+      if (requestedType === 'authorization') {
+        const token = String(req.body?.authorizationToken || '');
+        if (!/^fta_[A-Za-z0-9_-]{32}$/.test(token)) return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_REQUIRED',message:'Prepare a valid authorization email before marking it sent.'}});
+        let verified;
+        try { verified = await passengerAuthorizationService.getAuthorizationByToken(token); } catch { verified = null; }
+        if (!verified?.canAuthorize || verified.bookingId !== booking.id) return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'This authorization link is no longer valid. Prepare a new email.'}});
+      }
       const timestamp = new Date().toISOString();
       const recipient = String(
         req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
