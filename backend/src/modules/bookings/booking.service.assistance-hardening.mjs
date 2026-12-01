@@ -202,8 +202,8 @@ if (!bookingService.__fareTransitAssistanceHardening) {
   const coreDetails = bookingService.getDetailsByCodeOrId?.bind(bookingService);
 
   if (coreCreate) {
-    bookingService.create = async (payload = {}) => {
-      const result = await coreCreate(payload);
+    bookingService.create = async (payload = {}, options = {}) => {
+      const result = await coreCreate(payload, options);
       const bookingId = result?.id || result?.booking?.id;
       if (!bookingId) return result;
       try {
