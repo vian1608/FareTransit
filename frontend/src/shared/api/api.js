@@ -378,6 +378,10 @@ export const adminAPI = {
     const response = await api.post(`/admin/bookings/${bookingId}/email-preview`, { type }, { timeout: ADMIN_TIMEOUTS.preview, ...options });
     return response.data;
   },
+  prepareAuthorizationEmail: async (bookingId, options = {}) => {
+    const response = await api.post(`/admin/bookings/${bookingId}/prepare-authorization-email`, {}, { timeout: 45000, ...options });
+    return response.data;
+  },
   markEmailManuallySent: async (bookingId, type, data = {}, options = {}) => {
     const response = await api.post(`/admin/bookings/${bookingId}/email-manual-sent`, { type, ...data }, { timeout: ADMIN_TIMEOUTS.save, ...options });
     return response.data;

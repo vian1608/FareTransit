@@ -61,6 +61,7 @@ router.get('/bookings', adminReadRateLimiter, authenticate, authorize(['admin'])
 router.get('/bookings/by-request/:clientRequestId', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingByClientRequestId);
 router.post('/bookings', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.createBooking);
 router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.emailPreview);
+router.post('/bookings/:id/prepare-authorization-email', adminWriteRateLimiter, authenticate, authorize(['admin']), (req,res,next) => { req.prepareManualAuthorization = true; req.body = {type:'authorization'}; return adminController.emailPreview(req,res,next); });
 router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), adminEmailManualController.markEmailManuallySent);
 router.get('/bookings/:id/service-requests', adminReadRateLimiter, authenticate, authorize(['admin']), adminAssistanceController.getOperationalDetails);
 router.patch('/bookings/:id/service-requests', adminWriteRateLimiter, authenticate, authorize(['admin']), adminAssistanceController.updateAssistance);

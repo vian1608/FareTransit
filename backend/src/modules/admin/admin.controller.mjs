@@ -59,7 +59,21 @@ export const adminController = {
         if (type === 'booking_request') {
           rendered = await emailRendererService.renderBookingRequestEmail(booking);
         } else if (type === 'authorization') {
-          rendered = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
+          if (req.prepareManualAuthorization === true) {
+            const check = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
+            if (check.missingFields?.length) return res.status(422).json({success:false,error:{code:'AUTHORIZATION_DETAILS_REQUIRED',message:'Complete: ' + check.missingFields.join(', ')}});
+            if (['DRAFT','CANCELLED','FAILED','TICKETED','DONE'].includes(String(booking.status || '').toUpperCase()) || String(booking.authorization_status || '').toUpperCase() === 'AUTHORIZED') return res.status(409).json({success:false,error:{code:'AUTHORIZATION_NOT_AVAILABLE',message:'This booking is not eligible for a new authorization request.'}});
+            const issued = await passengerAuthorizationService.createAuthorizationToken(booking.id);
+            if (!issued?.token || !/^fta_[A-Za-z0-9_-]{32}$/.test(issued.token)) throw new Error('No secure authorization token was created.');
+            const verified = await passengerAuthorizationService.getAuthorizationByToken(issued.token);
+            if (!verified?.canAuthorize || verified.status !== 'PENDING' || verified.bookingId !== booking.id) throw new Error('The generated authorization link could not be verified.');
+            const snapshot = issued.request_snapshot || issued.snapshot;
+            if (!snapshot?.paymentAuthorization || !snapshot?.passenger) throw new Error('Authorization snapshot was not saved.');
+            rendered = await emailRendererService.renderAuthorizationEmail(booking, {previewOnly:false, token:issued.token, expiresAt:issued.expiresAt || issued.expires_at, snapshot, splits:snapshot.paymentAuthorization.splits});
+            if (!rendered.authorizationUrl || !rendered.success) throw new Error('Authorization email is incomplete.');
+          } else {
+            rendered = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
+          }
         } else if (type === 'final_ticket') {
           rendered = await emailRendererService.renderFinalTicketEmail(booking);
         } else {
@@ -88,6 +102,7 @@ export const adminController = {
         authorizationExpiresAt: rendered.authorizationExpiresAt || null
       };
 
+      res.set('Cache-Control', 'no-store');
       return res.json({
         success: true,
         preview: previewPayload,

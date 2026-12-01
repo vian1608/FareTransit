@@ -389,13 +389,10 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
    * Fetch sanitized authorization payload for passenger authorization page (/authorize/:token)
    */
   getAuthorizationByToken: async (token) => {
-    logger.info(`[Auth Lookup] Immutable token lookup: ${String(token || '').substring(0, 16)}...`);
-    let authRecord = memoryAuthStore.get(token) || null;
-    if (!authRecord) {
-      const { data, error } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
-      if (error) logger.warn(`[Auth Lookup] DB lookup warning: ${error.message}`);
-      authRecord = data || null;
-    }
+    logger.info('[Auth Lookup] Immutable token lookup');
+    const { data, error } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
+    if (error && process.env.NODE_ENV !== 'test') throw new Error('AUTHORIZATION_BOOKING_STATE_UNAVAILABLE');
+    const authRecord = data || (process.env.NODE_ENV === 'test' ? memoryAuthStore.get(token) : null) || null;
     if (!authRecord) throw new Error('AUTHORIZATION_NOT_FOUND');
 
     const status = String(authRecord.status || authRecord.authorization_status || '').toLowerCase();
@@ -416,7 +413,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
     const bookingRevision = Number(liveState?.booking_revision || 1);
     const liveAuthorizationStatus = String(liveState?.authorization_status || '').toUpperCase();
     const liveToken = String(liveState?.authorization_token || '').trim();
-    const tokenMismatch = Boolean(liveToken && liveToken !== token);
+    const tokenMismatch = liveToken !== token;
     if (authRevision !== bookingRevision || liveAuthorizationStatus === 'REAUTHORIZATION_REQUIRED' || tokenMismatch) {
       // Preserve already-accepted evidence exactly as historical evidence. Only
       // pending rows are transitioned; every stale public token is rejected.
