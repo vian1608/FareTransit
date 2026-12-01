@@ -30,7 +30,7 @@ const LIST_COLUMNS = [
 ].join(',');
 const LIST_CORE_COLUMNS = 'id,confirmation_code,status,payment_status,total_amount,currency,passenger_name,email,phone,created_at,updated_at';
 
-const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry';
+const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry,passenger_sequence,is_primary,created_at';
 const CONTACT_COLUMNS = 'id,booking_id,email,country_code,phone_number';
 const FLIGHT_COLUMNS = 'id,booking_id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,duration,stops,cabin_class,created_at';
 const PAYMENT_COLUMNS = 'id,booking_id,payment_provider,payment_amount,currency,payment_status,payment_date,refund_reference_id,refund_amount,refund_reason,refund_timestamp,created_at';
@@ -106,14 +106,15 @@ async function loadPaymentSplits(bookingId) {
 
 async function loadDetailRelations(bookingId) {
   const [travellersRes, contactsRes, flightsRes, paymentsRes, methodRes, splitsRes] = await Promise.all([
-    safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId), []),
-    safeResult(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId), []),
+    safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
+    safeResult(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeResult(supabase.from('flights').select(FLIGHT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), []),
     safeResult(supabase.from('payments').select(PAYMENT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(5), []),
     safeResult(supabase.from('booking_payment_methods').select(PAYMENT_METHOD_COLUMNS).eq('booking_id', bookingId).is('removed_at', null).maybeSingle(), null),
     loadPaymentSplits(bookingId)
   ]);
 
+  if (travellersRes.error || contactsRes.error) throw new Error('Unable to load current passenger or contact details. Refresh and retry.');
   return {
     travellers: travellersRes.data || [],
     contacts: contactsRes.data || [],
