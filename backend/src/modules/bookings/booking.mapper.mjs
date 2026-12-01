@@ -1,5 +1,5 @@
 import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
-import { orderedPrimaryPassengers } from './primary-passenger.mjs';
+import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from './primary-passenger.mjs';
 
 export function resolvePositiveAmount(...values) {
   for (const value of values) {
@@ -102,6 +102,7 @@ export const bookingMapper = {
     if (!booking) return null;
 
     travellers = orderedPrimaryPassengers(travellers, booking.passenger_name);
+    const primaryName = resolvePrimaryPassengerName({ ...booking, travellers });
     const contact = contacts[0] || {};
     const paymentRecord = payments[0] || {};
     const pm = paymentMethod || {};
@@ -203,12 +204,12 @@ export const bookingMapper = {
       bookingReference: booking.confirmation_code,
       transactionReference: paymentModel.transactionReference,
       customer: {
-        name: booking.passenger_name,
+        name: primaryName,
         email: booking.email,
         phone: booking.phone,
         contactDetail: contact
       },
-      passenger_name: booking.passenger_name,
+      passenger_name: primaryName,
       email: booking.email,
       phone: booking.phone,
       amount: customerTotal ?? 0,

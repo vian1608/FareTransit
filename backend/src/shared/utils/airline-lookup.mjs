@@ -1,4 +1,5 @@
 import Handlebars from 'handlebars';
+import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
 
 /**
  * Canonical Airline Lookup Service & Itinerary Builder
@@ -248,11 +249,11 @@ function rememberPresentation(booking, itinerary) {
   const key = String(booking.confirmation_code || booking.confirmationCode || booking.id || '').trim();
   if (!key) return;
   presentationCache.set(key, {
-    passengers: Array.isArray(booking.travellers) ? booking.travellers : (Array.isArray(booking.passengers) ? booking.passengers : []),
+    passengers: orderedPrimaryPassengers([booking.travellers, booking.passengers, booking.traveller_details].find(value => Array.isArray(value) && value.length) || [], booking.passenger_name || booking.passengerName),
     contacts: Array.isArray(booking.contacts) ? booking.contacts : [],
     email: booking.email || booking.customerEmail || '',
     phone: booking.phone || booking.customerPhone || '',
-    passengerName: booking.passenger_name || booking.passengerName || '',
+    passengerName: resolvePrimaryPassengerName(booking),
     itinerary
   });
   if (presentationCache.size > MAX_PRESENTATION_CACHE) {

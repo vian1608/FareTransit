@@ -15,3 +15,11 @@ export function orderedPrimaryPassengers(rows = [], storedName = '') {
   const primary = eligible.find(p => p.is_primary === true || p.isPrimary === true) || eligible.find(p => passengerName(p) === String(storedName || '').trim().toLowerCase()) || eligible[0];
   return (primary ? [primary, ...ordered.filter(p => p !== primary)] : ordered).map((p,index) => ({...p, is_primary: Boolean(primary && index === 0)}));
 }
+
+export function resolvePrimaryPassengerName(booking = {}) {
+  const rows = [booking.travellers, booking.passengers, booking.traveller_details].find(value => Array.isArray(value) && value.length) || [];
+  const stored = String(booking.passenger_name || booking.passengerName || booking.customerName || '').trim();
+  const primary = orderedPrimaryPassengers(rows, stored).find(p => p.is_primary);
+  const fullName = primary ? [primary.first_name ?? primary.firstName, primary.middle_name ?? primary.middleName, primary.last_name ?? primary.lastName].filter(Boolean).join(' ').trim() : '';
+  return fullName || (rows.length ? '' : stored) || 'Valued Passenger';
+}
