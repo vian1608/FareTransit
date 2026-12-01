@@ -1,4 +1,5 @@
 import bookingRepository from './booking.repository.mjs';
+import { normalizeAdminPassengers } from './primary-passenger.mjs';
 import bookingMapper, { resolvePositiveAmount } from './booking.mapper.mjs';
 import { travellerService } from '../travellers/traveller.service.mjs';
 import { sendBookingConfirmation, sendAdminBookingAcknowledgement } from '../../integrations/resend/resend.service.mjs';
@@ -21,7 +22,7 @@ const idempotencyStore = new Map();
 const idempotencyCache = new Map();
 
 export const bookingService = {
-  create: async (payload) => {
+  create: async (payload, { adminCreate = false } = {}) => {
     const startTime = Date.now();
     const clientRequestId = payload.clientRequestId || payload.client_request_id || payload.idempotencyKey || payload.idempotency_key;
 
@@ -42,12 +43,13 @@ export const bookingService = {
     }
 
     // 1 — Run traveler validations (skip for drafts)
-    const passengerList = Array.isArray(payload.passengers)
+    let passengerList = Array.isArray(payload.passengers)
       ? payload.passengers
       : JSON.parse(payload.passengers || '[]');
+    if (adminCreate) passengerList = normalizeAdminPassengers(passengerList, payload.primaryPassengerIndex, payload.actionType === 'create_draft');
 
     const departureDate = payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
-    if (payload.actionType !== 'create_draft') {
+    if (!adminCreate && payload.actionType !== 'create_draft') {
       travellerService.validateTravellers(passengerList, departureDate);
     }
 
@@ -62,9 +64,9 @@ export const bookingService = {
     }
 
     // 2 — Derive master passenger_name from first actual passenger (e.g. John Doe)
-    const firstPass = passengerList[0] || {};
+    const firstPass = (adminCreate ? passengerList.find(p => p.is_primary) : passengerList[0]) || {};
     const firstPassName = [firstPass.firstName, firstPass.middleName, firstPass.lastName].filter(Boolean).join(' ');
-    const masterPassengerName = firstPassName.trim() || payload.customerName || 'Valued Passenger';
+    const masterPassengerName = firstPassName.trim() || (adminCreate ? 'Valued Passenger' : payload.customerName) || 'Valued Passenger';
 
     // 3 — Generate confirmation code & prepare insert payload
     const confirmationCode = generateConfirmationCode();
@@ -93,8 +95,9 @@ export const bookingService = {
       const tStartTravellers = Date.now();
       if (passengerList.length > 0) {
         travellers = await bookingRepository.insertTravellers(
-          passengerList.map(p => ({
+          passengerList.map((p, index) => ({
             booking_id: booking.id,
+            ...(adminCreate ? { passenger_sequence: index + 1, is_primary: p.is_primary === true } : {}),
             role: (p.role || 'adult').toLowerCase(),
             title: p.title || null,
             first_name: p.firstName || '',

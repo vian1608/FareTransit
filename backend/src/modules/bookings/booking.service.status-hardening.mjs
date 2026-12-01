@@ -20,14 +20,14 @@ if (!bookingService.__canonicalPaymentStateHardening) {
   // Checkout historically posted lowercase `pending`, while migration 033 now
   // enforces the canonical uppercase payment-state contract. Normalize at the
   // service boundary before booking + payment rows are derived.
-  bookingService.create = async (payload = {}) => {
+  bookingService.create = async (payload = {}, options = {}) => {
     const requested = payload.paymentStatus ?? payload.payment_status ?? 'PENDING';
     const paymentStatus = normalizePaymentState(requested);
     return originalCreate({
       ...payload,
       paymentStatus,
       payment_status: paymentStatus,
-    });
+    }, options);
   };
 
   // Final DB boundary protection: drafts used to emit payment_status='draft'

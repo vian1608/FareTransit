@@ -10,6 +10,14 @@ import './AdminDashboardPage.css';
 // ----------------------------------------------------
 // CONTROLLED DATE OF BIRTH COMPONENT (Fixes MM/DD/YYYY Typing & Clearing)
 // ----------------------------------------------------
+function crmAge(dob) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const today = new Date().toISOString().slice(0,10);
+  const parsed = new Date(dob + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== dob || dob > today) return null;
+  return Number(today.slice(0,4)) - Number(dob.slice(0,4)) - Number(today.slice(5) < dob.slice(5));
+}
+const primaryEligible = p => p?.role === 'adult' && (!p.dateOfBirth || (crmAge(p.dateOfBirth) !== null && crmAge(p.dateOfBirth) >= 18));
 function DobInputComponent({ value, onChange, label = "Date of Birth", required = false, hasError = false, errorMessage = "" }) {
   const formatIsoToDisplay = (isoStr) => {
     if (!isoStr) return '';
@@ -198,16 +206,19 @@ export default function AdminCreateBookingPage() {
     {
       id: 'p-1',
       role: 'adult',
-      title: 'Mr',
+      title: '',
       firstName: '',
+      middleName: '',
       lastName: '',
-      gender: 'Male',
+      gender: '',
       dateOfBirth: '',
       passportNumber: '',
-      passportCountry: 'United States',
+      passportCountry: '',
       passportExpiry: ''
     }
   ]);
+  const [selectedPrimaryId, setSelectedPrimaryId] = useState('p-1');
+  const primaryPassenger = passengers.find(p => p.id === selectedPrimaryId && primaryEligible(p)) || passengers.find(primaryEligible) || null;
 
   // ----------------------------------------------------
   // STEP 2 STATE: Itinerary (One Way, Round Trip, Multi-City)
@@ -485,13 +496,18 @@ export default function AdminCreateBookingPage() {
     if (!contactInfo.email || !contactInfo.email.includes('@')) {
       errs.push('Please enter a valid Contact Email in Step 1.');
     }
-    if (passengers.length === 0 || !passengers[0].firstName || !passengers[0].lastName) {
+    if (!primaryPassenger || !primaryPassenger.firstName.trim() || !primaryPassenger.lastName.trim()) {
       errs.push('Please enter primary passenger First and Last Name in Step 1.');
     }
+    if (!contactInfo.phone.trim()) errs.push('Please enter a contact phone number.');
     passengers.forEach((p, idx) => {
-      if (!p.dateOfBirth) {
+      if (!p.firstName.trim() || !p.lastName.trim()) errs.push('Passenger #' + (idx+1) + ': First and last name are required.');
+      const age = crmAge(p.dateOfBirth);
+      if (age === null) {
         errs.push(`Passenger #${idx + 1} (${p.firstName || 'Passenger'}): Date of birth is required.`);
-        newDobErrs[p.id || idx] = 'Date of birth is required.';
+        newDobErrs[p.id || idx] = 'Enter a valid date of birth.';
+      } else if (p.role !== (age < 2 ? 'infant' : age < 18 ? 'child' : 'adult')) {
+        errs.push('Passenger #' + (idx+1) + ': Passenger type must match age.');
       }
     });
     setDobErrors(newDobErrs);
@@ -617,7 +633,8 @@ export default function AdminCreateBookingPage() {
       const payload = {
         actionType,
         clientRequestId: idempotencyKey,
-        customerName: `${passengers[0]?.firstName || ''} ${passengers[0]?.lastName || ''}`.trim() || 'Valued Passenger',
+        customerName: [primaryPassenger?.firstName,primaryPassenger?.middleName,primaryPassenger?.lastName].filter(Boolean).join(' ') || 'Valued Passenger',
+        primaryPassengerIndex: passengers.findIndex(p => p.id === primaryPassenger?.id),
         email: contactInfo.email,
         phone: contactInfo.phone,
 
@@ -643,11 +660,13 @@ export default function AdminCreateBookingPage() {
           role: p.role,
           title: p.title,
           firstName: p.firstName,
+          middleName: p.middleName,
           lastName: p.lastName,
           gender: p.gender,
           dateOfBirth: p.dateOfBirth,
           passportNumber: p.passportNumber,
           passportCountry: p.passportCountry,
+          nationality: p.passportCountry || null,
           passportExpiry: p.passportExpiry
         })),
         flight: {
@@ -871,11 +890,12 @@ export default function AdminCreateBookingPage() {
 
             <h4 style={{ color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', marginBottom: '14px' }}>Passengers List</h4>
 
+            <div className="drawer-form-field"><label>Primary Passenger *</label><select value={primaryPassenger?.id || ''} onChange={e=>setSelectedPrimaryId(e.target.value)}><option value="" disabled>Select an adult passenger</option>{passengers.map((p,i)=><option key={p.id} value={p.id} disabled={!primaryEligible(p)}>{[p.firstName,p.lastName].filter(Boolean).join(' ') || `Passenger #${i+1}`}{!primaryEligible(p) ? ' (not eligible)' : ''}</option>)}</select></div>
             {passengers.map((p, pIdx) => (
               <div key={p.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontWeight: 700, color: '#1e3a5f' }}>
-                  <span>Passenger #{pIdx + 1} ({pIdx === 0 ? 'Primary Passenger' : 'Additional Passenger'})</span>
-                  {pIdx > 0 && (
+                  <span>Passenger #{pIdx + 1} ({p.id === primaryPassenger?.id ? 'Primary Passenger' : 'Additional Passenger'})</span>
+                  {passengers.length > 1 && (
                     <button type="button" onClick={() => setPassengers(passengers.filter((_, idx) => idx !== pIdx))} style={{ color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem' }}>
                       Remove Passenger
                     </button>
@@ -884,14 +904,20 @@ export default function AdminCreateBookingPage() {
 
                 <div className="drawer-grid-3col">
                   <div className="drawer-form-field">
+                    <label>Passenger Type *</label><select value={p.role} onChange={e=>setPassengers(current=>current.map((row,i)=>i===pIdx?{...row,role:e.target.value}:row))}><option value="adult">Adult (18+)</option><option value="child">Child / minor (2–17)</option><option value="infant">Infant (under 2)</option></select>
+                  </div>
+                  <div className="drawer-form-field">
                     <label>Title</label>
                     <select value={p.title} onChange={e => { const next = [...passengers]; next[pIdx].title = e.target.value; setPassengers(next); }}>
-                      <option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option>
+                      <option value="">Not specified</option><option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option>
                     </select>
                   </div>
                   <div className="drawer-form-field">
                     <label>First Name <span className="required-marker">*</span></label>
                     <input type="text" value={p.firstName} onChange={e => { const next = [...passengers]; next[pIdx].firstName = e.target.value; setPassengers(next); setErrorMsg(''); }} placeholder="John" />
+                  </div>
+                  <div className="drawer-form-field">
+                    <label>Middle Name</label><input value={p.middleName || ''} onChange={e=>setPassengers(current=>current.map((row,i)=>i===pIdx?{...row,middleName:e.target.value}:row))} />
                   </div>
                   <div className="drawer-form-field">
                     <label>Last Name <span className="required-marker">*</span></label>
@@ -900,7 +926,7 @@ export default function AdminCreateBookingPage() {
                   <div className="drawer-form-field">
                     <label>Gender</label>
                     <select value={p.gender} onChange={e => { const next = [...passengers]; next[pIdx].gender = e.target.value; setPassengers(next); }}>
-                      <option value="Male">Male</option><option value="Female">Female</option>
+                      <option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option><option value="X">Other</option>
                     </select>
                   </div>
 
@@ -913,7 +939,8 @@ export default function AdminCreateBookingPage() {
                     errorMessage={dobErrors[p.id || pIdx]}
                     onChange={(val) => {
                       const next = [...passengers];
-                      next[pIdx].dateOfBirth = val;
+                      const age = crmAge(val);
+                      next[pIdx] = {...next[pIdx],dateOfBirth:val,...(age===null?{}:{role:age<2?'infant':age<18?'child':'adult'})};
                       setPassengers(next);
                       if (val) {
                         setDobErrors(prev => ({ ...prev, [p.id || pIdx]: null }));
@@ -922,6 +949,9 @@ export default function AdminCreateBookingPage() {
                     }}
                   />
 
+                  {crmAge(p.dateOfBirth)!==null && <small>Current age: {crmAge(p.dateOfBirth)} years. Airline fare category may differ.</small>}
+                  <div className="drawer-form-field"><label>Nationality (optional)</label><input value={p.passportCountry || ''} onChange={e=>setPassengers(current=>current.map((row,i)=>i===pIdx?{...row,passportCountry:e.target.value}:row))} /></div>
+                  <div className="drawer-form-field"><label>Passport expiry (optional)</label><input type="date" value={p.passportExpiry || ''} onChange={e=>setPassengers(current=>current.map((row,i)=>i===pIdx?{...row,passportExpiry:e.target.value}:row))} /></div>
                   <div className="drawer-form-field">
                     <label>Passport Number</label>
                     <input type="text" value={p.passportNumber} onChange={e => { const next = [...passengers]; next[pIdx].passportNumber = e.target.value; setPassengers(next); }} placeholder="A12345678" />
@@ -932,7 +962,7 @@ export default function AdminCreateBookingPage() {
 
             <button
               type="button"
-              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, role: 'adult', title: 'Mr', firstName: '', lastName: '', gender: 'Male', dateOfBirth: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
+              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, role: 'adult', title: '', firstName: '', middleName: '', lastName: '', gender: '', dateOfBirth: '', passportNumber: '', passportCountry: '', passportExpiry: '' }])}
               style={{ background: '#f1f5f9', border: '1px dashed #cbd5e1', color: '#1e3a5f', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', fontSize: '0.82rem', cursor: 'pointer', width: '100%' }}
             >
               + Add Additional Passenger
@@ -1236,7 +1266,7 @@ export default function AdminCreateBookingPage() {
             <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '20px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '12px' }}>
                 <div>
-                  <h4 style={{ margin: 0, color: '#1e3a5f' }}>Primary Customer: {passengers[0]?.firstName} {passengers[0]?.lastName}</h4>
+                  <h4 style={{ margin: 0, color: '#1e3a5f' }}>Primary Customer: {primaryPassenger?.firstName} {primaryPassenger?.lastName}</h4>
                   <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Email: {contactInfo.email || 'Not provided'} | Phone: {contactInfo.phone || 'Not provided'}</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>

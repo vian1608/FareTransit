@@ -23,3 +23,29 @@ export function resolvePrimaryPassengerName(booking = {}) {
   const fullName = primary ? [primary.first_name ?? primary.firstName, primary.middle_name ?? primary.middleName, primary.last_name ?? primary.lastName].filter(Boolean).join(' ').trim() : '';
   return fullName || (rows.length ? '' : stored) || 'Valued Passenger';
 }
+
+export function crmPassengerAge(dob, today = new Date().toISOString().slice(0, 10)) {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
+  const parsed = new Date(dob + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== dob || dob > today) return null;
+  return Number(today.slice(0,4)) - Number(dob.slice(0,4)) - Number(today.slice(5) < dob.slice(5));
+}
+export function normalizeAdminPassengers(rows, requestedIndex, isDraft = false) {
+  const invalid = message => { const error = new Error(message); error.code = 'INVALID_CRM_PASSENGERS'; error.statusCode = 400; error.expose = true; throw error; };
+  if (!Array.isArray(rows) || rows.length > 12 || (!isDraft && !rows.length)) invalid('Enter between 1 and 12 passengers.');
+  const normalized = rows.map((row, i) => {
+    const p = {...row, firstName: String(row.firstName || '').trim(), lastName: String(row.lastName || '').trim(), role: String(row.role || '').toLowerCase(), nationality: String(row.nationality ?? row.passportCountry ?? '').trim() || null};
+    const age = crmPassengerAge(p.dateOfBirth);
+    if (!['adult','child','infant'].includes(p.role)) invalid('Select passenger type for passenger ' + (i+1));
+    if ((!isDraft || p.dateOfBirth) && age === null) invalid('Enter a valid date of birth for passenger ' + (i+1));
+    if (age !== null && (p.role === 'infant' ? age >= 2 : p.role === 'child' ? age < 2 || age >= 18 : age < 18)) invalid('Passenger type does not match the current age for passenger ' + (i+1));
+    if (!isDraft && (!p.firstName || !p.lastName)) invalid('First and last name are required for every passenger.');
+    return p;
+  });
+  const index = requestedIndex === undefined ? normalized.findIndex(p => eligiblePrimaryPassenger(p)) : requestedIndex;
+  if (!Number.isInteger(index) || !eligiblePrimaryPassenger(normalized[index])) {
+    if (!isDraft) invalid('Select an eligible adult as primary passenger.');
+    return normalized.map(p => ({...p, is_primary:false}));
+  }
+  return [normalized[index], ...normalized.filter((_, i) => i !== index)].map((p,i) => ({...p,is_primary:i===0}));
+}
