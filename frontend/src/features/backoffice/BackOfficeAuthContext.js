@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const BackOfficeAuthContext = createContext(null);
-const storedProfile = () => { try { return JSON.parse(sessionStorage.getItem('adminSession') || 'null'); } catch { return null; } };
 
 export function BackOfficeAuthProvider({ children }) {
-  const [profile, setProfile] = useState(storedProfile);
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('token')));
+  // Never render an authenticated workspace from a stale cached profile.
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState(false);
   useEffect(() => {
     const token = localStorage.getItem('token');

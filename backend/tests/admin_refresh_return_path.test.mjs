@@ -6,6 +6,8 @@ const { safeAdminReturnPath, adminLoginUrl } = await import('data:text/javascrip
 test('flight booking deep link survives sign-in handoff', () => {
   const path = '/admin/bookings/new/flight';
   assert.equal(safeAdminReturnPath(path), path);
+  assert.equal(safeAdminReturnPath(null), '/admin');
+  assert.equal(safeAdminReturnPath('/admin'), '/admin');
   assert.equal(new URL(adminLoginUrl(path), 'https://example.com').searchParams.get('returnTo'), path);
 });
 test('reject external, traversal, login-loop and arbitrary redirects', () => {
