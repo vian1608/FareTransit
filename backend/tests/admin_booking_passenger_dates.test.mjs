@@ -42,7 +42,7 @@ test('admin request normalizes the original incorrect adult role before service 
 
 test('DOB typing rejects random digits, impossible dates and future DOB; valid paste normalizes', async () => {
   const { parseDobInput } = await import('../src/shared/utils/adminBookingRules.mjs');
-  for (const raw of ['323232','13/12/1995','04/31/1995','02/29/2025','12/31/2099','123456789','1013']) {
+  for (const raw of ['323232','13/12/1995','04/31/1995','02/29/2025','12/31/2099','123456789','1013','abc10131985']) {
     assert.equal(parseDobInput(raw,today).iso,'',raw);
     assert.ok(parseDobInput(raw,today).error,raw);
   }

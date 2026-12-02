@@ -74,7 +74,8 @@ export function parseDobInput(raw, today = todayDate()) {
   const clipped = digits.slice(0, 8);
   const display = [clipped.slice(0, 2), clipped.slice(2, 4), clipped.slice(4)].filter(Boolean).join('/');
   const result = error => ({ display, iso: '', error });
-  if (digits.length > 8) return result('Enter exactly eight digits.');
+  if (!iso && /[^\d/]/.test(original)) return { display: original.slice(0, 10), iso: '', error: 'Use digits and slashes only.' };
+  if (digits.length > 8) return { display: original.slice(0, 11), iso: '', error: 'Enter exactly eight digits.' };
   if (!clipped) return result('');
   if (clipped.length >= 2 && (+clipped.slice(0, 2) < 1 || +clipped.slice(0, 2) > 12)) return result('Month must be 01–12.');
   if (clipped.length >= 4 && (+clipped.slice(2, 4) < 1 || +clipped.slice(2, 4) > 31)) return result('Day must be 01–31.');

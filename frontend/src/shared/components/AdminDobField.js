@@ -18,6 +18,7 @@ export default function AdminDobField({ value = '', rawValue, onChange, label = 
         value={state.display} maxLength={10} disabled={disabled} aria-required={required}
         aria-invalid={invalid} aria-describedby={id + '-hint'} onChange={e => {
           const raw = e.target.value;
+          if (/[^\d/]/.test(raw)) return;
           // Deleting an inserted slash removes the preceding digit instead of trapping Backspace.
           const old = state.display;
           if (raw.length < old.length && raw.replace(/\D/g, '') === old.replace(/\D/g, '')) {
@@ -26,9 +27,9 @@ export default function AdminDobField({ value = '', rawValue, onChange, label = 
           } else apply(raw);
         }} onPaste={e => {
           const raw = e.clipboardData.getData('text').trim();
-          if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^(?:\d{8}|\d{2}\/\d{2}\/\d{4})$/.test(raw)) {
-            e.preventDefault(); apply(raw);
-          }
+          e.preventDefault();
+          if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^(?:\d{8}|\d{2}\/\d{2}\/\d{4})$/.test(raw)) apply(raw);
+          else onChange('', raw.slice(0, 11));
         }} />
       {state.display && <button type="button" className="ft-dob-clear" disabled={disabled} aria-label="Clear date of birth" onClick={() => apply('')}>Clear</button>}
       <input ref={calendar} className="ft-dob-calendar" aria-label="Select date of birth from calendar" type="date" min="1900-01-01" max={todayDate()} value={state.iso} disabled={disabled} onChange={e => apply(e.target.value)} />
