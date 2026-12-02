@@ -195,3 +195,12 @@ test('short booking reference is displayed without year but public links use an 
    assert.match(source,/if \([^;\n]*isShortFlightReference/);
  }
 });
+
+test('public legacy payment endpoints reject six-digit display references before booking lookup',()=>{
+ for(const [file,lookup] of [['paypal.controller.mjs','bookingRepository.findBookingById(bookingId)'],['whop.controller.mjs','bookingRepository.getById(bookingId)']]){
+  const source=fs.readFileSync(path.join(root,'backend/src/modules/payments',file),'utf8');
+  const occurrences=source.split(lookup);
+  assert.equal(occurrences.length,3);
+  for(let i=0;i<occurrences.length-1;i++)assert.match(occurrences[i].slice(-400),/if \(isShortFlightReference\(bookingId\)\)/);
+ }
+});

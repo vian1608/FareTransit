@@ -30,6 +30,7 @@ export const whopController = {
       }
 
       // 1. Fetch booking record from Supabase
+      if (isShortFlightReference(bookingId)) return res.status(404).json({success:false,error:{code:'BOOKING_NOT_FOUND',message:'Booking record not found'}});
       const booking = await bookingRepository.getById(bookingId);
       if (!booking) {
         return res.status(404).json({
