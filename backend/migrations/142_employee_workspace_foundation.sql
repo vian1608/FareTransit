@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.booking_staff_events (
 CREATE INDEX IF NOT EXISTS booking_staff_events_entity_time ON public.booking_staff_events(service_type,booking_id,created_at DESC,id);
 CREATE INDEX IF NOT EXISTS booking_staff_events_actor_time ON public.booking_staff_events(actor_user_id,created_at DESC);
 ALTER TABLE public.booking_staff_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.booking_staff_events FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.booking_staff_events FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT ON public.booking_staff_events TO service_role;
 
 CREATE TABLE IF NOT EXISTS public.employee_lookup_attempts (
@@ -58,12 +58,20 @@ CREATE OR REPLACE FUNCTION public.employee_booking_action(
 DECLARE
  v_id uuid; v_assignee uuid; v_team uuid; v_creator uuid; v_version bigint;
  v_actor_team uuid; v_actor_name text; v_target_team uuid; v_in_scope boolean;
- v_restricted boolean; v_events jsonb; v_summary jsonb; v_active boolean;
+ v_restricted boolean; v_events jsonb; v_summary jsonb; v_active boolean; v_role_id uuid; v_role_key text; v_live_scope text;
 BEGIN
  IF p_action NOT IN ('OPEN','NOTE','TRANSFER') OR p_type NOT IN ('FLIGHT','HOTEL','CAR') THEN RAISE EXCEPTION 'invalid action' USING ERRCODE='22023'; END IF;
  IF p_actor IS NOT NULL THEN
-  SELECT s.team_id,s.name,(s.status='active') INTO v_actor_team,v_actor_name,v_active FROM public.staff_users s WHERE s.id=p_actor FOR UPDATE;
-  IF NOT COALESCE(v_active,false) THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+  SELECT s.team_id,s.name,(s.status='active'),s.role_id,r.key INTO v_actor_team,v_actor_name,v_active,v_role_id,v_role_key FROM public.staff_users s JOIN public.staff_roles r ON r.id=s.role_id WHERE s.id=p_actor FOR UPDATE OF s;
+  IF NOT COALESCE(v_active,false) OR (p_owner AND v_role_key<>'owner') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+  IF NOT p_owner THEN
+   IF NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='employee.workspace') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   SELECT rp.data_scope INTO v_live_scope FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key=CASE p_type WHEN 'FLIGHT' THEN 'bookings.flights.view' WHEN 'HOTEL' THEN 'bookings.hotels.view' ELSE 'bookings.cars.view' END;
+   IF v_live_scope IS NULL OR v_live_scope IS DISTINCT FROM p_scope THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   IF p_action='TRANSFER' THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   IF p_allow_lookup AND NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='bookings.lookup_exact') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   IF p_action='NOTE' AND NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='bookings.notes.add') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+  END IF;
  ELSE
   IF NOT p_owner THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
   v_actor_name := COALESCE(NULLIF(p_actor_name,''),'Owner');
@@ -126,7 +134,7 @@ GRANT EXECUTE ON FUNCTION public.employee_booking_action(text,text,uuid,text,boo
 CREATE TABLE IF NOT EXISTS public.employee_flight_draft_requests (
  actor_user_id uuid NOT NULL REFERENCES public.staff_users(id),
  request_id uuid NOT NULL,
- booking_id uuid NOT NULL REFERENCES public.bookings(id),
+ booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
  created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(actor_user_id,request_id)
 );

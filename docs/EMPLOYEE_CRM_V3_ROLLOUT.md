@@ -17,7 +17,7 @@ This is the first isolated, non-production implementation slice. It is disabled 
 - Employee invitation/MFA/revocable sessions, manager delegation and employee-specific grant UI.
 - Production-grade lookup attempt retention and abuse alerting; no attachments or mentions until secure object authorization.
 - Notifications, reminders, approvals, commissions, routing, full metrics.
-- Real PostgreSQL execution, concurrent transfer tests and browser acceptance in isolated staging; policy/source tests are not substitutes.
+- Disposable PostgreSQL CI executes the new migration against a synthetic minimal schema and tests actual role scopes, owner transfer, stale writes, lookup limits, draft creation and privileges. Full Supabase migration-chain tests, concurrent transfer load tests and authenticated browser acceptance are still required.
 
 ## Deployment gate
 1. Create an isolated Supabase staging project/branch and apply all prior migrations there.

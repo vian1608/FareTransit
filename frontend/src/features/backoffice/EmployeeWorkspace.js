@@ -12,7 +12,8 @@ export default function EmployeeWorkspace(){
  const [showDraft,setShowDraft]=useState(false), [createdReference,setCreatedReference]=useState('');
  const requestId=useRef(null);
  const reload=useCallback(async()=>{try{const data=await boGet(path+'/bookings?page='+page);setRows(data||[]);}catch(e){setError(e.message);setRows([]);}},[page]);
- useEffect(()=>{reload();},[reload]);
+ useEffect(()=>{reload();const timer=setInterval(reload,30000);return()=>clearInterval(timer);},[reload]);
+ useEffect(()=>{if(selected&&!selected.lookup&&!rows.some(r=>r.id===selected.id&&r.serviceType===selected.serviceType)){setSelected(null);setEvents([]);}},[rows,selected]);
  useEffect(()=>{if(owner)boGet(path+'/agents').then(setAgents).catch(e=>setError(e.message));},[owner]);
  const open=async(body)=>{const n=++sequence.current;setBusy(true);setSelected(null);setEvents([]);setNote('');setError('');try{const data=await boPost(path+'/open',body);if(n!==sequence.current)return;setSelected({...data.booking,lookup:body.lookup===true,reason:body.reason||''});setEvents(data.events||[]);setAgent(data.booking.assignedAgentId||'');}catch(e){if(n===sequence.current)setError(e.message);}finally{if(n===sequence.current)setBusy(false);}};
  const addNote=async e=>{e.preventDefault();if(!selected||busy)return;const current=selected;setBusy(true);setError('');try{const data=await boPost(path+'/notes',{serviceType:current.serviceType,reference:current.reference,lookup:current.lookup,reason:current.reason,note});setSelected({...data.booking,lookup:current.lookup,reason:current.reason});setEvents(data.events||[]);setNote('');}catch(e){setError(e.message);setSelected(null);setEvents([]);}finally{setBusy(false);}};
