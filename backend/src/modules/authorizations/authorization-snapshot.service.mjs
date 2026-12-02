@@ -1,3 +1,4 @@
+import { fareRole, infantTravelType } from '../../shared/utils/passengerManifest.mjs';
 import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 import crypto from 'crypto';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -196,6 +197,8 @@ export const authorizationSnapshotService = {
         email: booking.email || primaryContact.email || '',
         phone: booking.phone || primaryContact.phone_number || primaryContact.phone || '',
         travellers: travellers.map(t => ({
+          role: fareRole(t),
+          infantType: infantTravelType(t),
           title: t.title || null,
           firstName: t.first_name || t.firstName || '',
           middleName: t.middle_name || t.middleName || null,

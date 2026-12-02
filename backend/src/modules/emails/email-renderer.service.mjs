@@ -1,3 +1,5 @@
+import { appendPassengerManifest, renderPassengerManifestText } from './passenger-manifest-renderer.mjs';
+import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -91,7 +93,7 @@ export const emailRendererService = {
       currency,
       paymentMethod: 'Card Authorization Pending',
       paymentDate: bookingDate,
-      passengerCount: (booking.travellers?.length || 1).toString(),
+      passengerCount: String(passengerManifest(booking).total || 'Not recorded'),
       outboundRoute: outSeg.originCode && outSeg.destinationCode ? `${outSeg.originCode} → ${outSeg.destinationCode}` : 'Outbound Flight',
       outboundAirline: outSeg.airlineName || (outSeg.carrierCode ? `${outSeg.carrierCode} Airlines` : 'Commercial Airline'),
       outboundFlightNo: outSeg.carrierCode && outSeg.flightNumber ? `${outSeg.carrierCode} ${outSeg.flightNumber}` : (outSeg.flightNumber || 'N/A'),
@@ -114,7 +116,7 @@ export const emailRendererService = {
       websiteUrl: 'https://www.faretransit.com'
     };
 
-    const html = template(templateData);
+    const html = templateSource.includes('bookingPassengerDetails confirmationCode') ? template(templateData) : appendPassengerManifest(template(templateData), booking);
     const subject = `Booking Request Received — ${confirmationCode}`;
     const text = `
 FareTransit — BOOKING REQUEST RECEIVED
@@ -125,6 +127,8 @@ Thank you for choosing FareTransit. Your flight booking request has been receive
 
 Confirmation Code: ${confirmationCode}
 Customer Total: ${currencySymbol}${customerTotal} ${currency}
+
+${renderPassengerManifestText(booking)}
 
 Itinerary Summary:
 ${itineraryText}
@@ -190,6 +194,7 @@ www.faretransit.com
       splits = [{ merchant_name: 'FareTransit', amount: authorizedAmount, currency }];
     }
 
+    let manifestSource = authContext.snapshot?.passenger?.travellers || booking;
     let token = authContext.token || booking.authorization_token || booking.authorizationToken || null;
     let expiresAt = authContext.expiresAt || booking.authorization_expires_at || booking.authorizationExpiresAt || null;
     if (token && expiresAt) {
@@ -203,6 +208,7 @@ www.faretransit.com
       const authResult = await passengerAuthorizationService.createAuthorizationToken(booking).catch(() => null);
       if (authResult?.token) {
         token = authResult.token;
+        manifestSource = authResult.snapshot?.passenger?.travellers || authResult.request_snapshot?.passenger?.travellers || manifestSource;
         expiresAt = authResult.expiresAt || authResult.expires_at || new Date(Date.now() + 24 * 3600 * 1000).toISOString();
       }
     }
@@ -278,6 +284,7 @@ www.faretransit.com
       `;
     }
 
+    html = appendPassengerManifest(html, manifestSource);
     const subject = `Action Required — Authorize Booking ${confirmationCode}`;
     const text = `
 FareTransit — ACTION REQUIRED: AUTHORIZE FLIGHT RESERVATION
@@ -287,7 +294,9 @@ Dear ${passengerFirstName},
 Please review and authorize your flight reservation ${confirmationCode} for a total charge of $${authorizedAmount} ${currency}.
 ${splits.map(s => `Merchant: ${s.merchant_name || s.merchantName} - $${parseFloat(s.amount || 0).toFixed(2)}`).join('\n')}
 
-Total Authorized Amount: $${authorizedAmount} ${currency}
+Total Authorized Amount: ${authorizedAmount} ${currency}
+
+${renderPassengerManifestText(manifestSource)}
 
 Secure Authorization URL:
 ${authUrl}
@@ -380,6 +389,7 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       `;
     }
 
+    html = appendPassengerManifest(html, booking);
     const subject = `Official E-Ticket Confirmation — PNR ${pnr || confirmationCode}`;
     const text = `
 FareTransit — OFFICIAL E-TICKET CONFIRMATION
@@ -390,7 +400,9 @@ Your flight reservation has been ticketed.
 
 Airline PNR: ${pnr || 'NOT_ISSUED'}
 E-Ticket Number: ${ticketNo || 'NOT_ISSUED'}
-Customer Total: $${customerTotal} ${currency}
+Customer Total: ${customerTotal} ${currency}
+
+${renderPassengerManifestText(booking)}
 
 Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.com
     `.trim();

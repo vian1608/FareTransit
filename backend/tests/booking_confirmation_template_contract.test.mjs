@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { passengerManifest, passengerLabel } from '../src/shared/utils/passengerManifest.mjs';
 
 const root = path.resolve(process.cwd(), '..');
 const template = fs.readFileSync(path.join(root, 'backend/src/integrations/resend/templates/booking-confirmation.html'), 'utf8');
@@ -19,7 +20,7 @@ test('booking confirmation template uses full passenger and itinerary renderers'
 test('optional passenger fields are omitted from booking email when unset', () => {
   const source = airlineLookup.slice(airlineLookup.indexOf('function hasPassengerValue'), airlineLookup.indexOf('function renderItineraryGroupHtml'));
   const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-  const render = new Function('escapeHtml','formatDisplayDate','displayGender','displayRole','maskDocument', source + '; return {passengerRowsHtml,contactHtml};')(escape, String, String, String, value => '•••• ' + value.slice(-4));
+  const render = new Function('escapeHtml','formatDisplayDate','displayGender','displayRole','maskDocument','passengerManifest','passengerLabel', source + '; return {passengerRowsHtml,contactHtml};')(escape, String, String, String, value => '•••• ' + value.slice(-4), passengerManifest, passengerLabel);
   const html = render.passengerRowsHtml({passengers:[{firstName:'Sample',role:'child',dateOfBirth:'2021-01-29',gender:'Female',nationality:' ',passportExpiry:'Not provided'}]});
   assert.ok(html.includes('Date of Birth') && html.includes('Gender'));
   for (const label of ['Nationality','Passport / Document','Document Expiry','Not provided']) assert.ok(!html.includes(label));

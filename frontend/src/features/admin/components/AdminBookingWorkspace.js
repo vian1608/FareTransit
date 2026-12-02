@@ -1,3 +1,4 @@
+import { passengerManifest, passengerLabel, infantTravelType, lapInfantError } from '../../../shared/utils/passengerManifest';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
@@ -12,6 +13,7 @@ const emptyPassenger = () => ({
   id: null,
   isPrimary: false,
   role: 'adult',
+  infantType: '',
   title: '',
   firstName: '',
   middleName: '',
@@ -31,6 +33,7 @@ function normalizePassenger(row = {}) {
     id: row.id || null,
     isPrimary: row.is_primary === true || row.isPrimary === true,
     role: text(row.role || row.passengerType || row.passenger_type || 'adult').toLowerCase(),
+    infantType: infantTravelType(row) || '',
     title: text(row.title),
     firstName: text(row.first_name || row.firstName),
     middleName: text(row.middle_name || row.middleName),
@@ -145,7 +148,7 @@ function PassengerSummaryCard({ passenger, index }) {
       <div className="abx-passenger-avatar">{index + 1}</div>
       <div>
         <strong>{[passenger.title, passenger.firstName, passenger.middleName, passenger.lastName].filter(Boolean).join(' ') || `Passenger ${index + 1}`}</strong>
-        <span>{passenger.role || 'adult'}{age !== null && age >= 12 && age < 18 ? ' (minor)' : ''}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
+        <span>{passengerLabel(passenger)}{age !== null && age >= 12 && age < 18 ? ' (minor)' : ''}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
         <small>{passenger.isPrimary && <strong>Primary passenger · </strong>}{maskedPassport}</small>
       </div>
     </div>
@@ -295,6 +298,7 @@ export default function AdminBookingWorkspace() {
     };
   }, [code]);
 
+  const manifest = passengerManifest(passengers);
   const rawSegments = useMemo(() => normalizeSegments(booking), [booking]);
   const itineraryType = useMemo(() => inferLegacyItineraryType(booking, rawSegments), [booking, rawSegments]);
   const journeyGroups = useMemo(() => groupSegmentsIntoJourneys(rawSegments, itineraryType).map(journey => ({
@@ -304,7 +308,7 @@ export default function AdminBookingWorkspace() {
   const segments = useMemo(() => journeyGroups.flatMap(journey => journey.segments), [journeyGroups]);
 
   const updatePassenger = (index, field, value) => {
-    setPassengers(current => ensurePrimary(current.map((passenger, idx) => idx === index ? { ...passenger, [field]: value } : passenger)));
+    setPassengers(current => ensurePrimary(current.map((passenger, idx) => idx === index ? { ...passenger, [field]: value, ...(field === 'role' && value !== 'infant' ? { infantType: '' } : {}) } : passenger)));
   };
 
   const removePassenger = index => {
@@ -314,6 +318,8 @@ export default function AdminBookingWorkspace() {
   const savePassengers = async () => {
     if (!booking?.id || saving) return;
     if (passengers.some(p => p.dobText && !p.dateOfBirth)) { setError('Correct the invalid or incomplete date of birth before saving.'); return; }
+    if (passengers.some(p => p.role === 'infant' && !infantTravelType(p))) { setError('Select Infant on Lap or Infant in Seat for every infant.'); return; }
+    const infantError = lapInfantError(passengers); if (infantError) { setError(infantError); return; }
     const primaryPassengerIndex = passengers.findIndex(p => p.isPrimary && eligiblePrimary(p));
     if (primaryPassengerIndex < 0) { setError('Select an eligible adult as the primary passenger.'); return; }
     setSaving(true);
@@ -379,13 +385,12 @@ export default function AdminBookingWorkspace() {
       <div className="abx-overview-grid">
         <details className="abx-panel" open>
           <summary>
-            <div><span className="abx-panel-icon">👤</span><strong>Passengers</strong><small>{passengers.length} traveler{passengers.length === 1 ? '' : 's'}</small></div>
+            <div><span className="abx-panel-icon">👤</span><strong>Passengers</strong><small>{manifest.total} traveler{manifest.total === 1 ? '' : 's'}</small></div>
             <span className="abx-chevron">⌄</span>
           </summary>
           <div className="abx-panel-body">
-            <div className="abx-passenger-grid">
-              {passengers.map((passenger, index) => <PassengerSummaryCard passenger={passenger} index={index} key={passenger.id || index} />)}
-            </div>
+            <p>{manifest.summary}{manifest.occupiedSeats !== null ? ` · ${manifest.occupiedSeats} occupied seats` : ''}</p>
+            {manifest.groups.map(g => <section key={g.key}><h4>{g.label} ({g.rows.length})</h4><div className="abx-passenger-grid">{g.rows.map(p => <PassengerSummaryCard passenger={passengers[p.index]} index={p.index} key={passengers[p.index].id || p.index} />)}</div></section>)}
             <div className="abx-contact-strip"><span>✉ {contact.email || 'No email saved'}</span><span>☎ {contact.phone || 'No phone saved'}</span></div>
             <button className="abx-button" type="button" onClick={() => setPassengerEditorOpen(current => !current)}>
               {passengerEditorOpen ? 'Close Passenger Editor' : 'Edit Passenger & Contact Details'}
@@ -398,7 +403,8 @@ export default function AdminBookingWorkspace() {
                   <details className="abx-passenger-editor" open={index === 0} key={passenger.id || index}>
                     <summary><strong>Passenger {index + 1}{passenger.isPrimary ? ' · Primary' : ''}</strong><span>{fullPassengerName(passenger)}</span><b>⌄</b></summary>
                     <div className="abx-form-grid">
-                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child / minor (CRM)</option><option value="infant">Infant</option></select></label>
+                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child (CHD)</option><option value="infant">Infant</option></select></label>
+                      {passenger.role === "infant" && <label><span>Infant travel type *</span><select required value={passenger.infantType || ""} onChange={event => updatePassenger(index, "infantType", event.target.value)}><option value="">Select travel type</option><option value="ON_LAP">Infant on Lap — no separate seat</option><option value="IN_SEAT">Infant in Seat — separate seat</option></select></label>}
                       <label><span>Title</span><select value={passenger.title} onChange={event => updatePassenger(index, 'title', event.target.value)}><option value="">None</option><option>Mr</option><option>Ms</option><option>Mrs</option><option>Dr</option></select></label>
                       <label><span>First name *</span><input value={passenger.firstName} onChange={event => updatePassenger(index, 'firstName', event.target.value)} /></label>
                       <label><span>Middle name</span><input value={passenger.middleName} onChange={event => updatePassenger(index, 'middleName', event.target.value)} /></label>
