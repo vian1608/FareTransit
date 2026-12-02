@@ -49,3 +49,21 @@ BEGIN
 END $$;
 RESET ROLE;
 SELECT 'Employee workspace database integration passed' AS result;
+
+INSERT INTO public.staff_users(id,name,role_id,team_id,status)
+ SELECT '00000000-0000-4000-8000-000000000005','Pilot agent',id,NULL,'active' FROM public.staff_roles WHERE key='employee_pilot_agent';
+SET ROLE service_role;
+DO $$
+DECLARE rid uuid; result jsonb; uid uuid:='00000000-0000-4000-8000-000000000005';
+BEGIN
+ SELECT id INTO rid FROM public.staff_roles WHERE key='employee_pilot_agent';
+ result:=public.employee_manage_pilot(NULL,'Owner','GRANTS',rid,'[{"key":"employee.workspace","scope":"OWN"},{"key":"bookings.flights.view","scope":"ALL"}]');
+ IF result->>'error'<>'INVALID_GRANTS' THEN RAISE EXCEPTION 'ALL grant accepted'; END IF;
+ result:=public.employee_manage_pilot(NULL,'Owner','GRANTS',rid,'[{"key":"employee.workspace","scope":"OWN"},{"key":"bookings.flights.view","scope":"OWN"}]');
+ IF result?'error' OR EXISTS(SELECT 1 FROM public.employee_effective_grants(rid) WHERE key='bookings.flights.create') THEN RAISE EXCEPTION 'Grant revocation failed'; END IF;
+ result:=public.employee_manage_pilot(NULL,'Owner','STATUS',uid,'{"status":"suspended"}');
+ IF result?'error' OR NOT EXISTS(SELECT 1 FROM public.staff_users WHERE id=uid AND status='suspended' AND employee_session_version=1) THEN RAISE EXCEPTION 'Suspension failed'; END IF;
+ result:=public.employee_manage_pilot(NULL,'Owner','STATUS',uid,'{"status":"active"}');
+ IF result?'error' OR NOT EXISTS(SELECT 1 FROM public.staff_users WHERE id=uid AND status='active' AND employee_session_version=2) THEN RAISE EXCEPTION 'Session epoch did not advance'; END IF;
+END $$;
+RESET ROLE;

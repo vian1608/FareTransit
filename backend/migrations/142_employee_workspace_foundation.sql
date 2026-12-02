@@ -50,6 +50,20 @@ ON CONFLICT (role_id,permission_id) DO NOTHING;
 
 -- Service-only, invoker-security RPC. It resolves the actual source row and
 -- serializes operations on that row so assignment + audit are atomic.
+ALTER TABLE public.staff_users ADD COLUMN IF NOT EXISTS employee_session_version integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS public.employee_role_overrides(role_id uuid PRIMARY KEY REFERENCES public.staff_roles(id),grants jsonb NOT NULL);
+ALTER TABLE public.employee_role_overrides ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.employee_role_overrides FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT,INSERT,UPDATE ON public.employee_role_overrides TO service_role;
+CREATE OR REPLACE FUNCTION public.employee_effective_grants(p_role uuid)
+RETURNS TABLE(id uuid,key text,data_scope text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+ SELECT p.id,p.key,g->>'scope' FROM public.employee_role_overrides o CROSS JOIN LATERAL jsonb_array_elements(o.grants) g JOIN public.permissions p ON p.key=g->>'key' WHERE o.role_id=p_role
+ UNION ALL
+ SELECT p.id,p.key,rp.data_scope FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=p_role AND NOT EXISTS(SELECT 1 FROM public.employee_role_overrides WHERE role_id=p_role);
+$;
+REVOKE ALL ON FUNCTION public.employee_effective_grants(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_effective_grants(uuid) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.employee_booking_action(
  p_type text,p_reference text,p_actor uuid,p_actor_name text,p_owner boolean,
  p_scope text,p_action text,p_allow_lookup boolean,p_reason text,p_note text,
@@ -65,12 +79,12 @@ BEGIN
   SELECT s.team_id,s.name,(s.status='active'),s.role_id,r.key INTO v_actor_team,v_actor_name,v_active,v_role_id,v_role_key FROM public.staff_users s JOIN public.staff_roles r ON r.id=s.role_id WHERE s.id=p_actor FOR UPDATE OF s;
   IF NOT COALESCE(v_active,false) OR (p_owner AND v_role_key<>'owner') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
   IF NOT p_owner THEN
-   IF NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='employee.workspace') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
-   SELECT rp.data_scope INTO v_live_scope FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key=CASE p_type WHEN 'FLIGHT' THEN 'bookings.flights.view' WHEN 'HOTEL' THEN 'bookings.hotels.view' ELSE 'bookings.cars.view' END;
+   IF NOT EXISTS(SELECT 1 FROM public.employee_effective_grants(v_role_id) p WHERE p.key='employee.workspace') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   SELECT p.data_scope INTO v_live_scope FROM public.employee_effective_grants(v_role_id) p WHERE p.key=CASE p_type WHEN 'FLIGHT' THEN 'bookings.flights.view' WHEN 'HOTEL' THEN 'bookings.hotels.view' ELSE 'bookings.cars.view' END;
    IF v_live_scope IS NULL OR v_live_scope IS DISTINCT FROM p_scope THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
    IF p_action='TRANSFER' THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
-   IF p_allow_lookup AND NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='bookings.lookup_exact') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
-   IF p_action='NOTE' AND NOT EXISTS(SELECT 1 FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_role_id AND p.key='bookings.notes.add') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   IF p_allow_lookup AND NOT EXISTS(SELECT 1 FROM public.employee_effective_grants(v_role_id) p WHERE p.key='bookings.lookup_exact') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+   IF p_action='NOTE' AND NOT EXISTS(SELECT 1 FROM public.employee_effective_grants(v_role_id) p WHERE p.key='bookings.notes.add') THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
   END IF;
  ELSE
   IF NOT p_owner THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
@@ -148,7 +162,7 @@ DECLARE v_staff public.staff_users%ROWTYPE; v_id uuid; v_ref text; v_assigned uu
 BEGIN
  SELECT * INTO v_staff FROM public.staff_users WHERE id=p_actor AND status='active' FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
- IF (SELECT count(DISTINCT p.key) FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_staff.role_id AND p.key IN ('employee.workspace','bookings.flights.create'))<>2 THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+ IF (SELECT count(DISTINCT p.key) FROM public.employee_effective_grants(v_staff.role_id) p WHERE p.key IN ('employee.workspace','bookings.flights.create'))<>2 THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
  IF p_request IS NULL OR p_first IS NULL OR p_last IS NULL OR p_dob IS NULL OR p_email IS NULL OR p_phone IS NULL OR length(trim(p_first)) NOT BETWEEN 1 AND 80 OR length(trim(p_last)) NOT BETWEEN 1 AND 80 OR length(COALESCE(p_middle,''))>80 OR p_dob<date '1900-01-01' OR p_dob>current_date-interval '18 years' OR length(trim(p_email)) NOT BETWEEN 3 AND 200 OR length(trim(p_phone)) NOT BETWEEN 7 AND 35 THEN RETURN jsonb_build_object('error','INVALID_DRAFT'); END IF;
  SELECT b.id,b.confirmation_code,b.assigned_agent_id INTO v_id,v_ref,v_assigned FROM public.employee_flight_draft_requests d JOIN public.bookings b ON b.id=d.booking_id WHERE d.actor_user_id=p_actor AND d.request_id=p_request AND b.deleted_at IS NULL;
  IF FOUND THEN
@@ -177,3 +191,53 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.employee_create_flight_draft(uuid,uuid,text,text,text,date,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_create_flight_draft(uuid,uuid,text,text,text,date,text,text) TO service_role;
+
+-- Separate pilot roles; no existing account or role is changed.
+INSERT INTO public.staff_roles(key,name,description,is_system) VALUES
+ ('employee_pilot_agent','Pilot Sales Agent','Private booking workspace',false),
+ ('employee_pilot_support','Pilot Support Agent','Controlled support lookup',false),
+ ('employee_pilot_manager','Pilot Team Manager','Team booking workspace',false)
+ON CONFLICT(key) DO NOTHING;
+INSERT INTO public.role_permissions(role_id,permission_id,data_scope)
+SELECT r.id,p.id,CASE WHEN r.key='employee_pilot_manager' AND p.key IN ('bookings.flights.view','bookings.hotels.view','bookings.cars.view') THEN 'TEAM' ELSE 'OWN' END
+FROM public.staff_roles r CROSS JOIN public.permissions p
+WHERE r.key IN ('employee_pilot_agent','employee_pilot_support','employee_pilot_manager')
+AND (p.key IN ('employee.workspace','bookings.flights.view','bookings.hotels.view','bookings.cars.view','bookings.lookup_exact','bookings.notes.add') OR (r.key='employee_pilot_agent' AND p.key='bookings.flights.create'))
+ON CONFLICT(role_id,permission_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.employee_admin_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),actor_user_id uuid REFERENCES public.staff_users(id),actor_name text NOT NULL,entity_id uuid NOT NULL,action text NOT NULL,changes jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp());
+ALTER TABLE public.employee_admin_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.employee_admin_events FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT,INSERT ON public.employee_admin_events TO service_role;
+
+CREATE OR REPLACE FUNCTION public.employee_manage_pilot(p_actor uuid,p_actor_name text,p_action text,p_id uuid,p_value jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE v_key text; v_old text; v_name text; v_allowed boolean; v_before jsonb;
+BEGIN
+ IF p_actor IS NOT NULL THEN
+ SELECT s.name,(s.status='active' AND r.key='owner') INTO v_name,v_allowed FROM public.staff_users s JOIN public.staff_roles r ON r.id=s.role_id WHERE s.id=p_actor FOR UPDATE OF s;
+ IF NOT COALESCE(v_allowed,false) THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+ ELSE v_name:=COALESCE(NULLIF(p_actor_name,''),'Owner'); END IF;
+ IF p_action='GRANTS' THEN
+ SELECT key INTO v_key FROM public.staff_roles WHERE id=p_id FOR UPDATE;
+ IF v_key IS NULL OR v_key NOT IN ('employee_pilot_agent','employee_pilot_support','employee_pilot_manager') THEN RETURN jsonb_build_object('error','PROTECTED_ROLE'); END IF;
+ IF p_value IS NULL OR jsonb_typeof(p_value)<>'array' THEN RETURN jsonb_build_object('error','INVALID_GRANTS'); END IF;
+ IF jsonb_array_length(p_value)>7 OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_value) g WHERE NOT COALESCE(g->>'key' IN ('employee.workspace','bookings.flights.view','bookings.hotels.view','bookings.cars.view','bookings.flights.create','bookings.lookup_exact','bookings.notes.add') AND (g->>'scope'='OWN' OR (g->>'scope'='TEAM' AND g->>'key' IN ('bookings.flights.view','bookings.hotels.view','bookings.cars.view'))),false)) OR (SELECT count(DISTINCT g->>'key') FROM jsonb_array_elements(p_value) g)<>jsonb_array_length(p_value) OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_value) g WHERE g->>'key'='employee.workspace') OR (EXISTS(SELECT 1 FROM jsonb_array_elements(p_value) g WHERE g->>'key'='bookings.flights.create') AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_value) g WHERE g->>'key'='bookings.flights.view')) THEN RETURN jsonb_build_object('error','INVALID_GRANTS'); END IF;
+ SELECT COALESCE(jsonb_agg(jsonb_build_object('key',key,'scope',data_scope)),'[]'::jsonb) INTO v_before FROM public.employee_effective_grants(p_id);
+ INSERT INTO public.employee_role_overrides(role_id,grants) VALUES(p_id,p_value) ON CONFLICT(role_id) DO UPDATE SET grants=EXCLUDED.grants;
+ INSERT INTO public.employee_admin_events(actor_user_id,actor_name,entity_id,action,changes) VALUES(p_actor,v_name,p_id,'ROLE_GRANTS_CHANGED',jsonb_build_object('before',v_before,'after',p_value));
+ RETURN jsonb_build_object('grants',p_value);
+ ELSIF p_action='STATUS' THEN
+ IF p_value->>'status' IS NULL OR p_value->>'status' NOT IN ('active','inactive','suspended') THEN RETURN jsonb_build_object('error','INVALID_STATUS'); END IF;
+ SELECT r.key,s.status INTO v_key,v_old FROM public.staff_users s JOIN public.staff_roles r ON r.id=s.role_id WHERE s.id=p_id FOR UPDATE OF s;
+ IF v_key IS NULL OR v_key NOT IN ('employee_pilot_agent','employee_pilot_support','employee_pilot_manager') THEN RETURN jsonb_build_object('error','PROTECTED_ACCOUNT'); END IF;
+ IF v_old IS DISTINCT FROM p_value->>'status' THEN
+ UPDATE public.staff_users SET status=p_value->>'status',employee_session_version=employee_session_version+1,updated_at=now() WHERE id=p_id;
+ INSERT INTO public.employee_admin_events(actor_user_id,actor_name,entity_id,action,changes) VALUES(p_actor,v_name,p_id,'STAFF_STATUS_CHANGED',jsonb_build_object('before',v_old,'after',p_value->>'status'));
+ END IF;
+ RETURN jsonb_build_object('id',p_id,'status',p_value->>'status');
+ END IF;
+ RETURN jsonb_build_object('error','INVALID_ACTION');
+END $$;
+REVOKE ALL ON FUNCTION public.employee_manage_pilot(uuid,text,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_manage_pilot(uuid,text,text,uuid,jsonb) TO service_role;

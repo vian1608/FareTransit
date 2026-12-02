@@ -3,8 +3,8 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE TABLE public.teams(id uuid PRIMARY KEY,name text);
-CREATE TABLE public.staff_roles(id uuid PRIMARY KEY,key text NOT NULL UNIQUE,name text);
-CREATE TABLE public.staff_users(id uuid PRIMARY KEY,name text NOT NULL,role_id uuid REFERENCES public.staff_roles(id),team_id uuid REFERENCES public.teams(id),status text);
+CREATE TABLE public.staff_roles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),key text NOT NULL UNIQUE,name text,description text,is_system boolean DEFAULT true);
+CREATE TABLE public.staff_users(id uuid PRIMARY KEY,name text NOT NULL,role_id uuid REFERENCES public.staff_roles(id),team_id uuid REFERENCES public.teams(id),status text,updated_at timestamptz DEFAULT now());
 CREATE TABLE public.permissions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),key text UNIQUE NOT NULL,description text);
 CREATE TABLE public.role_permissions(role_id uuid REFERENCES public.staff_roles(id),permission_id uuid REFERENCES public.permissions(id),data_scope text,PRIMARY KEY(role_id,permission_id));
 CREATE TABLE public.bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),confirmation_code text UNIQUE NOT NULL,status text,payment_status text,total_amount numeric,customer_price numeric,currency text,passenger_name text,email text,phone text,assigned_agent_id uuid REFERENCES public.staff_users(id),team_id uuid REFERENCES public.teams(id),deleted_at timestamptz,created_at timestamptz DEFAULT now());
@@ -19,8 +19,8 @@ CREATE VIEW public.canonical_reservations WITH (security_invoker=true) AS
 GRANT USAGE ON SCHEMA public TO service_role,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE ON ALL TABLES IN SCHEMA public TO service_role;
 INSERT INTO public.teams VALUES('00000000-0000-4000-8000-000000000010','Team 1'),('00000000-0000-4000-8000-000000000011','Team 2');
-INSERT INTO public.staff_roles VALUES('00000000-0000-4000-8000-000000000020','owner','Owner'),('00000000-0000-4000-8000-000000000021','sales_agent','Agent');
-INSERT INTO public.staff_users VALUES
+INSERT INTO public.staff_roles(id,key,name) VALUES('00000000-0000-4000-8000-000000000020','owner','Owner'),('00000000-0000-4000-8000-000000000021','sales_agent','Agent');
+INSERT INTO public.staff_users(id,name,role_id,team_id,status) VALUES
  ('00000000-0000-4000-8000-000000000001','Agent A','00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000010','active'),
  ('00000000-0000-4000-8000-000000000002','Agent B','00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000010','active'),
  ('00000000-0000-4000-8000-000000000003','Agent C','00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000011','active'),

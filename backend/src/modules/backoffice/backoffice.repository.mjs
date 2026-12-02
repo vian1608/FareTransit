@@ -5,16 +5,21 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 
 export const backofficeRepository = {
   async findStaffByEmail(email) {
-    const { data, error } = await supabase.from('staff_users').select('id,name,email,password_hash,status,team_id,role_id,last_login_at,staff_roles(id,key,name),teams(id,name)').ilike('email', String(email || '').trim()).maybeSingle();
+    const { data, error } = await supabase.from('staff_users').select('id,name,email,password_hash,status,team_id,role_id,last_login_at,staff_roles(id,key,name),teams(id,name)'+(process.env.EMPLOYEE_WORKSPACE_ENABLED==='true'?',employee_session_version':'')).ilike('email', String(email || '').trim()).maybeSingle();
     if (error) throw error;
     return normalizeStaff(data);
   },
   async findStaffById(id) {
-    const { data, error } = await supabase.from('staff_users').select('id,name,email,status,team_id,role_id,last_login_at,staff_roles(id,key,name),teams(id,name)').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('staff_users').select('id,name,email,status,team_id,role_id,last_login_at,staff_roles(id,key,name),teams(id,name)'+(process.env.EMPLOYEE_WORKSPACE_ENABLED==='true'?',employee_session_version':'')).eq('id', id).maybeSingle();
     if (error) throw error;
     return normalizeStaff(data);
   },
   async permissionsForRole(roleId) {
+    if (process.env.EMPLOYEE_WORKSPACE_ENABLED === 'true') {
+      const {data,error}=await supabase.rpc('employee_effective_grants',{p_role:roleId});
+      if(error)throw error;
+      return (data||[]).map(g=>({id:g.id,key:g.key,scope:g.data_scope}));
+    }
     const { data, error } = await supabase.from('role_permissions').select('data_scope,permissions(id,key,description)').eq('role_id', roleId);
     if (error) throw error;
     return (data || []).filter(item => item.permissions?.key).map(item => ({ id: item.permissions.id, key: item.permissions.key, description: item.permissions.description, scope: item.data_scope || 'ALL' }));

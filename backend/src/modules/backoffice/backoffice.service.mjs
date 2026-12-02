@@ -41,7 +41,7 @@ export const backofficeStaffService = {
     const grants = await backofficeRepository.permissionsForRole(staff.role_id);
     if (!employeeWorkspaceEnabled() || !grants.some(g=>g.key==='employee.workspace')) { const err = new Error('Employee workspace has not been enabled for this account.'); err.statusCode=403; err.code='EMPLOYEE_PILOT_DISABLED'; throw err; }
     const profile = profileShape(staff, grants);
-    const token = jwt.sign({ staffUserId: staff.id, email: staff.email, role: 'staff' }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+    const token = jwt.sign({ staffUserId: staff.id, email: staff.email, role: 'staff', employeeSessionVersion:staff.employee_session_version }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
     await backofficeRepository.touchLastLogin(staff.id);
     return { token, admin: profile };
   },
@@ -68,8 +68,9 @@ export const backofficeStaffService = {
       if (String(staff.email || '').toLowerCase() !== MERCHANT_DEMO_EMAIL || staff.role?.key !== 'merchant_test') return null;
       return demoProfileShape(staff);
     }
+    if (!employeeWorkspaceEnabled() || !Number.isInteger(tokenUser.employeeSessionVersion) || tokenUser.employeeSessionVersion!==staff.employee_session_version) return null;
     const grants = await backofficeRepository.permissionsForRole(staff.role_id);
-    if (!employeeWorkspaceEnabled() || !grants.some(g=>g.key==='employee.workspace')) return null;
+    if (!grants.some(g=>g.key==='employee.workspace')) return null;
     return { ...profileShape(staff, grants), employeePilot: true, employeeWorkspaceEnabled: true };
   },
   hasPermission(profile, permission) { return Boolean(profile && (profile.permissions?.includes('*') || profile.permissions?.includes(permission))); },

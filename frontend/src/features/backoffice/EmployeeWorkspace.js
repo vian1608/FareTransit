@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {boGet,boPost} from './backofficeApi';
 import {useBackOfficeAuth} from './BackOfficeAuthContext';
+import EmployeeStaffControls from './EmployeeStaffControls';
 import './EmployeeWorkspace.css';
 const path='/employee-workspace';
 export default function EmployeeWorkspace(){
@@ -24,6 +25,7 @@ export default function EmployeeWorkspace(){
  {error&&<p role="alert" className="ew-error">{error}</p>}
  {createdReference&&<p role="status">Draft {createdReference} created and assigned to you. No email or payment sent.</p>}
  {profile?.id&&hasPermission('bookings.flights.create')&&<section className="ew-card"><button type="button" disabled={busy} onClick={()=>setShowDraft(v=>!v)}>{showDraft?'Close intake':'Create flight draft'}</button>{showDraft&&<form className="ew-form" onSubmit={createDraft}><h3>Primary adult passenger</h3>{[['firstName','First name','text'],['middleName','Middle name (optional)','text'],['lastName','Last name','text'],['dateOfBirth','Date of birth','date'],['email','Contact email','email'],['phone','Contact phone','tel']].map(([key,label,kind])=><label key={key}>{label}<input required={key!=='middleName'} type={kind} value={draft[key]} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))}/></label>)}<p>Draft intake only; complete itinerary and final booking in the reviewed booking workflow. No customer email or payment is triggered.</p><button disabled={busy}>Save assigned draft</button></form>}</section>}
+ {owner&&<EmployeeStaffControls/>}
  <section className="ew-grid">
  <div className="ew-card"><h2>{owner?'All accessible bookings':'Assigned bookings'}</h2>
  {hasPermission('bookings.lookup_exact')&&<form className="ew-form" onSubmit={e=>{e.preventDefault();open({serviceType:type,reference,reason,lookup:true});}}><h3>Exact booking lookup</h3><label>Product<select value={type} onChange={e=>setType(e.target.value)}><option>FLIGHT</option><option>HOTEL</option><option>CAR</option></select></label><label>Booking reference or ID<input required value={reference} onChange={e=>setReference(e.target.value)} /></label><label>Reason for access<input required minLength={3} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} /></label><button disabled={busy}>Open booking</button></form>}

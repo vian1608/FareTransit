@@ -26,3 +26,6 @@ This is the first isolated, non-production implementation slice. It is disabled 
 4. Execute integration tests including concurrent transfer and lookup rate limits. Verify no public or legacy employee token path can disclose data.
 5. Complete booking creation, linked-record policy enforcement and real end-to-end tests before production staff onboarding.
 6. Follow feature → develop → staging → main. Keep EMPLOYEE_WORKSPACE_ENABLED unset in production until sign-off.
+
+## Pilot employee management
+Owner-only editing of isolated sales/support/manager role templates and suspension/reactivation now included. Effective permissions re-read from database and session versions invalidate previous tokens. The owner can use the existing staff directory for named accounts. Invitation flow, MFA, individual exceptions and full staff lifecycle remain outstanding. No real accounts created.

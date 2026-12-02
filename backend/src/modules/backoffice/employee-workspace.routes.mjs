@@ -27,6 +27,26 @@ router.get('/agents',async(req,res,next)=>{try{
  const {data,error}=await supabase.from('staff_users').select('id,name,team_id').eq('status','active').order('name');
  if(error)throw error;return ok(res,data||[]);
 }catch(e){next(e);}});
+const pilotRoles=['employee_pilot_agent','employee_pilot_support','employee_pilot_manager'];
+const pilotKeys=['employee.workspace','bookings.flights.view','bookings.hotels.view','bookings.cars.view','bookings.flights.create','bookings.lookup_exact','bookings.notes.add'];
+const ownerOnly=(req,res,next)=>isOwner(req.staff)?next():fail(res,403,'FORBIDDEN','Owner access required.');
+router.get('/staff',ownerOnly,async(req,res,next)=>{try{
+ const r=await supabase.from('staff_roles').select('id,key,name').in('key',pilotRoles).order('name');
+ if(r.error)throw r.error;
+ const ids=(r.data||[]).map(x=>x.id);
+ const users=ids.length?await supabase.from('staff_users').select('id,name,email,role_id,status').in('role_id',ids).order('name'):{data:[]};
+ if(users.error)throw users.error;
+ const roles=await Promise.all((r.data||[]).map(async role=>{const {data,error}=await supabase.rpc('employee_effective_grants',{p_role:role.id});if(error)throw error;return {...role,grants:(data||[]).map(g=>({key:g.key,scope:g.data_scope}))};}));
+ return ok(res,{roles,employees:users.data||[],permissionKeys:pilotKeys});
+}catch(e){next(e);}});
+router.post('/manage-staff',ownerOnly,async(req,res,next)=>{try{
+ const {id,action,value}=req.body||{};
+ if(!UUID.test(String(id||''))||!['GRANTS','STATUS'].includes(action))return fail(res,400,'INVALID_ACTION','Invalid account or permission change.');
+ if(action==='GRANTS'&&(!Array.isArray(value)||value.length>7||value.some(g=>!g||!pilotKeys.includes(g.key)||!['OWN','TEAM'].includes(g.scope))))return fail(res,400,'INVALID_GRANTS','Invalid role permission.');
+ if(action==='STATUS'&&!['active','inactive','suspended'].includes(value?.status))return fail(res,400,'INVALID_STATUS','Invalid account status.');
+ const {data,error}=await supabase.rpc('employee_manage_pilot',{p_actor:req.staff.id||null,p_actor_name:req.staff.name||'Owner',p_action:action,p_id:id,p_value:value});
+ if(error)throw error;if(data?.error)return fail(res,400,data.error,'Permission or account change rejected.');return ok(res,data);
+}catch(e){next(e);}});
 async function action(req,res,next,kind){try{
  const b=req.body||{},type=String(b.serviceType||'').toUpperCase(),reference=exactReference(b.reference);
  if(!Object.hasOwn(TYPES,type)||!reference)return fail(res,400,'INVALID_REFERENCE','Select a product and enter its exact booking reference.');
