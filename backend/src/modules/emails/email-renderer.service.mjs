@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import Handlebars from 'handlebars';
 import env from '../../config/env.mjs';
+import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 import { buildCanonicalItinerary } from '../../shared/utils/airline-lookup.mjs';
 import passengerAuthorizationService from '../authorizations/passenger-authorization.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -39,7 +40,7 @@ export const emailRendererService = {
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const currency = (booking.currency || 'USD').toUpperCase();
     const currencySymbol = currency === 'EUR' ? '€' : (currency === 'GBP' ? '£' : '$');
@@ -172,7 +173,7 @@ www.faretransit.com
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const currency = (booking.currency || 'USD').toUpperCase();
     const authorizedAmount = parseFloat(booking.authorized_amount || booking.customer_price || booking.total_amount || 0).toFixed(2);
@@ -340,7 +341,7 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const currency = (booking.currency || 'USD').toUpperCase();
     const customerTotal = parseFloat(booking.customer_price || booking.total_amount || 0).toFixed(2);

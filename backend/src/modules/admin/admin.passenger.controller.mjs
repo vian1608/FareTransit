@@ -1,6 +1,8 @@
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import logger from '../../config/logger.mjs';
+import adminService from './admin.service.mjs';
+import { eligiblePrimaryPassenger } from '../bookings/primary-passenger.mjs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,7 +17,7 @@ const cleanText = (value, max = 120) => {
 function validateDate(value, label) {
   if (!value) return null;
   const text = String(value).trim();
-  if (!DATE_RE.test(text) || Number.isNaN(new Date(`${text}T00:00:00Z`).getTime())) {
+  if (!DATE_RE.test(text) || Number.isNaN(new Date(`${text}T00:00:00Z`).getTime()) || new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text) {
     const error = new Error(`${label} must use YYYY-MM-DD format.`);
     error.code = 'INVALID_PASSENGER_DATE';
     throw error;
@@ -32,14 +34,19 @@ function normalizePassenger(raw = {}) {
     throw error;
   }
 
+  const role = (cleanText(raw.role ?? raw.passengerType ?? raw.passenger_type, 20) || 'adult').toLowerCase();
+  const dob = validateDate(raw.dateOfBirth ?? raw.date_of_birth, 'Date of birth');
+  if (!['adult', 'child', 'infant'].includes(role)) throw new Error('Invalid passenger type.');
+  if (dob && dob > new Date().toISOString().slice(0, 10)) throw new Error('Date of birth cannot be in the future.');
+  // Admin corrections preserve the actual DOB and staff-selected role; fare age rules belong to checkout.
   return {
     id: cleanText(raw.id, 80),
-    role: (cleanText(raw.role ?? raw.passengerType ?? raw.passenger_type, 20) || 'adult').toLowerCase(),
+    role,
     title: cleanText(raw.title, 20),
     first_name: firstName,
     middle_name: cleanText(raw.middleName ?? raw.middle_name, 80),
     last_name: lastName,
-    date_of_birth: validateDate(raw.dateOfBirth ?? raw.date_of_birth, 'Date of birth'),
+    date_of_birth: dob,
     gender: cleanText(raw.gender, 30),
     nationality: cleanText(raw.nationality, 80),
     passport_number: cleanText(raw.passportNumber ?? raw.passport_number, 40),
@@ -54,14 +61,20 @@ async function resolveBooking(identifier) {
 }
 
 async function saveTravellers(realId, passengers, replacePassengers = true) {
-  const { data: existingRows, error: existingError } = await supabase
+  let supportsSequence = true;
+  let { data: existingRows, error: existingError } = await supabase
     .from('travellers')
     .select('*')
     .eq('booking_id', realId)
     .order('passenger_sequence', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true }).order('id', { ascending: true });
 
+  if (existingError && /passenger_sequence|is_primary/i.test(existingError.message || '')) {
+    supportsSequence = false;
+    ({ data: existingRows, error: existingError } = await supabase.from('travellers').select('*').eq('booking_id', realId).order('created_at', { ascending: true }).order('id', { ascending: true }));
+  }
   if (existingError) throw new Error(`Unable to load existing passengers: ${existingError.message}`);
+  if (!supportsSequence) throw new Error('Primary passenger storage is not available yet. Refresh and retry.');
 
   const existing = Array.isArray(existingRows) ? existingRows : [];
   const existingById = new Map(existing.map(row => [String(row.id), row]));
@@ -71,12 +84,11 @@ async function saveTravellers(realId, passengers, replacePassengers = true) {
   for (let index = 0; index < passengers.length; index += 1) {
     const passenger = passengers[index];
     const explicitExisting = passenger.id ? existingById.get(String(passenger.id)) : null;
-    const positionalExisting = !explicitExisting ? existing[index] : null;
-    const target = explicitExisting || positionalExisting || null;
+    if (passenger.id && !explicitExisting) throw new Error(`Passenger ${index + 1} no longer belongs to this booking. Refresh and retry.`);
+    const target = explicitExisting || null;
     const row = {
       booking_id: realId,
-      passenger_sequence: index + 1,
-      is_primary: index === 0,
+      ...(supportsSequence ? { passenger_sequence: index + 1, is_primary: index === 0 } : {}),
       role: passenger.role,
       title: passenger.title,
       first_name: passenger.first_name,
@@ -140,6 +152,8 @@ async function savePrimaryContact(realId, contactInput = {}, booking = {}) {
     .from('contacts')
     .select('*')
     .eq('booking_id', realId)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .limit(1);
   if (loadError) throw new Error(`Unable to load booking contact: ${loadError.message}`);
 
@@ -173,13 +187,26 @@ const adminPassengerController = {
         return res.status(400).json({ success: false, error: { code: 'TOO_MANY_PASSENGERS', message: 'A maximum of 12 passengers can be edited at once.' } });
       }
 
-      const passengers = rawPassengers.map(normalizePassenger);
+      const normalized = rawPassengers.map(normalizePassenger);
+      const requestedPrimary = req.body?.primaryPassengerIndex;
+      const primaryIndex = requestedPrimary === undefined ? normalized.findIndex(p => eligiblePrimaryPassenger(p)) : requestedPrimary;
+      if (!Number.isInteger(primaryIndex) || !eligiblePrimaryPassenger(normalized[primaryIndex])) {
+        throw new Error('Select an adult aged 18 or older as the primary passenger. Children and infants cannot be primary.');
+      }
+      const passengers = [normalized[primaryIndex], ...normalized.filter((_, index) => index !== primaryIndex)];
+      const requestedEmail = cleanText(req.body?.contact?.email ?? booking.email, 180);
+      if (requestedEmail && !EMAIL_RE.test(requestedEmail)) throw new Error('Passenger contact email is not valid.');
+      const previous = await adminService.getBookingDetails(booking.id);
+      if (!previous?.id) throw new Error('Unable to load current passenger details.');
+      const existingIds = new Set((previous.travellers || []).map(t => String(t.id)));
+      const submittedIds = passengers.map(t => t.id).filter(Boolean);
+      if (new Set(submittedIds).size !== submittedIds.length || submittedIds.some(id => !existingIds.has(id))) throw new Error('Passenger details changed. Refresh and retry.');
       const savedTravellers = await saveTravellers(booking.id, passengers, req.body?.replacePassengers !== false);
       const contact = await savePrimaryContact(booking.id, req.body?.contact || {}, booking);
       const primaryName = [passengers[0].first_name, passengers[0].middle_name, passengers[0].last_name].filter(Boolean).join(' ');
 
-      const identityChanged = JSON.stringify((booking.travellers || []).map(t => [t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number])) !==
-        JSON.stringify(passengers.map(t => [t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number]));
+      const identityChanged = previous.travellers?.[0]?.id !== savedTravellers[0]?.id || JSON.stringify((previous.travellers || []).map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry])) !==
+        JSON.stringify(passengers.map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry]));
       const currentState = String(booking.status || '').toUpperCase();
       const updateFields = {
         passenger_name: primaryName,
@@ -210,7 +237,17 @@ const adminPassengerController = {
         ipAddress: req.ip || null
       }).catch(() => null);
 
-      const updated = await bookingRepository.getCompleteBookingById(booking.id);
+      const updated = await adminService.getBookingDetails(booking.id);
+      const actual = new Map((updated?.travellers || []).map(t => [String(t.id), t]));
+      const fields = ['role', 'title', 'first_name', 'middle_name', 'last_name', 'date_of_birth', 'gender', 'nationality', 'passport_number', 'passport_expiry'];
+      const matches = savedTravellers.every((row, index) => {
+        const read = actual.get(String(row.id));
+        return read && fields.every(field => String(read[field] ?? '') === String(passengers[index][field] ?? ''));
+      });
+      if (!updated?.id || !matches || updated.travellers?.[0]?.id !== savedTravellers[0]?.id || updated.travellers?.[0]?.is_primary !== true || (req.body?.replacePassengers !== false && actual.size !== passengers.length) || String(updated.email ?? '') !== String(contact.email ?? '') || String(updated.phone ?? '') !== String(contact.phone ?? '')) {
+        throw new Error('Saved passenger/contact details could not be verified. Refresh the booking and review before retrying.');
+      }
+      res.set('Cache-Control', 'no-store');
       return res.json({
         success: true,
         message: reauthorizationRequired

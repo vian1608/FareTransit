@@ -6,6 +6,7 @@ import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
 import bookingValidatorService from './booking-validator.service.mjs';
 import logger from '../../config/logger.mjs';
 import { validatePostalCode } from '../../shared/utils/validationHelpers.mjs';
+import { bookingSegments, departureOf } from '../../shared/utils/adminBookingRules.mjs';
 
 function generateConfirmationCode() {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -46,7 +47,9 @@ export const bookingService = {
       ? payload.passengers
       : JSON.parse(payload.passengers || '[]');
 
-    const departureDate = payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+    const segments = bookingSegments(payload.flight || {});
+    const departureDate = departureOf(segments[0]) || payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+
     if (payload.actionType !== 'create_draft') {
       travellerService.validateTravellers(passengerList, departureDate);
     }
@@ -71,6 +74,7 @@ export const bookingService = {
     const isDraft = payload.actionType === 'create_draft';
     const payloadWithPassengerName = {
       ...payload,
+      passengers: passengerList,
       customerName: masterPassengerName,
       status: isDraft ? 'DRAFT' : (payload.status || 'PENDING'),
       paymentStatus: 'PENDING',
@@ -138,7 +142,7 @@ export const bookingService = {
       const tStartFlights = Date.now();
       const flightsList = [];
       const returnObj = payload.returnFlight || payload.flight?.return || payload.flight?.returnSegments || payload.flight?.returnFlight;
-      const tripType = returnObj ? 'round-trip' : 'one-way';
+      const tripType = (Array.isArray(returnObj) ? returnObj.length > 0 : !!returnObj) ? 'round-trip' : 'one-way';
 
       if (Array.isArray(payload.flight?.outbound) && payload.flight.outbound.length > 0) {
         for (const seg of payload.flight.outbound) {

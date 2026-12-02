@@ -4,7 +4,7 @@ Booking confirmation output must be generated from the persisted booking record,
 
 ## Passenger block
 
-For every saved traveller show:
+For every saved traveller show the following fields when present; passenger number/type and name remain visible:
 - passenger number/type
 - title and full name
 - date of birth
@@ -13,7 +13,7 @@ For every saved traveller show:
 - masked passport/document number
 - document expiry
 
-The primary saved contact email and phone must be visible below the passenger list.
+Show saved contact email and phone below the passenger list only when present. Omit empty or placeholder rows and empty contact blocks in preview and sent email.
 
 ## Itinerary block
 

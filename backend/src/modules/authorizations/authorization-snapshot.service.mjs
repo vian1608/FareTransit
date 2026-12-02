@@ -1,3 +1,4 @@
+import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 import crypto from 'crypto';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import { buildCanonicalItinerary, resolveAirlineName, getCarrierLogoUrl } from '../../shared/utils/airline-lookup.mjs';
@@ -191,7 +192,7 @@ export const authorizationSnapshotService = {
       bookingRevision: Number(booking.booking_revision || 1),
       createdAt: new Date().toISOString(),
       passenger: {
-        name: booking.passenger_name || booking.passengerName || 'Valued Passenger',
+        name: resolvePrimaryPassengerName(booking),
         email: booking.email || primaryContact.email || '',
         phone: booking.phone || primaryContact.phone_number || primaryContact.phone || '',
         travellers: travellers.map(t => ({
