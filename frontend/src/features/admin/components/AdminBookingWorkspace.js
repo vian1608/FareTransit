@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AirlineLogo from '../../../shared/components/AirlineLogo';
+import AdminDobField from '../../../shared/components/AdminDobField';
+import { fullPassengerName, passengerCategory } from '../../../shared/utils/adminBookingRules';
 import { getAirlineName } from '../../../shared/utils/airlineCatalog';
 import { groupSegmentsIntoJourneys, inferLegacyItineraryType } from '../../../shared/utils/itineraryArchitecture';
 import './AdminBookingWorkspace.css';
 
 const emptyPassenger = () => ({
   id: null,
+  isPrimary: false,
   role: 'adult',
   title: '',
   firstName: '',
@@ -26,6 +29,7 @@ const text = value => (value === null || value === undefined ? '' : String(value
 function normalizePassenger(row = {}) {
   return {
     id: row.id || null,
+    isPrimary: row.is_primary === true || row.isPrimary === true,
     role: text(row.role || row.passengerType || row.passenger_type || 'adult').toLowerCase(),
     title: text(row.title),
     firstName: text(row.first_name || row.firstName),
@@ -100,15 +104,17 @@ function formatClock(value) {
   return `${display}:${minute} ${suffix}`;
 }
 
-function ageFromDob(value) {
-  if (!value) return null;
-  const dob = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(dob.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - dob.getFullYear();
-  const beforeBirthday = today.getMonth() < dob.getMonth() || (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate());
-  if (beforeBirthday) age -= 1;
-  return age >= 0 ? age : null;
+function ageFromDob(value) { return passengerCategory(value, '')?.age ?? null; }
+
+function eligiblePrimary(passenger) {
+  const age = ageFromDob(passenger.dateOfBirth);
+  return passenger.role === 'adult' && (!passenger.dateOfBirth || (age !== null && age >= 18));
+}
+
+function ensurePrimary(rows) {
+  const chosen = rows.findIndex(p => p.isPrimary && eligiblePrimary(p));
+  const index = chosen >= 0 ? chosen : rows.findIndex(eligiblePrimary);
+  return rows.map((p, i) => ({ ...p, isPrimary: i === index }));
 }
 
 function layoverBetween(first, second) {
@@ -139,8 +145,8 @@ function PassengerSummaryCard({ passenger, index }) {
       <div className="abx-passenger-avatar">{index + 1}</div>
       <div>
         <strong>{[passenger.title, passenger.firstName, passenger.middleName, passenger.lastName].filter(Boolean).join(' ') || `Passenger ${index + 1}`}</strong>
-        <span>{passenger.role || 'adult'}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
-        <small>{maskedPassport}</small>
+        <span>{passenger.role || 'adult'}{age !== null && age >= 12 && age < 18 ? ' (minor)' : ''}{age !== null ? ` · ${age} yrs` : ''}{passenger.nationality ? ` · ${passenger.nationality}` : ''}</span>
+        <small>{passenger.isPrimary && <strong>Primary passenger · </strong>}{maskedPassport}</small>
       </div>
     </div>
   );
@@ -210,7 +216,7 @@ export default function AdminBookingWorkspace() {
       const parts = text(next.passenger_name).trim().split(/\s+/).filter(Boolean);
       normalized = [{ ...emptyPassenger(), firstName: parts[0] || '', lastName: parts.slice(1).join(' ') || '' }];
     }
-    setPassengers(normalized);
+    setPassengers(ensurePrimary(normalized));
     const primaryContact = next.contacts?.[0] || {};
     setContact({
       email: text(primaryContact.email || next.email),
@@ -298,20 +304,23 @@ export default function AdminBookingWorkspace() {
   const segments = useMemo(() => journeyGroups.flatMap(journey => journey.segments), [journeyGroups]);
 
   const updatePassenger = (index, field, value) => {
-    setPassengers(current => current.map((passenger, idx) => idx === index ? { ...passenger, [field]: value } : passenger));
+    setPassengers(current => ensurePrimary(current.map((passenger, idx) => idx === index ? { ...passenger, [field]: value } : passenger)));
   };
 
   const removePassenger = index => {
-    setPassengers(current => current.length <= 1 ? current : current.filter((_, idx) => idx !== index));
+    setPassengers(current => current.length <= 1 ? current : ensurePrimary(current.filter((_, idx) => idx !== index)));
   };
 
   const savePassengers = async () => {
     if (!booking?.id || saving) return;
+    if (passengers.some(p => p.dobText && !p.dateOfBirth)) { setError('Correct the invalid or incomplete date of birth before saving.'); return; }
+    const primaryPassengerIndex = passengers.findIndex(p => p.isPrimary && eligiblePrimary(p));
+    if (primaryPassengerIndex < 0) { setError('Select an eligible adult as the primary passenger.'); return; }
     setSaving(true);
     setError('');
     setMessage('');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/admin/bookings/${booking.id}/passenger-details`, {
@@ -320,19 +329,26 @@ export default function AdminBookingWorkspace() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ passengers, contact, replacePassengers: true }),
+        body: JSON.stringify({ passengers, contact, primaryPassengerIndex, replacePassengers: true }),
         signal: controller.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || data?.success === false) {
+      if (!response.ok || data?.success !== true) {
         throw new Error(data?.error?.message || `Passenger update failed with HTTP ${response.status}.`);
       }
       const next = unwrapBooking(data);
-      if (next?.id) hydrate(next);
+      if (!next?.id || !Array.isArray(next.travellers)) throw new Error('The server did not confirm saved passenger details. Your edits are still open.');
+      const fresh = unwrapBooking(await adminAPI.getBookingById(code, { signal: controller.signal, headers: { 'Cache-Control': 'no-cache' } }));
+      const expectedRows = next.travellers.map(normalizePassenger);
+      const actualRows = (fresh?.travellers || []).map(normalizePassenger);
+      if (fresh?.id !== next.id || expectedRows.length !== actualRows.length || expectedRows.some(row => !actualRows.some(actual => actual.id === row.id && JSON.stringify(actual) === JSON.stringify(row))) || fresh?.travellers?.[0]?.id !== next.travellers?.[0]?.id || text(fresh?.email) !== text(next.email)) {
+        throw new Error('The refreshed booking did not match the saved details. Your edits are still open; review before retrying.');
+      }
+      hydrate(fresh);
       setMessage(data.message || 'Passenger details saved.');
       setPassengerEditorOpen(false);
     } catch (err) {
-      setError(err?.name === 'AbortError' ? 'Passenger save timed out. Nothing will stay stuck; retry after checking your connection.' : (err?.message || 'Unable to save passenger details.'));
+      setError(err?.name === 'AbortError' ? 'Passenger save could not be verified in time. Refresh and check the saved values before retrying.' : (err?.message || 'Unable to save passenger details.'));
     } finally {
       clearTimeout(timer);
       setSaving(false);
@@ -377,16 +393,17 @@ export default function AdminBookingWorkspace() {
 
             {passengerEditorOpen && (
               <div className="abx-editor">
+                <div className="abx-contact-editor"><h3>Primary Passenger</h3><div className="abx-form-grid"><label><span>Select primary passenger *</span><select value={passengers.findIndex(p => p.isPrimary && eligiblePrimary(p))} disabled={saving} onChange={event => { const selected = Number(event.target.value); setPassengers(current => current.map((p, i) => ({ ...p, isPrimary: i === selected && eligiblePrimary(p) }))); }}><option value={-1} disabled>Select an adult</option>{passengers.map((p, i) => <option key={p.id || i} value={i} disabled={!eligiblePrimary(p)}>{fullPassengerName(p) || `Passenger ${i + 1}`}{!eligiblePrimary(p) ? ' (not eligible)' : ''}</option>)}</select><small>Children and infants cannot be the primary passenger. The selected adult will appear first after saving.</small></label></div></div>
                 {passengers.map((passenger, index) => (
                   <details className="abx-passenger-editor" open={index === 0} key={passenger.id || index}>
-                    <summary><strong>Passenger {index + 1}</strong><span>{passenger.firstName} {passenger.lastName}</span><b>⌄</b></summary>
+                    <summary><strong>Passenger {index + 1}{passenger.isPrimary ? ' · Primary' : ''}</strong><span>{fullPassengerName(passenger)}</span><b>⌄</b></summary>
                     <div className="abx-form-grid">
-                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child</option><option value="infant">Infant</option></select></label>
+                      <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child / minor (CRM)</option><option value="infant">Infant</option></select></label>
                       <label><span>Title</span><select value={passenger.title} onChange={event => updatePassenger(index, 'title', event.target.value)}><option value="">None</option><option>Mr</option><option>Ms</option><option>Mrs</option><option>Dr</option></select></label>
                       <label><span>First name *</span><input value={passenger.firstName} onChange={event => updatePassenger(index, 'firstName', event.target.value)} /></label>
                       <label><span>Middle name</span><input value={passenger.middleName} onChange={event => updatePassenger(index, 'middleName', event.target.value)} /></label>
                       <label><span>Last name *</span><input value={passenger.lastName} onChange={event => updatePassenger(index, 'lastName', event.target.value)} /></label>
-                      <label><span>Date of birth</span><input type="date" value={passenger.dateOfBirth} onChange={event => updatePassenger(index, 'dateOfBirth', event.target.value)} /></label>
+                      <div><AdminDobField label="Date of birth" value={passenger.dateOfBirth} rawValue={passenger.dobText} onChange={(iso, display) => setPassengers(current => ensurePrimary(current.map((p,i) => i === index ? { ...p, dateOfBirth: iso, dobText: display } : p)))} /><small>{ageFromDob(passenger.dateOfBirth) !== null ? `Current age: ${ageFromDob(passenger.dateOfBirth)} years. ` : ''}CRM age is independent of airline fare type.</small></div>
                       <label><span>Gender</span><select value={passenger.gender} onChange={event => updatePassenger(index, 'gender', event.target.value)}><option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option><option value="X">X / Unspecified</option></select></label>
                       <label><span>Nationality</span><input value={passenger.nationality} onChange={event => updatePassenger(index, 'nationality', event.target.value)} placeholder="e.g. United States" /></label>
                       <label><span>Passport number</span><input value={passenger.passportNumber} onChange={event => updatePassenger(index, 'passportNumber', event.target.value.toUpperCase())} autoComplete="off" /></label>
@@ -396,7 +413,7 @@ export default function AdminBookingWorkspace() {
                   </details>
                 ))}
 
-                <button className="abx-button abx-button-secondary" type="button" onClick={() => setPassengers(current => [...current, emptyPassenger()])}>+ Add Passenger</button>
+                <button className="abx-button abx-button-secondary" type="button" onClick={() => setPassengers(current => ensurePrimary([...current, emptyPassenger()]))}>+ Add Passenger</button>
 
                 <div className="abx-contact-editor">
                   <h3>Primary Contact</h3>

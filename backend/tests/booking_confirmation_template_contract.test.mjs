@@ -15,3 +15,17 @@ test('booking confirmation template uses full passenger and itinerary renderers'
   assert.match(airlineLookup, /Handlebars\.registerHelper\('bookingItineraryDetails'/);
   assert.match(airlineLookup, /Airline details pending/);
 });
+
+test('optional passenger fields are omitted from booking email when unset', () => {
+  const source = airlineLookup.slice(airlineLookup.indexOf('function hasPassengerValue'), airlineLookup.indexOf('function renderItineraryGroupHtml'));
+  const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+  const render = new Function('escapeHtml','formatDisplayDate','displayGender','displayRole','maskDocument', source + '; return {passengerRowsHtml,contactHtml};')(escape, String, String, String, value => '•••• ' + value.slice(-4));
+  const html = render.passengerRowsHtml({passengers:[{firstName:'Sample',role:'child',dateOfBirth:'2021-01-29',gender:'Female',nationality:' ',passportExpiry:'Not provided'}]});
+  assert.ok(html.includes('Date of Birth') && html.includes('Gender'));
+  for (const label of ['Nationality','Passport / Document','Document Expiry','Not provided']) assert.ok(!html.includes(label));
+  const populated = render.passengerRowsHtml({passengers:[{firstName:'Sample',nationality:'Canada',passportNumber:'AB123456',passportExpiry:'2030-01-01'}]});
+  assert.ok(populated.includes('Canada') && populated.includes('3456') && populated.includes('Document Expiry'));
+  assert.ok(!populated.includes('AB123456'));
+  assert.equal(render.contactHtml({}), '');
+  assert.ok(!render.contactHtml({email:'test@example.com'}).includes('Contact Phone'));
+});

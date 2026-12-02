@@ -22,7 +22,7 @@ const BASE_COLUMNS = [
 ].join(',');
 const CORE_COLUMNS = 'id,confirmation_code,status,payment_status,total_amount,customer_price,supplier_price,discount_percent,discount_amount,currency,passenger_name,email,phone,internal_notes,original_api_price,created_at,updated_at,booking_revision,authorization_token,authorization_status,authorized_amount,authorization_expires_at,voucher_id,voucher_code,voucher_discount,price_before_voucher,minimum_payable_floor';
 const INSERT_RETURN_COLUMNS = 'id,confirmation_code,created_at,updated_at';
-const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry';
+const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry,passenger_sequence,is_primary,created_at';
 const CONTACT_COLUMNS = 'id,booking_id,email,country_code,phone_number';
 const FLIGHT_COLUMNS = 'id,booking_id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,duration,stops,cabin_class,created_at';
 const PAYMENT_COLUMNS = 'id,booking_id,payment_provider,payment_amount,currency,payment_status,payment_date,refund_reference_id,refund_amount,refund_reason,refund_timestamp,created_at';
@@ -131,7 +131,7 @@ async function findBase(identifier) {
 
 async function getRelations(bookingId) {
   const [travellersRes, contactsRes, segmentsRes, flightsRes, paymentsRes, emailRes, methodRes, splitsRes] = await Promise.all([
-    safe(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId), []),
+    safe(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safe(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId), []),
     safe(supabase.from('booking_itinerary_segments').select(ITINERARY_SEGMENT_COLUMNS).eq('booking_id', bookingId).order('journey_index', { ascending: true }).order('segment_sequence', { ascending: true }), []),
     safe(supabase.from('flights').select(FLIGHT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), []),

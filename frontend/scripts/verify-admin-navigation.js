@@ -14,7 +14,7 @@ function forbidText(file, text, description) {
 
 requireText('src/index.js', "const isAdminPath = /^\\/admin(?:\\/|$)/", 'all authenticated /admin paths must enter the unified shell');
 forbidText('src/index.js', 'AdminUniversalNav', 'the retired duplicate global admin bar must not be mounted');
-requireText('src/features/admin/pages/AdminLoginPage.js', "window.location.assign('/admin');", 'successful login must hand off to the unified admin home');
+requireText('src/features/admin/pages/AdminLoginPage.js', "window.location.assign(safeAdminReturnPath(new URLSearchParams(window.location.search).get('returnTo')));", 'successful login must hand off to the validated admin return path or unified admin home');
 
 const shell = read('src/features/backoffice/BackOfficeShell.js');
 [
@@ -43,7 +43,7 @@ const routerFile = 'src/features/backoffice/BackOfficeRouter.js';
   '<Route path="/admin/payments"',
   '<Route path="/admin/settings"'
 ].forEach(route => requireText(routerFile, route, `missing primary route ${route}`));
-requireText(routerFile, "window.location.replace('/admin/login')", 'unauthenticated admin requests must perform a full login handoff instead of SPA-looping');
+requireText(routerFile, "window.location.replace(adminLoginUrl(window.location.pathname))", 'unauthenticated admin requests must perform a full login handoff and preserve the requested path instead of SPA-looping');
 requireText(routerFile, '<Route path="/admin/backoffice" element={<Navigate to="/admin" replace />} />', 'legacy backoffice URL must resolve to the new home');
 requireText(routerFile, '<Route path="/admin/dashboard" element={<Navigate to="/admin/bookings?type=flight" replace />} />', 'legacy flight dashboard URL must resolve into unified bookings');
 requireText(routerFile, '<Route path="/admin/bookings/hotels" element={<Navigate to="/admin/bookings?type=hotel" replace />} />', 'legacy hotel list must resolve into unified bookings');

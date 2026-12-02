@@ -1,4 +1,5 @@
 import { buildCanonicalItinerary, getAirlineName, getCarrierLogoUrl } from '../../shared/utils/airline-lookup.mjs';
+import { orderedPrimaryPassengers } from './primary-passenger.mjs';
 
 const clean = value => value === null || value === undefined ? '' : String(value).trim();
 const numeric = value => { const n = Number(value); return Number.isFinite(n) ? n : null; };
@@ -38,21 +39,14 @@ function paymentMerchantContext(record) {
 
 function orderedTravellers(record) {
   const rows = Array.isArray(record.travellers) ? record.travellers : (Array.isArray(record.passengers) ? record.passengers : []);
-  return [...rows].sort((a, b) => {
-    const primaryDelta = Number(Boolean(b.is_primary ?? b.isPrimary)) - Number(Boolean(a.is_primary ?? a.isPrimary));
-    if (primaryDelta) return primaryDelta;
-    const aSeq = Number(a.passenger_sequence ?? a.passengerSequence ?? Number.MAX_SAFE_INTEGER);
-    const bSeq = Number(b.passenger_sequence ?? b.passengerSequence ?? Number.MAX_SAFE_INTEGER);
-    if (aSeq !== bSeq) return aSeq - bSeq;
-    return new Date(a.created_at || 0) - new Date(b.created_at || 0);
-  });
+  return orderedPrimaryPassengers(rows, record.passenger_name || record.passengerName);
 }
 
 export function bookingCurrentView(record = {}) {
   if (!record || typeof record !== 'object') return record;
   const travellers = orderedTravellers(record);
   const contacts = Array.isArray(record.contacts) ? record.contacts : [];
-  const traveller = travellers[0] || null;
+  const traveller = travellers.find(p => p.is_primary) || null;
   const contact = contacts[0] || record.contact || null;
   const payment = latestPayment(record);
   const primaryName = traveller

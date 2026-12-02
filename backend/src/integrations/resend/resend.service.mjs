@@ -6,6 +6,7 @@ import Handlebars from 'handlebars';
 import env from '../../config/env.mjs';
 import logger from '../../config/logger.mjs';
 import bookingRepository from '../../modules/bookings/booking.repository.mjs';
+import { resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
 import passengerAuthorizationService from '../../modules/authorizations/passenger-authorization.service.mjs';
 import authorizationSnapshotService from '../../modules/authorizations/authorization-snapshot.service.mjs';
 import { resolveAirlineName, getCarrierLogoUrl, buildCanonicalItinerary, getArrivalDayShiftLabel, calculateLayoverDuration } from '../../shared/utils/airline-lookup.mjs';
@@ -405,7 +406,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       : (typeof rawPassengers === 'string' ? JSON.parse(rawPassengers || '[]') : []);
 
     const firstPassenger = passengers[0] || {};
-    const passengerName = booking.passenger_name || `${firstPassenger.firstName || firstPassenger.first_name || ''} ${firstPassenger.lastName || firstPassenger.last_name || ''}`.trim() || null;
+    const passengerName = passengers.length || booking.passenger_name ? resolvePrimaryPassengerName(booking) : null;
 
     if (!passengerName && passengers.length === 0) {
       const errMsg = 'EMAIL_PROTECTION_BLOCKED: Cannot send booking confirmation email because passenger details are missing.';
@@ -423,7 +424,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       return { success: false, errorCode: 'BOOKING_DATA_INCOMPLETE', errorMessage: errMsg };
     }
 
-    const passengerFirstName = firstPassenger.firstName || firstPassenger.first_name || (passengerName ? passengerName.split(' ')[0] : 'Valued Customer');
+    const passengerFirstName = passengerName ? passengerName.split(' ')[0] : 'Valued Customer';
     const confirmationCode = confCode;
 
     const customerPrice = parseFloat(booking.customer_price || booking.total_amount || 0);
@@ -694,7 +695,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const passengerCount = (booking.travellers?.length || 1).toString();
     const currency = (booking.currency || 'USD').toUpperCase();
@@ -1204,7 +1205,7 @@ export const sendFinalTicketEmail = async (bookingInput) => {
     }
 
     const bookingReference = booking.confirmation_code || booking.bookingReference || booking.id;
-    const passengerName = booking.passenger_name || booking.customerName || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const travellers = booking.passengers || booking.travellers || booking.traveller_details || [];
     const amountPaid = parseFloat(booking.customer_price || booking.total_amount || 0).toFixed(2);

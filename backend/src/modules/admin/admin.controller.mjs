@@ -14,11 +14,12 @@ import env from '../../config/env.mjs';
 import { parseGdsItineraryText } from '../../shared/utils/gds-itinerary-parser.mjs';
 
 import { emailRendererService } from '../emails/email-renderer.service.mjs';
+import { normalizeAdminBookingPayload } from '../bookings/admin-booking-normalization.mjs';
 
 export const adminController = {
   createBooking: async (req, res, next) => {
     try {
-      const payload = req.body;
+      const payload = normalizeAdminBookingPayload(req.body);
       const result = await bookingService.create(payload);
 
       const booking = result?.booking || result;

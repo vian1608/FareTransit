@@ -1,3 +1,4 @@
+import { adminLoginUrl } from '../utils/adminReturnPath';
 import axios from 'axios';
 
 /** Use same-origin /api in production even if a Vercel env var points at localhost. */
@@ -95,7 +96,7 @@ api.interceptors.response.use(
         localStorage.removeItem('token');
         sessionStorage.removeItem('adminSession');
         if (window.location.pathname !== '/admin/login') {
-          window.location.href = '/admin/login';
+          window.location.href = adminLoginUrl(window.location.pathname);
         }
       }
     } else {

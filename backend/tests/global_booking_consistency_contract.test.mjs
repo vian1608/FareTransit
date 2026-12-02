@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { orderedPrimaryPassengers } from '../src/modules/bookings/primary-passenger.mjs';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const readFrontend = path => fs.readFileSync(new URL(`../../frontend/${path}`, import.meta.url), 'utf8');
@@ -23,7 +24,14 @@ const reservationPage = readFrontend('src/features/bookings/pages/ReservationDet
 // Canonical Admin read path.
 assert.equal(admin.includes('adminBookingReadRepository.getDetail(id)'), true);
 assert.equal(admin.includes('adminCurrentItineraryRepository.getByBookingId(detail.id)'), true);
-assert.equal(currentView.includes('passenger_sequence'), true);
+assert.equal(currentView.includes('orderedPrimaryPassengers(rows,'), true);
+const ordered = orderedPrimaryPassengers([
+  { id: 'child', role: 'child', passenger_sequence: 1, is_primary: true },
+  { id: 'adult-later', role: 'adult', passenger_sequence: 3, date_of_birth: '1980-01-01' },
+  { id: 'adult-earlier', role: 'adult', passenger_sequence: 2, date_of_birth: '1980-01-01' }
+]);
+assert.deepEqual(ordered.map(p => p.id), ['adult-earlier', 'child', 'adult-later']);
+assert.deepEqual(ordered.map(p => p.is_primary), [true, false, false]);
 assert.equal(currentView.includes('is_primary'), true);
 assert.equal(passengerAdmin.includes('passenger_sequence: index + 1'), true);
 assert.equal(passengerAdmin.includes('is_primary: index === 0'), true);
