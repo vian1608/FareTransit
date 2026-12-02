@@ -1,4 +1,4 @@
-import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails } from '../../shared/utils/flight-schedule-details.mjs';
+import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, arrivalDateForDisplay } from '../../shared/utils/flight-schedule-details.mjs';
 import { emailAirlineLogoCell } from '../../shared/utils/email-airline-logo.mjs';
 /**
  * Shared Email Itinerary Renderer
@@ -22,7 +22,7 @@ export function renderEmailItineraryHtml(itineraryInput) {
     const dest = seg.destinationCode || '—';
     const depDate = seg.departureDate || '';
     const depTime = seg.departureTime || '';
-    const arrDate = seg.arrivalDate || '';
+    const arrDate = arrivalDateForDisplay(seg) || '';
     const arrTime = seg.arrivalTime || '';
 
     let segmentCard = `
@@ -110,7 +110,7 @@ export function renderEmailItineraryText(itineraryInput) {
     const dest = seg.destinationCode || '—';
     const depDate = seg.departureDate ? ` on ${seg.departureDate}` : '';
     const depTime = seg.departureTime ? ` at ${seg.departureTime}` : '';
-    const arrTime = seg.arrivalTime ? ` -> arrives ${seg.arrivalTime}${seg.arrivalDate?' on '+seg.arrivalDate:''}${arrivalDayLabel(seg)?' ('+arrivalDayLabel(seg)+')':''}` : '';
+    const arrTime = seg.arrivalTime ? ` -> arrives ${seg.arrivalTime}${arrivalDateForDisplay(seg)?' on '+arrivalDateForDisplay(seg):''}${arrivalDayLabel(seg)?' ('+arrivalDayLabel(seg)+')':''}` : '';
     const cabin = seg.cabinClass ? ` (${seg.cabinClass})` : '';
 
     let text = `${idx + 1}. ${airline} ${flightNo}${cabin}\n   ${origin}${depTime}${depDate} -> ${dest}${arrTime}\n   ${segmentDetails(seg)}`;

@@ -140,15 +140,43 @@ export function stopCount(value){
  const n=Number(value);return Number.isInteger(n)&&n>=0&&n<=20?n:null;
 }
 export function stopLabel(count){return count===null?'Stops not confirmed':count===0?'Non-stop':count+' stop'+(count===1?'':'s');}
+// Legacy imports often default arrival date to the departure date. Resolve
+// impossible same-day times for display only; never edit a persisted date.
+// Do not infer across explicitly different dates, unknown time zones, DST
+// ambiguities, or an implausibly long flight. A conflicting supplied duration
+// is a reason to require verification rather than choose a different date.
+export function resolveArrivalSchedule(seg){
+ const departure=dateOnly(seg.departureDate),arrival=dateOnly(seg.arrivalDate);
+ const rawArrival=String(seg.arrivalDate||'').trim();
+ const result={date:arrival||rawArrival,inferred:false};
+ const start=scheduledInstant(departure,seg.departureTime,seg.originCode);
+ if(!departure||start===null||(rawArrival&&!arrival))return result;
+ const candidate=arrival||departure;
+ const end=scheduledInstant(candidate,seg.arrivalTime,seg.destinationCode);
+ if(end===null)return result;
+ if(end>start){
+  // A missing date is an inference even if same-day is plausible.
+  if(!arrival && end-start<=20*3600000)return {date:candidate,inferred:true};
+  return result;
+ }
+ if(candidate!==departure||end===start)return result;
+ const next=new Date(Date.parse(departure)+86400000).toISOString().slice(0,10);
+ const nextEnd=scheduledInstant(next,seg.arrivalTime,seg.destinationCode);
+ if(nextEnd===null||nextEnd<=start||nextEnd-start>20*3600000)return result;
+ const supplied=explicitDurationMinutes(seg.durationMinutes??seg.duration);
+ if(supplied!==null&&Math.abs(supplied-(nextEnd-start)/60000)>5)return result;
+ return {date:next,inferred:true};
+}
+export function arrivalDateForDisplay(seg){return resolveArrivalSchedule(seg).date;}
 export function segmentDuration(seg){
  const start=scheduledInstant(seg.departureDate,seg.departureTime,seg.originCode);
- const end=scheduledInstant(seg.arrivalDate,seg.arrivalTime,seg.destinationCode);
+ const end=scheduledInstant(arrivalDateForDisplay(seg),seg.arrivalTime,seg.destinationCode);
  if(start!==null&&end!==null){const n=(end-start)/60000;return n>0&&n<=2880?n:null;}
  return explicitDurationMinutes(seg.durationMinutes??seg.duration);
 }
 export function segmentDetails(seg){
  const minutes=segmentDuration(seg);
- return [durationLabel(minutes)||'Duration not confirmed',stopLabel(stopCount(seg.stops))].join(' · ');
+ return [durationLabel(minutes)||'Duration not confirmed',stopLabel(stopCount(seg.stops)),...(resolveArrivalSchedule(seg).inferred?['Arrival date inferred — verify with airline']:[])].join(' · ');
 }
 export function journeyDetails(segments){
  if(!segments?.length)return '';
@@ -158,25 +186,25 @@ export function journeyDetails(segments){
   if(stops===null)unknown=true;else count+=stops;
   if(i>0){
    const prev=segments[i-1];
-   const arr=scheduledInstant(prev.arrivalDate,prev.arrivalTime,prev.destinationCode),dep=scheduledInstant(seg.departureDate,seg.departureTime,seg.originCode);
+   const arr=scheduledInstant(arrivalDateForDisplay(prev),prev.arrivalTime,prev.destinationCode),dep=scheduledInstant(seg.departureDate,seg.departureTime,seg.originCode);
    if(prev.destinationCode!==seg.originCode||arr===null||dep===null||dep<arr)valid=false;
   }
   if(segmentDuration(seg)===null)valid=false;
  }
  const first=segments[0],last=segments[segments.length-1];
- const start=scheduledInstant(first.departureDate,first.departureTime,first.originCode),end=scheduledInstant(last.arrivalDate,last.arrivalTime,last.destinationCode);
+ const start=scheduledInstant(first.departureDate,first.departureTime,first.originCode),end=scheduledInstant(arrivalDateForDisplay(last),last.arrivalTime,last.destinationCode);
  const elapsed=segments.length===1?segmentDuration(first):valid&&start!==null&&end!==null&&end>start?(end-start)/60000:null;
- return [durationLabel(elapsed)?'Total travel time: '+durationLabel(elapsed):'Total travel time not confirmed',unknown?(count?count+'+ stops (not confirmed)':'Stops not confirmed'):stopLabel(count)].join(' · ');
+ return [durationLabel(elapsed)?'Total travel time: '+durationLabel(elapsed):'Total travel time not confirmed',unknown?(count?count+'+ stops (not confirmed)':'Stops not confirmed'):stopLabel(count),...(segments.some(s=>resolveArrivalSchedule(s).inferred)?['Arrival date inferred']:[])].join(' · ');
 }
 export function arrivalDayLabel(seg){
- const dep=dateOnly(seg.departureDate),arr=dateOnly(seg.arrivalDate);
+ const dep=dateOnly(seg.departureDate),arr=dateOnly(arrivalDateForDisplay(seg));
  if(!dep||!arr)return '';
  const days=(Date.parse(arr)-Date.parse(dep))/86400000;
  return days===0?'':days>0?'+'+days+' day'+(days===1?'':'s'):days+' day'+(days===-1?'':'s');
 }
 export function connectionDetails(a,b){
  if(a.destinationCode!==b.originCode)return 'Connection details not confirmed';
- const start=scheduledInstant(a.arrivalDate,a.arrivalTime,a.destinationCode),end=scheduledInstant(b.departureDate,b.departureTime,b.originCode);
+ const start=scheduledInstant(arrivalDateForDisplay(a),a.arrivalTime,a.destinationCode),end=scheduledInstant(b.departureDate,b.departureTime,b.originCode);
  return start!==null&&end!==null&&end>=start?'Layover '+durationLabel((end-start)/60000):'Connection';
 }
 // For imported GDS lines with no arrival date, infer next day only when same-day
