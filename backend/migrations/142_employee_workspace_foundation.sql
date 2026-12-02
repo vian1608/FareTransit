@@ -56,11 +56,11 @@ ALTER TABLE public.employee_role_overrides ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.employee_role_overrides FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT,INSERT,UPDATE ON public.employee_role_overrides TO service_role;
 CREATE OR REPLACE FUNCTION public.employee_effective_grants(p_role uuid)
-RETURNS TABLE(id uuid,key text,data_scope text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+RETURNS TABLE(id uuid,key text,data_scope text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  SELECT p.id,p.key,g->>'scope' FROM public.employee_role_overrides o CROSS JOIN LATERAL jsonb_array_elements(o.grants) g JOIN public.permissions p ON p.key=g->>'key' WHERE o.role_id=p_role
  UNION ALL
  SELECT p.id,p.key,rp.data_scope FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=p_role AND NOT EXISTS(SELECT 1 FROM public.employee_role_overrides WHERE role_id=p_role);
-$;
+$$;
 REVOKE ALL ON FUNCTION public.employee_effective_grants(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_effective_grants(uuid) TO service_role;
 
