@@ -1,3 +1,5 @@
+import { renderPassengerManifestHtml, renderPassengerManifestText, appendPassengerManifest } from '../../modules/emails/passenger-manifest-renderer.mjs';
+import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import nodemailer from 'nodemailer';
 import fs from 'fs/promises';
 import path from 'path';
@@ -458,7 +460,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
 
     const rawDate = booking.paid_at || booking.bookingDate || booking.created_at || new Date().toISOString();
     const paymentDate = formatUsDate(rawDate);
-    const passengerCount = passengers.length > 0 ? `${passengers.length}` : '1';
+    const passengerCount = String(passengerManifest(booking).total || 'Not recorded');
 
     const outboundSegs = itinerary.outbound || [];
     const returnSegs = itinerary.return || [];
@@ -521,7 +523,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
     };
 
-    const html = template(templateData);
+    const html = appendPassengerManifest(template(templateData), booking);
 
     validateHtmlOutput(html, 'booking-confirmation', confirmationCode);
 
@@ -557,6 +559,7 @@ RESERVATION NUMBER: ${confirmationCode}
 PASSENGER DETAILS:
 Primary Passenger: ${passengerName}
 Number of Travelers: ${passengerCount}
+${renderPassengerManifestText(booking)}
 Contact Email: ${customerEmail}
 
 FLIGHT ITINERARY:
@@ -697,7 +700,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
     const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
-    const passengerCount = (booking.travellers?.length || 1).toString();
+    const passengerCount = String(passengerManifest(booking).total || 'Not recorded');
     const currency = (booking.currency || 'USD').toUpperCase();
     const currencySymbol = currency === 'EUR' ? '€' : (currency === 'GBP' ? '£' : '$');
     const customerTotal = parseFloat(booking.customer_price || booking.total_amount || 0).toFixed(2);
@@ -764,7 +767,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
     };
 
-    const html = template(templateData);
+    const html = appendPassengerManifest(template(templateData), booking);
 
     validateHtmlOutput(html, 'booking-confirmation', confirmationCode);
 
@@ -781,6 +784,7 @@ TEMPORARY CONFIRMATION NUMBER: ${confirmationCode}
 PASSENGER DETAILS:
 Primary Passenger: ${passengerName}
 Number of Passengers: ${passengerCount}
+${renderPassengerManifestText(booking)}
 Contact Email: ${customerEmail}
 
 IMPORTANT NOTICE:
@@ -868,11 +872,11 @@ export const sendPassengerAuthorizationEmail = async (bookingIdInput) => {
       </div>`;
 
     const subject = `Action Required — Authorize Booking ${confirmationCode}`;
-    const textBody = `FareTransit — ACTION REQUIRED: AUTHORIZE FLIGHT RESERVATION\n\nDear ${passengerFirstName},\n\nPlease review and authorize reservation ${confirmationCode} for $${amount} ${currency}.\n\n${splits.map(s => `${s.merchantName || s.merchant_name}: $${Number(s.amount || 0).toFixed(2)} ${(s.currency || currency).toUpperCase()}`).join('\n')}\n\nSecure authorization link:\n${authUrl}\n\nThis link expires in 24 hours. If the itinerary, passenger details or total changes, this request is automatically superseded and a new authorization is required.\n\nSupport: ${env.supportPhoneDisplay} | support@faretransit.com`;
+    const textBody = `FareTransit — ACTION REQUIRED: AUTHORIZE FLIGHT RESERVATION\n\nDear ${passengerFirstName},\n\nPlease review and authorize reservation ${confirmationCode} for $${amount} ${currency}.\n\n${splits.map(s => `${s.merchantName || s.merchant_name}: $${Number(s.amount || 0).toFixed(2)} ${(s.currency || currency).toUpperCase()}`).join('\n')}\n\n${renderPassengerManifestText(snapshot.passenger?.travellers || [])}\n\nSecure authorization link:\n${authUrl}\n\nThis link expires in 24 hours. If the itinerary, passenger details or total changes, this request is automatically superseded and a new authorization is required.\n\nSupport: ${env.supportPhoneDisplay} | support@faretransit.com`;
 
     const htmlBody = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(79,16,43,.12);">
       <div style="background:#8b1236;padding:24px 18px;text-align:center;color:#fff;"><div style="font-size:24px;font-weight:900;">✈ FareTransit</div><div style="color:#f8dfe8;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-top:4px;">Passenger Reservation Authorization Request</div></div>
-      <div style="padding:24px;color:#334155;"><h2 style="color:#8b1236;margin-top:0;font-size:18px;">Action Required: Authorize Reservation</h2><p>Dear <strong>${passengerFirstName}</strong>,</p><p>Please review and confirm the reservation details below for <strong>${confirmationCode}</strong>. Total authorized charge: <strong>$${amount} ${currency}</strong>.</p><div style="margin:20px 0;">${itineraryHtml}</div>${splitsHtml}<div style="text-align:center;margin:28px 0;"><a href="${authUrl}" style="background:#8b1236;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:800;font-size:15px;display:inline-block;">Review &amp; Authorize Booking →</a></div><p style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;">This secure link is tied to booking revision ${snapshot.bookingRevision}. Any material booking change automatically invalidates it.</p></div>
+      <div style="padding:24px;color:#334155;"><h2 style="color:#8b1236;margin-top:0;font-size:18px;">Action Required: Authorize Reservation</h2><p>Dear <strong>${passengerFirstName}</strong>,</p><p>Please review and confirm the reservation details below for <strong>${confirmationCode}</strong>. Total authorized charge: <strong>$${amount} ${currency}</strong>.</p>${renderPassengerManifestHtml(snapshot.passenger?.travellers || [])}<div style="margin:20px 0;">${itineraryHtml}</div>${splitsHtml}<div style="text-align:center;margin:28px 0;"><a href="${authUrl}" style="background:#8b1236;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:800;font-size:15px;display:inline-block;">Review &amp; Authorize Booking →</a></div><p style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;">This secure link is tied to booking revision ${snapshot.bookingRevision}. Any material booking change automatically invalidates it.</p></div>
       <div style="background:#fbf8f9;padding:16px;text-align:center;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">FareTransit LLC • support@faretransit.com • ${env.supportPhoneDisplay}</div></div>`;
 
     const result = await sendViaResend({ recipients: [customerEmail], subject, textBody, htmlBody, replyTo: 'support@faretransit.com' });
@@ -1228,7 +1232,8 @@ Your flight ticket has been issued successfully. Below are your official booking
 BOOKING ID: ${bookingReference}
 AIRLINE CONFIRMATION (PNR): ${airlinePnr}
 TICKET NUMBER: ${ticketNumber}
-Passenger: ${passengerName} (${travellers.length || 1} Traveler(s))
+Passenger: ${passengerName}
+${renderPassengerManifestText(booking)}
 Contact Email: ${customerEmail}
 
 PAYMENT SUMMARY:
@@ -1276,6 +1281,7 @@ Thank you for choosing FareTransit! Have a wonderful trip.
         </div>
       </div>
 
+      ${renderPassengerManifestHtml(booking)}
       <h4 style="color: #1e3a5f; margin: 20px 0 10px 0; font-size: 14px;">Flight Itinerary</h4>
       ${itineraryHtml}
 
@@ -1466,7 +1472,7 @@ export const sendAdminBookingAcknowledgement = async (bookingInput, options = {}
     const passengerName = booking.passenger_name || `${firstPassenger.firstName || firstPassenger.first_name || ''} ${firstPassenger.lastName || firstPassenger.last_name || ''}`.trim() || 'Valued Customer';
     const customerEmail = booking.email || booking.customerEmail || 'Not provided';
     const customerPhone = booking.phone || booking.customerPhone || 'Not provided';
-    const passengerCount = passengers.length > 0 ? String(passengers.length) : '1';
+    const passengerCount = String(passengerManifest(booking).total || 'Not recorded');
 
     // Price & Currency
     const amountStr = customerPrice.toFixed(2);
@@ -1538,6 +1544,7 @@ export const sendAdminBookingAcknowledgement = async (bookingInput, options = {}
             <tr><td style="padding: 6px 0; color: #64748b;">Number of Passengers:</td><td>${passengerCount} Traveler(s)</td></tr>
           </table>
 
+          ${renderPassengerManifestHtml(booking)}
           <h3 style="margin: 20px 0 12px 0; color: #0f172a; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px;">Itinerary Details</h3>
           ${outboundSummaryHtml}
           ${returnSummaryHtml}
@@ -1569,6 +1576,7 @@ Name: ${passengerName}
 Email: ${customerEmail}
 Phone: ${customerPhone}
 Passengers Count: ${passengerCount}
+${renderPassengerManifestText(booking)}
 
 PRICE:
 Reservation Amount: ${formattedAmount}

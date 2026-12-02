@@ -60,3 +60,35 @@ test('middle names are optional and preserve structured names and primary eligib
   assert.equal(normalizeAdminBookingPayload(payload).passengers[0].middleName,'Anne Louise');
   assert.throws(()=>normalizeAdminBookingPayload({...payload,passengers:[{...payload.passengers[0],dateOfBirth:'2012-01-01'}]}),/18 or older/);
 });
+
+test('mixed fare classes and lap/seat types persist through admin normalization', async () => {
+  const { passengerManifest, manifestText, lapInfantError } = await import('../src/shared/utils/passengerManifest.mjs');
+  const { renderPassengerManifestHtml } = await import('../src/modules/emails/passenger-manifest-renderer.mjs');
+  const rows = [{firstName:'Alex',middleName:'Morgan',lastName:'Example',dateOfBirth:'1980-01-01'},{firstName:'Child',lastName:'Example',dateOfBirth:'2018-06-15'},{firstName:'Lap',lastName:'Example',dateOfBirth:'2025-07-15',infantType:'ON_LAP'},{firstName:'Seat',lastName:'Example',dateOfBirth:'2025-06-15',infant_type:'IN_SEAT'}];
+  const payload={actionType:'create_without_payment',flight:{tripType:'round_trip',outbound:[out],return:[back]},passengers:rows};
+  const normalized=normalizeAdminBookingPayload(payload).passengers;
+  assert.deepEqual(normalized.map(p=>[p.role,p.infant_type]),[['adult',null],['child',null],['infant','ON_LAP'],['infant','IN_SEAT']]);
+  const m=passengerManifest(normalized);
+  assert.deepEqual([m.total,m.adults,m.children,m.lap,m.seat,m.occupiedSeats],[4,1,1,1,1,3]);
+  assert.match(manifestText(normalized),/Alex Morgan Example/);
+  const html=renderPassengerManifestHtml(normalized);
+  for(const label of ['Adult (ADT)','Child (CHD)','Infant on Lap (INF)','Infant in Seat (INF)','3 occupied seat(s)']) assert.ok(html.includes(label));
+  assert.ok(renderPassengerManifestHtml([{role:'adult',firstName:'<script>'}]).includes('&lt;script&gt;'));
+  assert.equal(passengerManifest([{firstName:'Legacy'}]).occupiedSeats,null);
+  assert.equal(passengerManifest([{role:'infant'}]).occupiedSeats,null);
+  assert.equal(passengerManifest([]).total,0);
+  assert.match(lapInfantError([{role:'adult'},{role:'infant',infantType:'ON_LAP'},{role:'infant',infantType:'ON_LAP'}]),/more lap infants/);
+  assert.throws(()=>normalizeAdminBookingPayload({...payload,passengers:rows.map((p,i)=>i===2?{...p,infantType:''}:p)}),/Select infant/);
+  assert.throws(()=>normalizeAdminBookingPayload({...payload,passengers:[...rows,{firstName:'Lap2',lastName:'Example',dateOfBirth:'2025-07-15',infantType:'ON_LAP'}]}),/more lap infants/);
+});
+test('manifest rules stay identical and snapshot, editor, and delivery paths carry the infant type', () => {
+  assert.equal(readFileSync(new URL('../../frontend/src/shared/utils/passengerManifest.js',import.meta.url),'utf8'),readFileSync(new URL('../src/shared/utils/passengerManifest.mjs',import.meta.url),'utf8'));
+  const snapshot=readFileSync(new URL('../src/modules/authorizations/authorization-snapshot.service.mjs',import.meta.url),'utf8');
+  const controller=readFileSync(new URL('../src/modules/admin/admin.passenger.controller.mjs',import.meta.url),'utf8');
+  const delivery=readFileSync(new URL('../src/integrations/resend/resend.service.mjs',import.meta.url),'utf8');
+  assert.match(snapshot,/infantType: infantTravelType\(t\)/);
+  assert.match(controller,/infant_type: passenger\.infant_type/);
+  assert.match(controller,/t\.infant_type \?\? null/);
+  assert.match(delivery,/renderPassengerManifestHtml\(snapshot\.passenger\?\.travellers/);
+  assert.match(delivery,/appendPassengerManifest\(template\(templateData\), booking\)/);
+});

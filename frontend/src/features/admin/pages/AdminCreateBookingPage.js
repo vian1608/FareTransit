@@ -1,3 +1,4 @@
+import { passengerManifest, passengerLabel, lapInfantError } from '../../../shared/utils/passengerManifest';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminAPI } from '../../../shared/api/api';
@@ -324,6 +325,8 @@ export default function AdminCreateBookingPage() {
   }, [contactInfo, passengers, outboundSegments, returnSegments, multiCityJourneysState]);
   const activeSegments = bookingSegments({ outbound: outboundSegments, return: returnSegments, multiCity: multiCityJourneysState });
   const passengerDetails = p => categoryForTrip(p.dateOfBirth, activeSegments);
+  const classifiedPassengers = passengers.map(p => ({ ...p, role: passengerDetails(p).role }));
+  const manifest = passengerManifest(classifiedPassengers);
 
   // Dedicated Step Validation Functions
   const validatePassengerStep = (isDraft = false) => {
@@ -351,6 +354,7 @@ export default function AdminCreateBookingPage() {
       if (!p.firstName.trim() || !p.lastName.trim()) errs.push(`Passenger #${idx + 1}: First and last name are required.`);
       if (activeSegments.length && category.role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(p.infantType)) errs.push(`Passenger #${idx + 1}: Select infant in seat or on lap.`);
     });
+    if (activeSegments.length) { const issue = lapInfantError(classifiedPassengers); if (issue) errs.push(issue); }
     setDobErrors(newDobErrs);
     if (errs.length) setCollapsedPassengers({});
     return errs;
@@ -735,7 +739,7 @@ export default function AdminCreateBookingPage() {
               </div>
             </div>
 
-            <div className="ft-passenger-list-heading"><h4>Passengers ({passengers.length})</h4><span>{['adult','child','infant'].map(role => `${passengers.filter(p => passengerDetails(p).role === role).length} ${role.toUpperCase()}`).join(' · ')}</span></div>
+            <div className="ft-passenger-list-heading"><h4>Passengers ({passengers.length})</h4><span>{manifest.summary}{manifest.occupiedSeats !== null ? ` · ${manifest.occupiedSeats} occupied seats` : ''}</span></div>
 
             {passengers.map((p, pIdx) => (
               <div key={p.id} className="ft-passenger-card">
@@ -744,7 +748,7 @@ export default function AdminCreateBookingPage() {
                     <i className="fas fa-user" aria-hidden="true" /><span><strong>Passenger #{pIdx + 1}{pIdx === 0 ? ' · Primary' : ''}</strong><small>{fullPassengerName(p) || 'New passenger'}</small></span>
                     <i className={'fas fa-chevron-' + (collapsedPassengers[p.id] ? 'down' : 'up')} aria-hidden="true" />
                   </button>
-                  <span className="ft-passenger-role">{passengerDetails(p).role?.toUpperCase() || 'DOB pending'}</span>
+                  <span className="ft-passenger-role">{passengerDetails(p).role ? passengerLabel(classifiedPassengers[pIdx]) : 'DOB pending'}</span>
                   {pIdx > 0 && <button type="button" className="ft-text-button" disabled={!eligibleNewPrimary(p)} onClick={() => setPassengers(old => [p, ...old.filter(x => x.id !== p.id)])}>Set primary</button>}
                   {pIdx > 0 && <button type="button" className="ft-remove-passenger" onClick={() => setPassengers(old => old.filter(x => x.id !== p.id))}>Remove</button>}
                 </div>
@@ -794,7 +798,7 @@ export default function AdminCreateBookingPage() {
                   {passengerDetails(p).role === 'infant' && <div className="drawer-form-field">
                     <label>Infant Travel Type *</label>
                     <select value={p.infantType || ''} onChange={e => setPassengers(prev => prev.map((item, i) => i === pIdx ? { ...item, infantType: e.target.value } : item))}>
-                      <option value="">Select travel type</option><option value="ON_LAP">On lap</option><option value="IN_SEAT">In seat</option>
+                      <option value="">Select travel type</option><option value="ON_LAP">Infant on Lap — no separate seat</option><option value="IN_SEAT">Infant in Seat — separate seat</option>
                     </select>
                   </div>}
                   <div className="drawer-form-field">
@@ -1133,7 +1137,7 @@ export default function AdminCreateBookingPage() {
                 {returnSegments.length > 0 && (
                   <p style={{ margin: '4px 0' }}><strong>Return Flight:</strong> {returnSegments[0]?.carrier_code} {returnSegments[0]?.flight_number} ({returnSegments[0]?.origin_airport} → {returnSegments[0]?.destination_airport})</p>
                 )}
-                <div className="ft-review-section"><div className="ft-review-heading"><strong>Passengers ({passengers.length})</strong><button type="button" onClick={() => goToStep(1)} className="ft-text-button">Edit passengers</button></div>{passengers.map((p,i) => <div className="ft-review-passenger" key={p.id}><span>{fullPassengerName(p)}{i === 0 ? ' · Primary' : ''}</span><span>{passengerDetails(p).role?.toUpperCase() || 'Unclassified'}</span></div>)}</div>
+                <div className="ft-review-section"><div className="ft-review-heading"><strong>Passengers ({manifest.total})</strong><button type="button" onClick={() => goToStep(1)} className="ft-text-button">Edit passengers</button></div><p>{manifest.summary}{manifest.occupiedSeats !== null ? ` · ${manifest.occupiedSeats} occupied seats` : ''}</p>{manifest.groups.map(g => <div key={g.key}><h4>{g.label} ({g.rows.length})</h4>{g.rows.map(p => <div className="ft-review-passenger" key={p.index}><span>{p.name}{p.index === 0 ? ' · Primary' : ''}</span><span>{p.label}</span></div>)}</div>)}</div>
                 <div className="ft-review-links"><button type="button" className="ft-text-button" onClick={() => goToStep(2)}>Edit itinerary</button><button type="button" className="ft-text-button" onClick={() => goToStep(3)}>Edit pricing</button><button type="button" className="ft-text-button" onClick={() => goToStep(4)}>Edit billing</button></div>
               </div>
 
