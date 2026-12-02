@@ -1,3 +1,4 @@
+import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails } from '../../shared/utils/flight-schedule-details.mjs';
 import { emailAirlineLogoCell } from '../../shared/utils/email-airline-logo.mjs';
 /**
  * Shared Email Itinerary Renderer
@@ -46,9 +47,10 @@ export function renderEmailItineraryHtml(itineraryInput) {
           <div style="display: table-cell; width: 45%; text-align: right; vertical-align: top;">
             <div style="font-size: 18px; font-weight: 800; color: #1e3a5f;">${dest}</div>
             <div style="color: #334155; font-weight: 600;">${arrTime}</div>
-            ${arrDate ? `<div style="color: #64748b; font-size: 11px;">${arrDate}</div>` : ''}
+            ${arrDate ? `<div style="color: #64748b; font-size: 11px;">${arrDate}${arrivalDayLabel(seg)?' ('+arrivalDayLabel(seg)+')':''}</div>` : ''}
           </div>
         </div>
+        <div style="text-align:center;font-size:12px;font-weight:700;color:#475569;margin-top:10px;">${segmentDetails(seg)}</div>
       </div>
     `;
 
@@ -71,6 +73,7 @@ export function renderEmailItineraryHtml(itineraryInput) {
         <h4 style="margin: 0 0 10px; color: #1e3a5f; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
           🛫 Outbound Journey
         </h4>
+        <p style="font-size:12px;color:#475569;">${journeyDetails(outboundSegs)}</p>
         ${outboundSegs.map((seg, i) => renderSegmentHtml(seg, i, outboundSegs.length)).join('')}
       </div>
     `;
@@ -82,6 +85,7 @@ export function renderEmailItineraryHtml(itineraryInput) {
         <h4 style="margin: 0 0 10px; color: #1e3a5f; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
           🛬 Return Journey
         </h4>
+        <p style="font-size:12px;color:#475569;">${journeyDetails(returnSegs)}</p>
         ${returnSegs.map((seg, i) => renderSegmentHtml(seg, i, returnSegs.length)).join('')}
       </div>
     `;
@@ -106,10 +110,10 @@ export function renderEmailItineraryText(itineraryInput) {
     const dest = seg.destinationCode || '—';
     const depDate = seg.departureDate ? ` on ${seg.departureDate}` : '';
     const depTime = seg.departureTime ? ` at ${seg.departureTime}` : '';
-    const arrTime = seg.arrivalTime ? ` -> arrives ${seg.arrivalTime}` : '';
+    const arrTime = seg.arrivalTime ? ` -> arrives ${seg.arrivalTime}${seg.arrivalDate?' on '+seg.arrivalDate:''}${arrivalDayLabel(seg)?' ('+arrivalDayLabel(seg)+')':''}` : '';
     const cabin = seg.cabinClass ? ` (${seg.cabinClass})` : '';
 
-    let text = `${idx + 1}. ${airline} ${flightNo}${cabin}\n   ${origin}${depTime}${depDate} -> ${dest}${arrTime}`;
+    let text = `${idx + 1}. ${airline} ${flightNo}${cabin}\n   ${origin}${depTime}${depDate} -> ${dest}${arrTime}\n   ${segmentDetails(seg)}`;
     if (idx < total - 1) {
       text += `\n   [Connection at ${dest}]`;
     }
@@ -119,14 +123,14 @@ export function renderEmailItineraryText(itineraryInput) {
   let lines = [];
 
   if (outboundSegs.length > 0) {
-    lines.push('OUTBOUND JOURNEY:');
+    lines.push('OUTBOUND JOURNEY:',journeyDetails(outboundSegs));
     outboundSegs.forEach((seg, i) => {
       lines.push(renderSegText(seg, i, outboundSegs.length));
     });
   }
 
   if (returnSegs.length > 0) {
-    lines.push('\nRETURN JOURNEY:');
+    lines.push('\nRETURN JOURNEY:',journeyDetails(returnSegs));
     returnSegs.forEach((seg, i) => {
       lines.push(renderSegText(seg, i, returnSegs.length));
     });

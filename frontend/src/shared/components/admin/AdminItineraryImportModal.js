@@ -1,3 +1,4 @@
+import { segmentDetails } from '../../utils/flightScheduleDetails';
 import React, { useState } from 'react';
 import { parseGdsLine, resolveAirlineName } from '../../utils/gdsItineraryHelper';
 import { canonicalizeSegments, normalizeItineraryType, validateJourneyContinuity } from '../../utils/itineraryArchitecture';
@@ -70,30 +71,13 @@ export default function AdminItineraryImportModal({
           departure_time: parsed.departure_time || parsed.departureTime || '',
           arrivalTime: parsed.arrival_time || parsed.arrivalTime || '',
           arrival_time: parsed.arrival_time || parsed.arrivalTime || '',
-          cabin: parsed.cabin || 'Economy'
+          cabin: parsed.cabin || 'Economy',
+          stop_count: parsed.stop_count ?? 0,
+          duration: parsed.duration || null
         });
       }
     });
-    return segs.map((segment, index) => {
-      const next = segs[index + 1];
-      const sameConnection = next &&
-        segment.destination_airport &&
-        next.origin_airport &&
-        segment.destination_airport === next.origin_airport;
-      const nextDepartureIsLaterDay = sameConnection &&
-        next.departureDate &&
-        segment.departureDate &&
-        next.departureDate > segment.departureDate;
-
-      if (nextDepartureIsLaterDay && (!segment.arrivalDate || segment.arrivalDate === segment.departureDate)) {
-        return {
-          ...segment,
-          arrivalDate: next.departureDate,
-          arrival_date: next.departureDate
-        };
-      }
-      return segment;
-    });
+    return segs; // Arrival date is determined per flight, not from the next connection's departure date.
   };
 
   const handleSelectTripType = (type) => {
@@ -459,6 +443,7 @@ export default function AdminItineraryImportModal({
                   <div style={{ textAlign: 'right', fontSize: '12px', color: '#475569' }}>
                     <div>Dep: {seg.departureDate} @ {seg.departureTime}</div>
                     <div>Arr: {seg.arrivalDate || seg.departureDate} @ {seg.arrivalTime}</div>
+                    <div>{segmentDetails({originCode:seg.origin_airport||seg.originAirport,destinationCode:seg.destination_airport||seg.destinationAirport,departureDate:seg.departureDate,departureTime:seg.departureTime,arrivalDate:seg.arrivalDate,arrivalTime:seg.arrivalTime,stops:seg.stop_count??seg.stops??0,duration:seg.duration})}</div>
                   </div>
                 </div>
               ))}
