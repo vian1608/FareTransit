@@ -1,3 +1,4 @@
+import { shortFlightReferencesEnabled } from '../../shared/utils/short-flight-reference.mjs';
 import bookingRepository from './booking.repository.mjs';
 import bookingMapper, { resolvePositiveAmount } from './booking.mapper.mjs';
 import { travellerService } from '../travellers/traveller.service.mjs';
@@ -70,7 +71,7 @@ export const bookingService = {
     const masterPassengerName = firstPassName.trim() || payload.customerName || 'Valued Passenger';
 
     // 3 — Generate confirmation code & prepare insert payload
-    const confirmationCode = generateConfirmationCode();
+    const confirmationCode = shortFlightReferencesEnabled() ? await bookingRepository.allocateShortFlightReference() : generateConfirmationCode();
     const isDraft = payload.actionType === 'create_draft';
     const payloadWithPassengerName = {
       ...payload,

@@ -1,3 +1,4 @@
+import { isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import { resolveCanonicalReservation } from '../reservations/canonical-reservation.service.mjs';
 
 function maskEmail(value) {
@@ -30,6 +31,7 @@ export function sanitizePublicReservation(data) {
 }
 
 export async function resolvePublicReservation(reference) {
+  if (isShortFlightReference(reference)) return null;
   const reservation = await resolveCanonicalReservation(reference);
   return sanitizePublicReservation(reservation);
 }

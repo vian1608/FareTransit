@@ -1,3 +1,4 @@
+import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { appendPassengerManifest, renderPassengerManifestText } from './passenger-manifest-renderer.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import fs from 'fs/promises';
@@ -85,6 +86,7 @@ export const emailRendererService = {
     const template = Handlebars.compile(templateSource);
     const templateData = {
       emailHeaderSubtitle: 'FLIGHT RESERVATION CONFIRMATION',
+      bookingLookupUrl: publicBookingLookupUrl(booking, confirmationCode),
       confirmationCode,
       passengerFirstName,
       passengerName,
@@ -132,6 +134,8 @@ ${renderPassengerManifestText(booking)}
 
 Itinerary Summary:
 ${itineraryText}
+
+View your reservation: ${publicBookingLookupUrl(booking, confirmationCode)}
 
 For support, contact support@faretransit.com or call ${env.supportPhoneDisplay}.
 www.faretransit.com

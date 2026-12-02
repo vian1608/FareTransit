@@ -1,3 +1,4 @@
+import { isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import env from '../../config/env.mjs';
 import logger from '../../config/logger.mjs';
 import whopService from '../../integrations/whop/whop.service.mjs';
@@ -348,6 +349,7 @@ export const whopController = {
         return res.status(400).json({ success: false, error: 'bookingId is required' });
       }
 
+      if (isShortFlightReference(bookingId)) return res.status(404).json({success:false,error:'Booking not found'});
       const booking = await bookingRepository.getById(bookingId) || await bookingRepository.getByReference(bookingId);
       if (!booking) {
         return res.status(404).json({ success: false, error: 'Booking not found' });

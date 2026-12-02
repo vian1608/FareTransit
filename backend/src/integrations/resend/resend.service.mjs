@@ -1,3 +1,4 @@
+import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { renderPassengerManifestHtml, renderPassengerManifestText, appendPassengerManifest } from '../../modules/emails/passenger-manifest-renderer.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import nodemailer from 'nodemailer';
@@ -482,6 +483,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
 
     const templateData = {
       emailHeaderSubtitle: 'FLIGHT RESERVATION CONFIRMATION',
+      bookingLookupUrl: publicBookingLookupUrl(booking, confirmationCode),
       customerPaymentStatus: customerPaymentLabel,
       confirmationCode: confirmationCode,
       passengerFirstName: passengerFirstName,
@@ -573,7 +575,7 @@ Return: ${retSeg?.airlineName || ''} (${retSeg?.originName || ''} to ${returnSeg
 IMPORTANT NOTICE:
 ${confirmationCode} is a reservation reference number issued by FareTransit. It is not the airline's final PNR, ticket number, or electronic ticket. Please wait for the separate email containing your final airline-issued confirmation details.
 
-Track your reservation at: https://www.faretransit.com/my-bookings?code=${confirmationCode}
+Track your reservation at: ${publicBookingLookupUrl(booking, confirmationCode)}
 
 Support 24/7: Call ${env.supportPhoneDisplay} or Email support@faretransit.com
     `.trim();
@@ -727,6 +729,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
 
     const templateData = {
       emailHeaderSubtitle: 'FLIGHT RESERVATION CONFIRMATION',
+      bookingLookupUrl: publicBookingLookupUrl(booking, confirmationCode),
       confirmationCode: confirmationCode,
       passengerFirstName: passengerFirstName,
       passengerName: passengerName,
@@ -790,7 +793,7 @@ Contact Email: ${customerEmail}
 IMPORTANT NOTICE:
 This temporary confirmation number is not the airline's final PNR or electronic ticket. Final airline confirmation and ticket details will be sent separately after processing.
 
-Track your booking request at: https://www.faretransit.com/my-bookings?code=${confirmationCode}
+Track your booking request at: ${publicBookingLookupUrl(booking, confirmationCode)}
 Support: ${env.supportPhoneDisplay} | support@faretransit.com
     `.trim();
 

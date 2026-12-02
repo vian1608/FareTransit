@@ -41,7 +41,7 @@
 
           <tr>
             <td style="padding:8px 30px 18px;">
-              <a href="https://www.faretransit.com/my-bookings?code={{confirmationCode}}" style="display:block;background:#9f1239;color:#fff;text-decoration:none;text-align:center;font-size:15px;font-weight:800;padding:14px 18px;border-radius:9px;">View My Booking</a>
+              <a href="{{#if bookingLookupUrl}}{{bookingLookupUrl}}{{else}}https://www.faretransit.com/my-bookings{{/if}}" style="display:block;background:#9f1239;color:#fff;text-decoration:none;text-align:center;font-size:15px;font-weight:800;padding:14px 18px;border-radius:9px;">View My Booking</a>
             </td>
           </tr>
 
