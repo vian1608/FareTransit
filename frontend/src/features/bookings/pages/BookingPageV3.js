@@ -479,7 +479,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(FLEX_SELECTION_KEY);
-      const confirmationRef = reservationReadToken || bookingCode;
+      const confirmationRef = reservationReadToken || (/^FT[0-9]{6}$/i.test(bookingCode) ? bookingId : bookingCode);
       navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}?email=${encodeURIComponent(primaryContact.email)}`);
     } catch (requestError) {
       console.error('Reservation submission error:', requestError);

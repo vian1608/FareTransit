@@ -5,6 +5,7 @@ on:
     branches: [develop, staging, main]
     paths:
       - 'backend/migrations/142_employee_workspace_foundation.sql'
+      - 'backend/migrations/143_short_flight_references.sql'
       - 'backend/tests/employee-workspace-db/**'
       - 'backend/src/modules/backoffice/employee-workspace.*'
       - '.github/workflows/employee-workspace-integration.yml'
@@ -46,3 +47,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f backend/migrations/142_employee_workspace_foundation.sql
       - name: Verify actor scope, transfers, notes, draft attribution and database privileges
         run: psql -v ON_ERROR_STOP=1 -f backend/tests/employee-workspace-db/assertions.sql
+
+      - name: Apply short-reference allocator in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f backend/migrations/143_short_flight_references.sql
+      - name: Verify allocation, non-reuse and exhaustion
+        run: psql -v ON_ERROR_STOP=1 -f backend/tests/employee-workspace-db/short-references.sql

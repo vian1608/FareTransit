@@ -48,6 +48,16 @@ async function mirrorBookingPaymentSplits(bookingId, splits = [], defaultCurrenc
 }
 
 export const bookingRepository = {
+  allocateShortFlightReference: async () => {
+    const {data,error} = await supabase.rpc('allocate_short_flight_reference');
+    if (error || !/^FT[0-9]{6}$/.test(String(data || ''))) {
+      const err = new Error('Unable to allocate a booking reference. Please contact FareTransit support.');
+      err.code = error?.code === '2200H' ? 'BOOKING_REFERENCE_CAPACITY_EXHAUSTED' : 'BOOKING_REFERENCE_ALLOCATION_FAILED';
+      err.statusCode = 503;
+      throw err;
+    }
+    return data;
+  },
   getBookingByClientRequestId: async (clientRequestId) => {
     if (!clientRequestId) return null;
 

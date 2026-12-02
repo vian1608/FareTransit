@@ -1,3 +1,4 @@
+import { isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import { resolveCanonicalReservation, searchCanonicalReservations } from '../reservations/canonical-reservation.service.mjs';
 
 function toSearchResult(row) {
@@ -75,10 +76,10 @@ export async function searchCurrentBookings(query) {
 
 export async function findPublicBookingByExactReference(query) {
   const reference = String(query || '').trim();
-  if (!reference) return [];
+  if (!reference || isShortFlightReference(reference)) return [];
   const reservation = await resolveCanonicalReservation(reference);
   if (!reservation) return [];
-  return [toSearchResult({
+  const result = toSearchResult({
     id: null,
     reference: reservation.reference,
     serviceType: reservation.serviceType,
@@ -108,7 +109,8 @@ export async function findPublicBookingByExactReference(query) {
     checkIn: reservation.hotel?.checkIn || null,
     checkOut: reservation.hotel?.checkOut || null,
     supplierName: reservation.hotel?.supplierName || null
-  })];
+  });
+  return [{...result, ...(isShortFlightReference(reservation.reference) ? {lookup_reference:reference} : {})}];
 }
 
 export const bookingCurrentSearchController = {

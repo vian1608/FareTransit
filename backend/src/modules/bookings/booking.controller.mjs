@@ -1,3 +1,4 @@
+import { isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import bookingService from './booking.service.mjs';
 import { bookingRepository } from './booking.repository.mjs';
 import { sendBookingConfirmation, sendBookingRequestReceivedEmail } from '../../integrations/resend/resend.service.mjs';
@@ -52,6 +53,7 @@ export const bookingController = {
   getConfirmationDTO: async (req, res, next) => {
     try {
       const { confirmationCode } = req.params;
+      if (isShortFlightReference(confirmationCode)) return res.status(404).json({success:false,error:{code:'BOOKING_NOT_FOUND',message:'Please use the secure link in your booking email.'}});
       const completeBooking = await bookingService.getDetailsByCodeOrId(confirmationCode);
       if (!completeBooking) {
         return res.status(404).json({

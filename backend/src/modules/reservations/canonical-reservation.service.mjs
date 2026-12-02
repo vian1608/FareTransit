@@ -1,3 +1,4 @@
+import { isUuidReference, isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 
 const VIEW_COLUMNS = 'id,reference,service_type,status,payment_status,authorization_status,customer_name,customer_email,customer_phone,total_amount,currency,travel_at,created_at,updated_at,assigned_agent_id,team_id,trip_id,origin,destination,airline_name,rental_company_name,vehicle_name,vehicle_category,pickup_location,pickup_at,dropoff_location,dropoff_at,supplier_confirmation,property_name,check_in,check_out,supplier_name';
@@ -122,11 +123,11 @@ export async function searchCanonicalReservations(query, { limit = 40 } = {}) {
 }
 
 async function canonicalRow(reference) {
-  const result = await supabase
-    .from('canonical_reservations')
-    .select(VIEW_COLUMNS)
-    .eq('reference', upper(reference))
-    .maybeSingle();
+  const byId = isUuidReference(reference);
+  let query = supabase.from('canonical_reservations').select(VIEW_COLUMNS);
+  query = byId ? query.eq('id', text(reference).toLowerCase()).eq('service_type','FLIGHT') : query.eq('reference', upper(reference));
+  const result = await query.maybeSingle();
+  if (byId && result.data && !isShortFlightReference(result.data.reference)) return null;
   if (result.error) throw result.error;
   return result.data ? normalizeViewRow(result.data) : null;
 }

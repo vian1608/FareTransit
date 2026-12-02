@@ -178,3 +178,29 @@ test('booking email uses the correct local airline logo on each outbound, connec
   assert.match(emailAirlineLogoCell('dl','<Example>'),/alt="&lt;Example&gt; logo"/);
   for(const code of ['dl','aa'])assert.ok(fs.existsSync(path.join(root,'frontend/public/assets/airlines',code+'.png')));
 });
+
+test('short booking reference is displayed without year but public links use an unguessable locator',async()=>{
+ const {isShortFlightReference,publicBookingLookupUrl}=await import('../src/shared/utils/short-flight-reference.mjs');
+ for(const ref of ['FT583914','FT100000','FT999999','ft583914'])assert.equal(isShortFlightReference(ref),true);
+ for(const ref of ['FT-2026-ABC123','FT12345','FTABCD','FT123','FT1234567'])assert.equal(isShortFlightReference(ref),false);
+ const booking={id:'8cfde7c0-5d99-4d43-8f90-5afc8bc196c1',confirmation_code:'FT583914'};
+ const url=publicBookingLookupUrl(booking);
+ assert.equal(url,'https://www.faretransit.com/reservation/'+booking.id);
+ assert.equal(publicBookingLookupUrl({confirmation_code:'FT583914'}),'https://www.faretransit.com/my-bookings');
+ assert.equal(publicBookingLookupUrl({confirmation_code:'FT-2026-ABC123'}),'https://www.faretransit.com/my-bookings?code=FT-2026-ABC123');
+ const html=Handlebars.compile(templateSource)({confirmationCode:'FT583914',bookingLookupUrl:url});
+ assert.ok(html.includes('FT583914'));assert.ok(html.includes(url));assert.ok(!html.includes('my-bookings?code=FT583914'));
+ for(const file of ['booking-public-reservation.controller.mjs','booking-current-search.controller.mjs','booking.controller.mjs']){
+   const source=fs.readFileSync(path.join(root,'backend/src/modules/bookings',file),'utf8');
+   assert.match(source,/if \([^;\n]*isShortFlightReference/);
+ }
+});
+
+test('public legacy payment endpoints reject six-digit display references before booking lookup',()=>{
+ for(const [file,lookup] of [['paypal.controller.mjs','bookingRepository.findBookingById(bookingId)'],['whop.controller.mjs','bookingRepository.getById(bookingId)']]){
+  const source=fs.readFileSync(path.join(root,'backend/src/modules/payments',file),'utf8');
+  const occurrences=source.split(lookup);
+  assert.equal(occurrences.length,3);
+  for(let i=0;i<occurrences.length-1;i++)assert.match(occurrences[i].slice(-400),/if \(isShortFlightReference\(bookingId\)\)/);
+ }
+});
