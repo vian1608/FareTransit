@@ -457,6 +457,19 @@ export default function AdminCreateBookingPage() {
     }
   };
 
+  const normalizeEditedSegment = segment => ({
+    ...segment,
+    departureDate: segment.departure_date,
+    arrivalDate: segment.arrival_date,
+    departureTime: segment.departure_time,
+    arrivalTime: segment.arrival_time,
+    originAirport: segment.origin_airport,
+    destinationAirport: segment.destination_airport,
+    departureAirport: segment.origin_airport,
+    arrivalAirport: segment.destination_airport,
+    carrierCode: segment.carrier_code,
+    flightNumber: segment.flight_number
+  });
   const activeSegments = bookingSegments({ outbound: outboundSegments, return: returnSegments, multiCity: multiCityJourneysState });
   const passengerDetails = p => categoryForTrip(p.dateOfBirth, activeSegments);
 
@@ -491,6 +504,7 @@ export default function AdminCreateBookingPage() {
   const validateItineraryStep = () => {
     if (activeSegments.length === 0) return ['At least one flight segment is required in Step 2.'];
     const normalizedType = tripType.replace(/_/g, '-').toLowerCase();
+    if (normalizedType === 'multi-city') return ['Multi-city booking creation is not supported by this workflow. No booking has been created.'];
     if (normalizedType === 'round-trip' && (!outboundSegments.length || !returnSegments.length)) return ['A round-trip booking requires outbound and return flight segments.'];
     const dateError = itineraryDateError(activeSegments);
     if (dateError) return [dateError];
@@ -657,8 +671,8 @@ export default function AdminCreateBookingPage() {
         })),
         flight: {
           tripType,
-          outbound: outboundSegments,
-          return: returnSegments,
+          outbound: outboundSegments.map(normalizeEditedSegment),
+          return: returnSegments.map(normalizeEditedSegment),
           multiCity: multiCityJourneysState,
           price: finalCustomerTotal || 0,
           totalPrice: finalCustomerTotal || 0
@@ -1059,6 +1073,10 @@ export default function AdminCreateBookingPage() {
                       <div className="drawer-form-field">
                         <label>Arrival Time</label>
                         <input type="text" value={seg.arrival_time} onChange={e => { const next = [...returnSegments]; next[idx].arrival_time = e.target.value; setReturnSegments(next); }} placeholder="15:30" />
+                      </div>
+                      <div className="drawer-form-field">
+                        <label>Arrival Date</label>
+                        <input type="date" value={seg.arrival_date || ''} onChange={e => setReturnSegments(prev => prev.map((item, i) => i === idx ? { ...item, arrival_date: e.target.value, arrivalDate: e.target.value } : item))} />
                       </div>
                     </div>
                   </div>

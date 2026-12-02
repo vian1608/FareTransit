@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { passengerCategory, categoryForTrip, itineraryDateError, isCalendarDate, rolloverYear } from '../src/shared/utils/adminBookingRules.mjs';
+import { normalizeAdminBookingPayload } from '../src/modules/bookings/admin-booking-normalization.mjs';
 const today = '2026-12-02';
 const out = { departure_date: '2026-12-22', arrival_date: '2026-12-22', destination_airport: 'SAN' };
 const back = { departure_date: '2027-01-02', origin_airport: 'SAN' };
@@ -31,4 +32,10 @@ test('fare-category change during travel is flagged', () => {
 });
 test('frontend and backend calendar rules stay identical', () => {
   assert.equal(readFileSync(new URL('../../frontend/src/shared/utils/adminBookingRules.js', import.meta.url), 'utf8'), readFileSync(new URL('../src/shared/utils/adminBookingRules.mjs', import.meta.url), 'utf8'));
+});
+
+test('admin request normalizes the original incorrect adult role before service wrappers', () => {
+  const payload = { actionType: 'create_without_payment', flight: { tripType: 'round_trip', outbound: [out], return: [back] }, passengers: [{ firstName: 'Test', role: 'adult', dateOfBirth: '2018-06-15' }] };
+  assert.equal(normalizeAdminBookingPayload(payload).passengers[0].role, 'child');
+  assert.throws(() => normalizeAdminBookingPayload({ ...payload, flight: { ...payload.flight, return: [{...back, departure_date: '2026-01-02'}] } }), /travel year/);
 });
