@@ -204,3 +204,20 @@ test('public legacy payment endpoints reject six-digit display references before
   for(let i=0;i<occurrences.length-1;i++)assert.match(occurrences[i].slice(-400),/if \(isShortFlightReference\(bookingId\)\)/);
  }
 });
+
+test('Southwest WN and all legacy asset paths share the corrected heart image', async () => {
+  const { emailAirlineLogoCell, emailAirlineLogoUrl } = await import('../src/shared/utils/email-airline-logo.mjs');
+  assert.match(emailAirlineLogoCell('WN','Southwest Airlines'), /wn\.png\?v=heart-2026-12/);
+  assert.equal(emailAirlineLogoUrl('ZZ'), '');
+  const asset=fs.readFileSync(path.join(root,'frontend/public/assets/airlines/wn.png'));
+  assert.equal(asset.readUInt32BE(16),96); assert.equal(asset.readUInt32BE(20),96);
+  for(const p of ['frontend/public/assets/logos/southwest.png','frontend/public/logo/southwest.png']) assert.deepEqual(fs.readFileSync(path.join(root,p)),asset);
+});
+test('confirmation date guard rejects a backwards January return without rewriting explicit dates', async () => {
+ const { emailReturnDateError }=await import('../src/modules/emails/email-return-date-guard.mjs');
+ const trip={outbound:[{departureDate:'2026-12-26'}],return:[{departureDate:'2026-01-02'}]};
+ assert.match(emailReturnDateError(trip),/Verify and save the correct travel year/);
+ assert.equal(trip.return[0].departureDate,'2026-01-02');
+ assert.equal(emailReturnDateError({...trip,return:[{departureDate:'2027-01-02'}]}),'');
+ assert.equal(emailReturnDateError({...trip,return:[]}), '');
+});
