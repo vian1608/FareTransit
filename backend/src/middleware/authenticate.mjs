@@ -1,9 +1,10 @@
-import { employeeWorkspaceEnabled, employeePilotPath } from '../modules/backoffice/employee-workspace.policy.mjs';
+import backofficeStaffService from '../modules/backoffice/backoffice.service.mjs';
+import { employeeOnboardingEnabled, employeePilotPath } from '../modules/backoffice/employee-workspace.policy.mjs';
 import jwt from 'jsonwebtoken';
 import env from '../config/env.mjs';
 import logger from '../config/logger.mjs';
 
-export const authenticate = (req, res, next) => {
+export const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -23,8 +24,11 @@ export const authenticate = (req, res, next) => {
     const decoded = jwt.verify(token, env.jwtSecret);
     
     // During the isolated pilot ordinary staff tokens never reach unreviewed admin/customer routes.
-    if (decoded.role === 'staff' && decoded.demoMode !== true && (!employeeWorkspaceEnabled() || !employeePilotPath(req.originalUrl))) {
-      return res.status(403).json({ success:false,error:{code:'EMPLOYEE_SCOPE_RESTRICTED',message:'Employee access is restricted to the enabled employee workspace.'} });
+    if (decoded.role === 'staff' && decoded.demoMode !== true) {
+      const profile = await backofficeStaffService.profileFromToken(decoded);
+      if (!profile || (profile.role !== 'owner' && (!employeeOnboardingEnabled() || !employeePilotPath(req.originalUrl)))) {
+        return res.status(403).json({ success:false,error:{code:'EMPLOYEE_SCOPE_RESTRICTED',message:'Employee access is restricted to the enabled employee workspace.'} });
+      }
     }
     req.user = decoded;
     next();

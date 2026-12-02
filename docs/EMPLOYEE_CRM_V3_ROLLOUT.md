@@ -1,6 +1,6 @@
 # Employee CRM V3 — pilot release boundary
 
-This is the first isolated, non-production implementation slice. It is disabled by default. Do not merge or enable until a staging database is available and the owner confirms existing named staff/demo accounts have been inventoried. Existing legacy owner access is preserved. Ordinary staff tokens are allowed only in the isolated pilot endpoints, not historical admin/customer routes. The existing merchant-demo path is unchanged and must be audited before any general staff rollout.
+This is the first isolated implementation slice. Owner workspace and employee onboarding are independently disabled by default. An owner-only production preview can be released after schema verification and regression checks, with EMPLOYEE_WORKSPACE_ENABLED=true and EMPLOYEE_ONBOARDING_ENABLED unset. Real employee onboarding remains blocked until the complete staging security and browser checks pass. Existing named owner and merchant demo accounts are preserved. Existing legacy owner access is preserved. Ordinary staff tokens are allowed only in the isolated pilot endpoints, not historical admin/customer routes. The existing merchant-demo path is unchanged and must be audited before any general staff rollout.
 
 ## Included
 - Reuse canonical flight/hotel/car assignee and team columns.
@@ -25,7 +25,7 @@ This is the first isolated, non-production implementation slice. It is disabled 
 3. Seed synthetic A/B/C, owner, manager and suspended employee; assign pilot permission only to synthetic accounts.
 4. Execute integration tests including concurrent transfer and lookup rate limits. Verify no public or legacy employee token path can disclose data.
 5. Complete booking creation, linked-record policy enforcement and real end-to-end tests before production staff onboarding.
-6. Follow feature → develop → staging → main. Keep EMPLOYEE_WORKSPACE_ENABLED unset in production until sign-off.
+6. Follow feature → develop → staging → main. For the owner-only release, set EMPLOYEE_WORKSPACE_ENABLED=true only after verifying the additive migration. Keep EMPLOYEE_ONBOARDING_ENABLED unset in production until all employee onboarding gates pass.
 
 ## Pilot employee management
 Owner-only editing of isolated sales/support/manager role templates and suspension/reactivation now included. Effective permissions re-read from database and session versions invalidate previous tokens. The owner can use the existing staff directory for named accounts. Invitation flow, MFA, individual exceptions and full staff lifecycle remain outstanding. No real accounts created.

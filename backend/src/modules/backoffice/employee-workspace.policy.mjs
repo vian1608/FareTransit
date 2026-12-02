@@ -1,4 +1,6 @@
 export const employeeWorkspaceEnabled = () => process.env.EMPLOYEE_WORKSPACE_ENABLED === 'true';
+export const employeeOnboardingEnabled = () => employeeWorkspaceEnabled() && process.env.EMPLOYEE_ONBOARDING_ENABLED === 'true';
+export const isPilotRole = role => ['employee_pilot_agent','employee_pilot_support','employee_pilot_manager'].includes(role);
 export const TYPES = Object.freeze({FLIGHT:'bookings.flights.view',HOTEL:'bookings.hotels.view',CAR:'bookings.cars.view'});
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isOwner = p => p?.legacyOwner === true || p?.role === 'owner';

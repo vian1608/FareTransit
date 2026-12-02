@@ -1,12 +1,12 @@
 import express from 'express';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
-import { employeeWorkspaceEnabled,TYPES,UUID,isOwner,scopeFor,exactReference,safeNote,safeBookingSummary,normalizeFlightDraft } from './employee-workspace.policy.mjs';
+import { employeeWorkspaceEnabled,employeeOnboardingEnabled,TYPES,UUID,isOwner,scopeFor,exactReference,safeNote,safeBookingSummary,normalizeFlightDraft } from './employee-workspace.policy.mjs';
 const router=express.Router();
 const fail=(res,status,code,message)=>res.status(status).json({success:false,error:{code,message}});
 const ok=(res,data)=>res.json({success:true,data});
 router.use((req,res,next)=>{
  if (!employeeWorkspaceEnabled()) return fail(res,503,'PILOT_DISABLED','Employee workspace is not enabled.');
- if (!req.staff || req.staff.demoMode || (!isOwner(req.staff)&&!scopeFor(req.staff,'employee.workspace'))) return fail(res,403,'FORBIDDEN','Employee workspace permission required.');
+ if (!req.staff || req.staff.demoMode || (!isOwner(req.staff)&&(!employeeOnboardingEnabled()||!scopeFor(req.staff,'employee.workspace')))) return fail(res,403,'FORBIDDEN','Employee workspace permission required.');
  next();
 });
 const columns='id,reference,service_type,status,origin,destination,travel_at,assigned_agent_id,team_id,customer_name,total_amount,currency,payment_status,authorization_status';
@@ -69,7 +69,7 @@ async function action(req,res,next,kind){try{
  return ok(res,data);
 }catch(e){next(e);}}
 router.post('/create-flight-draft',async(req,res,next)=>{try{
- if(!req.staff.id||!scopeFor(req.staff,'bookings.flights.create'))return fail(res,403,'FORBIDDEN','Named employee with flight creation permission required.');
+ if(!employeeOnboardingEnabled()||!req.staff.id||!scopeFor(req.staff,'bookings.flights.create'))return fail(res,403,'FORBIDDEN','Named employee with flight creation permission required.');
  const draft=normalizeFlightDraft(req.body);
  if(!draft)return fail(res,400,'INVALID_DRAFT','Enter valid primary adult passenger details and contact information.');
  const {data,error}=await supabase.rpc('employee_create_flight_draft',{p_actor:req.staff.id,p_request:draft.requestId,p_first:draft.firstName,p_middle:draft.middleName,p_last:draft.lastName,p_dob:draft.dateOfBirth,p_email:draft.email,p_phone:draft.phone});
