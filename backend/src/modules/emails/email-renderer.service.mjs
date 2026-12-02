@@ -116,7 +116,7 @@ export const emailRendererService = {
       websiteUrl: 'https://www.faretransit.com'
     };
 
-    const html = appendPassengerManifest(template(templateData), booking);
+    const html = templateSource.includes('bookingPassengerDetails confirmationCode') ? template(templateData) : appendPassengerManifest(template(templateData), booking);
     const subject = `Booking Request Received — ${confirmationCode}`;
     const text = `
 FareTransit — BOOKING REQUEST RECEIVED
@@ -194,6 +194,7 @@ www.faretransit.com
       splits = [{ merchant_name: 'FareTransit', amount: authorizedAmount, currency }];
     }
 
+    let manifestSource = authContext.snapshot?.passenger?.travellers || booking;
     let token = authContext.token || booking.authorization_token || booking.authorizationToken || null;
     let expiresAt = authContext.expiresAt || booking.authorization_expires_at || booking.authorizationExpiresAt || null;
     if (token && expiresAt) {
@@ -207,6 +208,7 @@ www.faretransit.com
       const authResult = await passengerAuthorizationService.createAuthorizationToken(booking).catch(() => null);
       if (authResult?.token) {
         token = authResult.token;
+        manifestSource = authResult.snapshot?.passenger?.travellers || authResult.request_snapshot?.passenger?.travellers || manifestSource;
         expiresAt = authResult.expiresAt || authResult.expires_at || new Date(Date.now() + 24 * 3600 * 1000).toISOString();
       }
     }
@@ -282,7 +284,6 @@ www.faretransit.com
       `;
     }
 
-    const manifestSource = authContext.snapshot?.passenger?.travellers || booking;
     html = appendPassengerManifest(html, manifestSource);
     const subject = `Action Required — Authorize Booking ${confirmationCode}`;
     const text = `

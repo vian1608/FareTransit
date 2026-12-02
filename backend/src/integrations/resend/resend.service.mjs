@@ -523,7 +523,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
     };
 
-    const html = appendPassengerManifest(template(templateData), booking);
+    const html = templateSource.includes('bookingPassengerDetails confirmationCode') ? template(templateData) : appendPassengerManifest(template(templateData), booking);
 
     validateHtmlOutput(html, 'booking-confirmation', confirmationCode);
 
@@ -767,7 +767,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
     };
 
-    const html = appendPassengerManifest(template(templateData), booking);
+    const html = templateSource.includes('bookingPassengerDetails confirmationCode') ? template(templateData) : appendPassengerManifest(template(templateData), booking);
 
     validateHtmlOutput(html, 'booking-confirmation', confirmationCode);
 

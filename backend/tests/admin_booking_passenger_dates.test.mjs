@@ -91,4 +91,6 @@ test('manifest rules stay identical and snapshot, editor, and delivery paths car
   assert.match(controller,/t\.infant_type \?\? null/);
   assert.match(delivery,/renderPassengerManifestHtml\(snapshot\.passenger\?\.travellers/);
   assert.match(delivery,/appendPassengerManifest\(template\(templateData\), booking\)/);
+  const renderer=readFileSync(new URL('../src/shared/utils/airline-lookup.mjs',import.meta.url),'utf8');
+  assert.match(renderer,/const roleLabel = passengerLabel\(p\)/);
 });
