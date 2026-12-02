@@ -1,3 +1,4 @@
+import { emailAirlineLogoCell } from '../../shared/utils/email-airline-logo.mjs';
 /**
  * Shared Email Itinerary Renderer
  * Renders complete multi-segment HTML and plain text for Booking Request, Authorization, and Final Ticket emails.
@@ -25,13 +26,14 @@ export function renderEmailItineraryHtml(itineraryInput) {
 
     let segmentCard = `
       <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 10px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 10px;">
-          <div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin-bottom:10px;border-bottom:1px solid #f1f5f9;"><tr>
+          ${emailAirlineLogoCell(seg.carrierCode, airline)}
+          <td style="vertical-align:middle;padding-bottom:8px;">
             <strong style="color: #1e3a5f; font-size: 14px;">${airline}</strong>
             <span style="font-size: 12px; color: #64748b; margin-left: 8px; font-weight: 700;">${flightNo}</span>
-          </div>
-          <span style="background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase;">${cabin}</span>
-        </div>
+          </td>
+          <td style="text-align:right;vertical-align:middle;padding-bottom:8px;"><span style="background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase;">${cabin}</span></td>
+        </tr></table>
         <div style="display: table; width: 100%; font-size: 13px;">
           <div style="display: table-cell; width: 45%; vertical-align: top;">
             <div style="font-size: 18px; font-weight: 800; color: #1e3a5f;">${origin}</div>
