@@ -1,3 +1,5 @@
+import { segmentDetails, journeyDetails, connectionDetails } from '../../shared/utils/flight-schedule-details.mjs';
+import { renderEmailItineraryText } from '../../modules/emails/email-itinerary-renderer.mjs';
 import { emailReturnDateError } from '../../modules/emails/email-return-date-guard.mjs';
 import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { renderPassengerManifestHtml, renderPassengerManifestText, appendPassengerManifest } from '../../modules/emails/passenger-manifest-renderer.mjs';
@@ -568,6 +570,8 @@ ${renderPassengerManifestText(booking)}
 Contact Email: ${customerEmail}
 
 FLIGHT ITINERARY:
+${renderEmailItineraryText(itinerary)}
+
 Outbound: ${outboundAirlineTxt} ${outboundFlightNumberTxt} (${outboundOriginCityTxt} [${outboundOriginCodeTxt}] to ${outboundDestinationCityTxt} [${outboundDestinationCodeTxt}])
 Departure: ${outboundDepartureDateTxt} ${outboundDepartureTimeTxt}
 Arrival: ${outboundArrivalDateTxt} ${outboundArrivalTimeTxt}
@@ -794,6 +798,9 @@ Primary Passenger: ${passengerName}
 Number of Passengers: ${passengerCount}
 ${renderPassengerManifestText(booking)}
 Contact Email: ${customerEmail}
+
+FLIGHT ITINERARY:
+${renderEmailItineraryText(itinerary)}
 
 IMPORTANT NOTICE:
 This temporary confirmation number is not the airline's final PNR or electronic ticket. Final airline confirmation and ticket details will be sent separately after processing.
@@ -1025,7 +1032,7 @@ export function renderFlightItineraryHtml(bookingOrSegments) {
             </td>
             <td style="vertical-align: middle;">
               <div style="font-size: 13px; font-weight: 800; color: #1e3a5f; text-transform: uppercase; letter-spacing: 0.5px;">${title}</div>
-              <div style="font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px;">${primaryAirlineName}</div>
+              <div style="font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px;">${primaryAirlineName}</div><div style="font-size:11px;color:#475569;margin-top:5px;">${journeyDetails(segList)}</div>
             </td>
           </tr>
         </table>
@@ -1054,7 +1061,7 @@ export function renderFlightItineraryHtml(bookingOrSegments) {
       const depDate = segNextDep.departureDate || '';
       const depTime = segNextDep.departureTime || '';
 
-      const layoverText = calculateLayoverDuration(arrDate, arrTime, depDate, depTime);
+      const layoverText = connectionDetails(segArr, segNextDep);
 
       nodes.push({
         isEndpoint: false,
@@ -1117,7 +1124,7 @@ export function renderFlightItineraryHtml(bookingOrSegments) {
 
       html += `
         <div style="border-top: 1px dashed #e2e8f0; padding-top: 8px; margin-top: 8px; font-size: 11px; color: #475569;">
-          <strong>Segment ${idx + 1}:</strong> ${carrierName} (${flightDesignator}) &bull; ${s.originCode} &rarr; ${s.destinationCode} &bull; ${s.departureDate} ${s.departureTime ? 'at ' + s.departureTime : ''} &bull; ${cabin}
+          <strong>Segment ${idx + 1}:</strong> ${carrierName} (${flightDesignator}) &bull; ${s.originCode} &rarr; ${s.destinationCode} &bull; ${s.departureDate} ${s.departureTime ? 'at ' + s.departureTime : ''} &bull; ${cabin} &bull; ${segmentDetails(s)}
         </div>
       `;
     });
@@ -1142,9 +1149,7 @@ export function renderFlightItineraryText(bookingOrSegments) {
   const segments = [...(itinerary.outbound || []), ...(itinerary.return || [])];
   if (segments.length === 0) return 'Flight itinerary details will be updated upon final airline confirmation.';
 
-  return segments.map((s, idx) => {
-    return `Flight #${idx + 1}: ${s.airlineName} (${s.carrierCode} ${s.flightNumber}) | ${s.originCode} -> ${s.destinationCode} | Dep: ${s.departureDate || s.departureAt} ${s.departureTime || ''} | Arr: ${s.arrivalDate || s.arrivalAt} ${s.arrivalTime || ''} | ${s.cabinClass}`;
-  }).join('\n');
+  return renderEmailItineraryText(itinerary);
 }
 
 

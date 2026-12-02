@@ -267,6 +267,8 @@ export default function AdminCreateBookingPage() {
         departure_time: s.departure_time,
         arrival_date: s.arrival_date || s.departure_date, // Editable, warning if unconfirmed
         arrival_time: s.arrival_time,
+        stop_count: s.stop_count ?? s.stops ?? 0,
+        duration: s.duration || null,
         status: s.status || 'NN1',
         notes: s.notes || ''
       }));

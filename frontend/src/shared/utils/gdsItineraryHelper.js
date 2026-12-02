@@ -1,3 +1,4 @@
+import { inferImportedArrivalDate, stopCount, explicitDurationMinutes, durationLabel } from './flightScheduleDetails';
 import { getAirlineName as getCatalogAirlineName, getAirlineLogoUrl } from './airlineCatalog';
 
 export const CHATGPT_PROMPT_TEMPLATE = `You are an expert travel agent GDS itinerary assistant.
@@ -126,7 +127,12 @@ export function parseGdsLine(rawLine, travelYear = new Date().getFullYear(), lin
 
   // Parse times
   const depTime = formatTime24(depTimeRaw);
-  const arrTime = formatTime24(arrTimeRaw);
+  const arrivalToken = arrTimeRaw.match(/^(\d{3,4}|\d{1,2}:\d{2})(?:\+([1-3]))?$/);
+  const arrTime = formatTime24(arrivalToken?.[1] || arrTimeRaw);
+  const extraTokens = tokens.slice(tokenIdx + 1);
+  const suppliedStops = extraTokens.find(x=>/^STOPS=\d+$/i.test(x));
+  const suppliedDuration = extraTokens.find(x=>/^DURATION=/i.test(x));
+  const arrivalDate = arrivalToken?.[2] ? new Date(Date.parse(depDateIso)+Number(arrivalToken[2])*86400000).toISOString().slice(0,10) : inferImportedArrivalDate({departureDate:depDateIso,departureTime:depTime,arrivalTime:arrTime,originCode:origin,destinationCode:destination});
 
   return {
     success: true,
@@ -150,6 +156,10 @@ export function parseGdsLine(rawLine, travelYear = new Date().getFullYear(), lin
     departureTime: depTime,
     arrival_time: arrTime,
     arrivalTime: arrTime,
+    arrival_date: arrivalDate,
+    arrivalDate,
+    stop_count: stopCount(suppliedStops?.split('=')[1]) ?? 0,
+    duration: durationLabel(explicitDurationMinutes(suppliedDuration?.split('=')[1])) || null,
     status,
     notes: `Original GDS Line: ${trimmed}`
   };
@@ -187,8 +197,10 @@ export function buildGdsStyleReferenceLines(segments = []) {
     const depTime = (seg.departure_time || seg.departureTime || '00:00').replace(':', '');
     const arrTime = (seg.arrival_time || seg.arrivalTime || '00:00').replace(':', '');
     const status = seg.status || 'NN1';
-
-    return `${num} ${carrier} ${flight} ${cls} ${dateFmt} ${from}${to} ${depTime} ${arrTime} ${status}`;
+    const shift = (Date.parse(seg.arrival_date || seg.arrivalDate || depDateStr)-Date.parse(depDateStr))/86400000;
+    const arrivalSuffix = Number.isInteger(shift)&&shift>0&&shift<=3?'+'+shift:'';
+    const stopsSuffix = Number(seg.stop_count??seg.stops)>0?' STOPS='+(seg.stop_count??seg.stops):'';
+    return `${num} ${carrier} ${flight} ${cls} ${dateFmt} ${from}${to} ${depTime} ${arrTime}${arrivalSuffix} ${status}${stopsSuffix}`;
   });
 }
 

@@ -221,3 +221,31 @@ test('confirmation date guard rejects a backwards January return without rewriti
  assert.equal(emailReturnDateError({...trip,return:[{departureDate:'2027-01-02'}]}),'');
  assert.equal(emailReturnDateError({...trip,return:[]}), '');
 });
+
+test('itinerary durations account for airport timezones, overnight dates, and stop counts', async()=>{
+ const {segmentDuration,segmentDetails,journeyDetails,inferImportedArrivalDate,scheduledInstant}=await import('../src/shared/utils/flight-schedule-details.mjs');
+ const {renderEmailItineraryHtml,renderEmailItineraryText}=await import('../src/modules/emails/email-itinerary-renderer.mjs');
+ const booking={confirmation_code:'DURATION-TEST',flights:[
+ {leg:'outbound',carrier_code:'WN',flight_number:'2105',departure_airport:'HOU',arrival_airport:'LAS',departure_date:'2026-12-18',arrival_date:'2026-12-18',departure_time_str:'22:35',arrival_time_str:'23:55',stops:0},
+ {leg:'return',carrier_code:'WN',flight_number:'1767',departure_airport:'LAS',arrival_airport:'HOU',departure_date:'2026-12-21',arrival_date:'2026-12-22',departure_time_str:'20:40',arrival_time_str:'01:35',stops:0}]};
+ const itinerary=buildCanonicalItinerary(booking);
+ assert.equal(segmentDuration(itinerary.outbound[0]),200);
+ assert.equal(segmentDuration(itinerary.return[0]),175);
+ const html=Handlebars.compile('{{{bookingItineraryDetails confirmationCode}}}')({confirmationCode:booking.confirmation_code});
+ for(const output of [html,renderEmailItineraryHtml(itinerary),renderEmailItineraryText(itinerary)]){
+  assert.match(output,/3h 20m/);assert.match(output,/2h 55m/);assert.match(output,/Non-stop/);assert.match(output,/\+1 day/);
+ }
+ const flight=itinerary.return[0];
+ assert.equal(segmentDuration({...flight,arrivalDate:flight.departureDate}),null);
+ assert.equal(inferImportedArrivalDate(flight),'2026-12-22');
+ assert.equal(segmentDuration({...flight,originCode:'ZZZ'}),null);
+ assert.equal(segmentDuration({...flight,originCode:'ZZZ',durationMinutes:175}),175);
+ assert.match(segmentDetails({...flight,stops:1}),/1 stop/);
+ assert.doesNotMatch(segmentDetails({...flight,stops:1}),/Non-stop/);
+ assert.equal(scheduledInstant('2026-11-01','01:30','JFK'),null);
+ assert.equal(scheduledInstant('2026-03-08','02:30','JFK'),null);
+ const first={originCode:'HOU',destinationCode:'DEN',departureDate:'2026-12-18',arrivalDate:'2026-12-18',departureTime:'10:00',arrivalTime:'11:30',stops:0};
+ const second={originCode:'DEN',destinationCode:'LAS',departureDate:'2026-12-18',arrivalDate:'2026-12-18',departureTime:'13:00',arrivalTime:'14:00',stops:0};
+ assert.match(journeyDetails([first,second]),/6h · 1 stop/);
+ assert.equal(fs.readFileSync(path.join(root,'frontend/src/shared/utils/flightScheduleDetails.js'),'utf8'),fs.readFileSync(path.join(root,'backend/src/shared/utils/flight-schedule-details.mjs'),'utf8'));
+});

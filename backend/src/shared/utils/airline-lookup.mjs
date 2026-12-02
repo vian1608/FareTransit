@@ -1,3 +1,4 @@
+import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, stopCount, explicitDurationMinutes } from './flight-schedule-details.mjs';
 import { emailAirlineLogoCell, emailAirlineLogoUrl } from './email-airline-logo.mjs';
 import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
@@ -196,7 +197,8 @@ function extractRawSegments(bookingOrSegments) {
       departure_time: f.departure_time_str || f.departure_time || '',
       arrival_time: f.arrival_time_str || f.arrival_time || '',
       cabin: f.cabin_class || f.cabin || 'Economy',
-      stop_count: Number.parseInt(f.stops || 0, 10)
+      stop_count: stopCount(f.stops ?? f.stop_count),
+      duration: f.duration ?? null
     }));
   }
 
@@ -242,7 +244,8 @@ function normalizeSegment(s, idx, totalInDir, bookingContext = {}, journeyIndex 
     arrivalTime: s.arrival_time || s.arrival_time_str || s.arrivalTime || s.arrival?.time || '',
     cabinClass: s.cabin || s.cabin_class || s.class || s.cabinClass || 'Economy',
     aircraft: s.aircraft || s.aircraft_type || s.equipment || '',
-    stops: s.stops !== undefined ? Number.parseInt(s.stops, 10) : (s.stop_count !== undefined ? Number.parseInt(s.stop_count, 10) : Math.max(0, totalInDir - 1))
+    durationMinutes: explicitDurationMinutes(s.durationMinutes ?? s.duration_minutes ?? s.duration),
+    stops: stopCount(s.stops ?? s.stop_count) ?? (Array.isArray(s.fare_details?.segments) && s.fare_details.segments.length > 1 ? s.fare_details.segments.length - 1 : 0)
   };
 }
 
@@ -371,7 +374,7 @@ function renderItineraryGroupHtml(label, segments) {
   const cards = segments.map((seg, index) => {
     const flight = [seg.carrierCode, seg.flightNumber].filter(Boolean).join(' ') || 'Flight number pending';
     const layover = index < segments.length - 1
-      ? calculateLayoverDuration(seg.arrivalDate, seg.arrivalTime, segments[index + 1].departureDate, segments[index + 1].departureTime)
+      ? connectionDetails(seg, segments[index + 1])
       : null;
     return `
       <div style="border:1px solid #e2e8f0;border-radius:10px;padding:13px 14px;margin-top:10px;background:#fff;">
@@ -384,15 +387,16 @@ function renderItineraryGroupHtml(label, segments) {
           <tr>
             <td style="width:42%;vertical-align:top;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.originCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.departureTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.originName || '')}</div></td>
             <td style="width:16%;text-align:center;color:#9f1239;font-size:20px;font-weight:900;">→</td>
-            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div></td>
+            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div>${seg.arrivalDate ? `<div style="font-size:11px;color:#64748b;">${escapeHtml(formatDisplayDate(seg.arrivalDate))}${arrivalDayLabel(seg)?' ('+escapeHtml(arrivalDayLabel(seg))+')':''}</div>`:''}</td>
           </tr>
         </table>
+        <div style="text-align:center;color:#475569;font-size:12px;font-weight:700;margin-top:10px;">${escapeHtml(segmentDetails(seg))}</div>
         ${seg.aircraft ? `<div style="margin-top:8px;font-size:11px;color:#64748b;">Aircraft: ${escapeHtml(seg.aircraft)}</div>` : ''}
       </div>
       ${layover ? `<div style="text-align:center;color:#8a5a00;font-size:12px;font-weight:700;padding:7px 0 0;">${escapeHtml(layover)} at ${escapeHtml(seg.destinationCode || '')}</div>` : ''}`;
   }).join('');
 
-  return `<div style="margin-top:14px;"><div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.7px;">${escapeHtml(label)}</div><div style="font-size:14px;color:#173a63;font-weight:800;margin-top:3px;">${escapeHtml(first.originCode)} → ${escapeHtml(last.destinationCode)}</div>${cards}</div>`;
+  return `<div style="margin-top:14px;"><div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.7px;">${escapeHtml(label)}</div><div style="font-size:14px;color:#173a63;font-weight:800;margin-top:3px;">${escapeHtml(first.originCode)} → ${escapeHtml(last.destinationCode)}</div><div style="font-size:12px;color:#475569;margin-top:5px;">${escapeHtml(journeyDetails(segments))}</div>${cards}</div>`;
 }
 
 if (!Handlebars.helpers.bookingPassengerDetails) {

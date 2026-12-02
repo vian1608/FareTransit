@@ -253,6 +253,7 @@ export const bookingRepository = {
           arrival_time: f.arrival_time_str || f.arrival_time || '',
           cabin: f.cabin_class || f.cabin || 'Economy',
           stop_count: parseInt(f.stops || 0, 10),
+          duration: f.duration || null,
           _source: 'flights_table'
         };
       });
@@ -566,6 +567,7 @@ export const bookingRepository = {
           arrival_time: f.arrival_time_str || f.arrival_time || '',
           cabin: f.cabin_class || f.cabin || 'Economy',
           stop_count: parseInt(f.stops || 0, 10),
+          duration: f.duration || null,
           _source: 'flights_table'
         };
       });
@@ -1534,7 +1536,8 @@ export const bookingRepository = {
             arrival_date: f.arrival_date || '',
             arrival_time: f.arrival_time_str || f.arrival_time || '',
             cabin: f.cabin_class || f.cabin || 'Economy',
-            stop_count: parseInt(f.stops || 0, 10)
+            stop_count: parseInt(f.stops || 0, 10),
+            duration: f.duration || null
           };
         });
       }
