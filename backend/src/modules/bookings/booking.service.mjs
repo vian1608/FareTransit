@@ -6,6 +6,7 @@ import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
 import bookingValidatorService from './booking-validator.service.mjs';
 import logger from '../../config/logger.mjs';
 import { validatePostalCode } from '../../shared/utils/validationHelpers.mjs';
+import { bookingSegments, categoryForTrip, itineraryDateError, departureOf } from '../../shared/utils/adminBookingRules.mjs';
 
 function generateConfirmationCode() {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -21,7 +22,7 @@ const idempotencyStore = new Map();
 const idempotencyCache = new Map();
 
 export const bookingService = {
-  create: async (payload) => {
+  create: async (payload, { adminImport = false } = {}) => {
     const startTime = Date.now();
     const clientRequestId = payload.clientRequestId || payload.client_request_id || payload.idempotencyKey || payload.idempotency_key;
 
@@ -42,11 +43,31 @@ export const bookingService = {
     }
 
     // 1 — Run traveler validations (skip for drafts)
-    const passengerList = Array.isArray(payload.passengers)
+    let passengerList = Array.isArray(payload.passengers)
       ? payload.passengers
       : JSON.parse(payload.passengers || '[]');
 
-    const departureDate = payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+    const segments = adminImport ? bookingSegments(payload.flight || {}) : [];
+    const departureDate = departureOf(segments[0]) || payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+    if (adminImport) {
+      const draft = payload.actionType === 'create_draft';
+      const fail = message => { const error = new Error(message); error.statusCode = 400; error.code = 'INVALID_ADMIN_BOOKING'; error.expose = true; throw error; };
+      if (!draft) {
+        const issue = itineraryDateError(segments);
+        if (issue) fail(issue);
+        const type = String(payload.flight?.tripType || '').toLowerCase().replace(/_/g, '-');
+        if (type === 'round-trip' && (!payload.flight?.outbound?.length || !payload.flight?.return?.length)) fail('A round-trip booking requires outbound and return flight segments.');
+      }
+      passengerList = passengerList.map((p, index) => {
+        const category = categoryForTrip(p.dateOfBirth, segments);
+        const name = [p.firstName, p.lastName].filter(Boolean).join(' ') || `Passenger #${index + 1}`;
+        if (!draft && category.error) fail(`${name}: ${category.error}`);
+        const role = category.role || null;
+        const infantType = role === 'infant' ? String(p.infantType || p.infant_type || '').toUpperCase() : null;
+        if (!draft && role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(infantType)) fail(`${name}: Select infant in seat or on lap.`);
+        return { ...p, role, infantType, infant_type: infantType };
+      });
+    }
     if (payload.actionType !== 'create_draft') {
       travellerService.validateTravellers(passengerList, departureDate);
     }
@@ -71,6 +92,7 @@ export const bookingService = {
     const isDraft = payload.actionType === 'create_draft';
     const payloadWithPassengerName = {
       ...payload,
+      passengers: passengerList,
       customerName: masterPassengerName,
       status: isDraft ? 'DRAFT' : (payload.status || 'PENDING'),
       paymentStatus: 'PENDING',
@@ -138,7 +160,7 @@ export const bookingService = {
       const tStartFlights = Date.now();
       const flightsList = [];
       const returnObj = payload.returnFlight || payload.flight?.return || payload.flight?.returnSegments || payload.flight?.returnFlight;
-      const tripType = returnObj ? 'round-trip' : 'one-way';
+      const tripType = (Array.isArray(returnObj) ? returnObj.length > 0 : !!returnObj) ? 'round-trip' : 'one-way';
 
       if (Array.isArray(payload.flight?.outbound) && payload.flight.outbound.length > 0) {
         for (const seg of payload.flight.outbound) {

@@ -5,6 +5,7 @@ import { buildGdsStyleReferenceLines, parseGdsLine, CHATGPT_PROMPT_TEMPLATE } fr
 import AdminItineraryImportModal from '../../../shared/components/admin/AdminItineraryImportModal';
 import AdminItineraryHelpModal from '../../../shared/components/admin/AdminItineraryHelpModal';
 import ItineraryTimeline from '../../../shared/components/ItineraryTimeline';
+import { bookingSegments, categoryForTrip, itineraryDateError, isCalendarDate } from '../../../shared/utils/adminBookingRules';
 import './AdminDashboardPage.css';
 
 // ----------------------------------------------------
@@ -40,16 +41,15 @@ function DobInputComponent({ value, onChange, label = "Date of Birth", required 
         const d = parseInt(match[2], 10);
         const y = parseInt(match[3], 10);
         const nowYear = new Date().getFullYear();
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear) {
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear && isCalendarDate(`${y}-${match[1]}-${match[2]}`)) {
           const iso = `${y}-${match[1]}-${match[2]}`;
           onChange(iso);
           return;
         }
       }
     }
-    if (raw === '') {
-      onChange('');
-    }
+    // Invalid edits must not leave a previous valid DOB in parent state.
+    onChange(raw);
   };
 
   const handleBlur = () => {
@@ -64,7 +64,7 @@ function DobInputComponent({ value, onChange, label = "Date of Birth", required 
         const d = parseInt(match[2], 10);
         const y = parseInt(match[3], 10);
         const nowYear = new Date().getFullYear();
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear) {
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear && isCalendarDate(`${y}-${match[1]}-${match[2]}`)) {
           const iso = `${y}-${match[1]}-${match[2]}`;
           onChange(iso);
           return;
@@ -197,7 +197,7 @@ export default function AdminCreateBookingPage() {
   const [passengers, setPassengers] = useState([
     {
       id: 'p-1',
-      role: 'adult',
+      infantType: '',
       title: 'Mr',
       firstName: '',
       lastName: '',
@@ -213,29 +213,10 @@ export default function AdminCreateBookingPage() {
   // STEP 2 STATE: Itinerary (One Way, Round Trip, Multi-City)
   // ----------------------------------------------------
   const [tripType, setTripType] = useState('one_way'); // 'one_way' | 'round_trip' | 'multi_city'
-  const [outboundSegments, setOutboundSegments] = useState([
-    {
-      id: `seg-${Date.now()}-1`,
-      carrier_code: 'DL',
-      carrier_name: 'Delta Air Lines',
-      flight_number: '106',
-      booking_class: 'Y',
-      cabin: 'Economy',
-      origin_airport: 'JFK',
-      destination_airport: 'LHR',
-      departure_date: '2026-09-15',
-      departure_time: '19:30',
-      arrival_date: '2026-09-16',
-      arrival_time: '07:45',
-      dep_terminal: 'T4',
-      arr_terminal: 'T3',
-      status: 'NN1',
-      notes: 'Original GDS Line: 01 DL 106 Y 15SEP JFKLHR 1930 0745 NN1'
-    }
-  ]);
+  const [outboundSegments, setOutboundSegments] = useState([]);
   const [returnSegments, setReturnSegments] = useState([]);
   const [multiCityJourneysState, setMultiCityJourneysState] = useState([]);
-  const [gdsReferenceText, setGdsReferenceText] = useState('01 DL 106 Y 15SEP JFKLHR 1930 0745 NN1');
+  const [gdsReferenceText, setGdsReferenceText] = useState('');
 
   // Step 2 Modals State
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -402,6 +383,8 @@ export default function AdminCreateBookingPage() {
       });
     }
 
+    const dateError = itineraryDateError(journeys.flatMap(j => j.segments));
+    if (dateError) errors.push(dateError);
     if (errors.length > 0) {
       setImportErrors(errors);
       return;
@@ -451,9 +434,9 @@ export default function AdminCreateBookingPage() {
       else newMulti.push({ label: j.label, segments: segs });
     });
 
-    if (newOut.length > 0) setOutboundSegments(newOut);
-    if (newRet.length > 0) setReturnSegments(newRet);
-    if (newMulti.length > 0) setMultiCityJourneysState(newMulti);
+    setOutboundSegments(newOut);
+    setReturnSegments(newRet);
+    setMultiCityJourneysState(newMulti);
 
     setGdsReferenceText(buildGdsStyleReferenceLines(allSegsForGdsRef).join('\n'));
     setIsImportPreviewOpen(false);
@@ -474,6 +457,9 @@ export default function AdminCreateBookingPage() {
     }
   };
 
+  const activeSegments = bookingSegments({ outbound: outboundSegments, return: returnSegments, multiCity: multiCityJourneysState });
+  const passengerDetails = p => categoryForTrip(p.dateOfBirth, activeSegments);
+
   // Dedicated Step Validation Functions
   const validatePassengerStep = (isDraft = false) => {
     if (isDraft) {
@@ -489,19 +475,25 @@ export default function AdminCreateBookingPage() {
       errs.push('Please enter primary passenger First and Last Name in Step 1.');
     }
     passengers.forEach((p, idx) => {
-      if (!p.dateOfBirth) {
-        errs.push(`Passenger #${idx + 1} (${p.firstName || 'Passenger'}): Date of birth is required.`);
-        newDobErrs[p.id || idx] = 'Date of birth is required.';
+      const category = passengerDetails(p);
+      const problem = !p.dateOfBirth ? 'Date of birth is required.' : category.error;
+      if (problem) {
+        errs.push(`Passenger #${idx + 1} (${p.firstName || 'Passenger'}): ${problem}`);
+        newDobErrs[p.id || idx] = problem;
       }
+      if (!p.firstName.trim() || !p.lastName.trim()) errs.push(`Passenger #${idx + 1}: First and last name are required.`);
+      if (activeSegments.length && category.role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(p.infantType)) errs.push(`Passenger #${idx + 1}: Select infant in seat or on lap.`);
     });
     setDobErrors(newDobErrs);
     return errs;
   };
 
   const validateItineraryStep = () => {
-    if (outboundSegments.length === 0) {
-      return ['At least one outbound flight segment is required in Step 2.'];
-    }
+    if (activeSegments.length === 0) return ['At least one flight segment is required in Step 2.'];
+    const normalizedType = tripType.replace(/_/g, '-').toLowerCase();
+    if (normalizedType === 'round-trip' && (!outboundSegments.length || !returnSegments.length)) return ['A round-trip booking requires outbound and return flight segments.'];
+    const dateError = itineraryDateError(activeSegments);
+    if (dateError) return [dateError];
     return [];
   };
 
@@ -535,6 +527,18 @@ export default function AdminCreateBookingPage() {
   // ----------------------------------------------------
   // SUBMISSION HANDLER: Step 5 Final Action
   // ----------------------------------------------------
+  const goToStep = (target) => {
+    if (target > currentStep) {
+      for (const [step, validate] of [[1, validatePassengerStep], [2, validateItineraryStep], [3, validatePricingStep]]) {
+        if (step >= target) break;
+        const errors = validate();
+        if (errors.length) { setErrorMsg(errors.join(' | ')); setCurrentStep(step); return; }
+      }
+    }
+    setErrorMsg('');
+    setCurrentStep(target);
+  };
+
   const handleCreateBooking = async (actionType = 'create_draft') => {
     if (isSubmitting) return;
 
@@ -640,7 +644,8 @@ export default function AdminCreateBookingPage() {
         idempotencyKey: idempotencyKey,
 
         passengers: passengers.map(p => ({
-          role: p.role,
+          role: passengerDetails(p).role || null,
+          infantType: passengerDetails(p).role === 'infant' ? p.infantType : null,
           title: p.title,
           firstName: p.firstName,
           lastName: p.lastName,
@@ -825,7 +830,7 @@ export default function AdminCreateBookingPage() {
           <button
             key={step.num}
             type="button"
-            onClick={() => setCurrentStep(step.num)}
+            onClick={() => goToStep(step.num)}
             style={{
               flex: 1,
               padding: '10px 14px',
@@ -886,7 +891,7 @@ export default function AdminCreateBookingPage() {
                   <div className="drawer-form-field">
                     <label>Title</label>
                     <select value={p.title} onChange={e => { const next = [...passengers]; next[pIdx].title = e.target.value; setPassengers(next); }}>
-                      <option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option>
+                      <option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option><option value="Miss">Miss</option><option value="Master">Master</option>
                     </select>
                   </div>
                   <div className="drawer-form-field">
@@ -923,6 +928,19 @@ export default function AdminCreateBookingPage() {
                   />
 
                   <div className="drawer-form-field">
+                    <label>Passenger Category (airline fare)</label>
+                    <div style={{ fontWeight: 700, padding: '8px 0' }}>
+                      {passengerDetails(p).role ? `${({ adult: 'Adult (ADT)', child: 'Child (CHD)', infant: 'Infant (INF)' })[passengerDetails(p).role]} · Age ${passengerDetails(p).age}${passengerDetails(p).age >= 12 && passengerDetails(p).age < 18 ? ' (minor)' : ''}` : 'Enter a valid date of birth'}
+                    </div>
+                    <small>{activeSegments.length ? 'Calculated on the travel date.' : 'Provisional until the itinerary is entered.'}</small>
+                  </div>
+                  {passengerDetails(p).role === 'infant' && <div className="drawer-form-field">
+                    <label>Infant Travel Type *</label>
+                    <select value={p.infantType || ''} onChange={e => setPassengers(prev => prev.map((item, i) => i === pIdx ? { ...item, infantType: e.target.value } : item))}>
+                      <option value="">Select travel type</option><option value="ON_LAP">On lap</option><option value="IN_SEAT">In seat</option>
+                    </select>
+                  </div>}
+                  <div className="drawer-form-field">
                     <label>Passport Number</label>
                     <input type="text" value={p.passportNumber} onChange={e => { const next = [...passengers]; next[pIdx].passportNumber = e.target.value; setPassengers(next); }} placeholder="A12345678" />
                   </div>
@@ -932,7 +950,7 @@ export default function AdminCreateBookingPage() {
 
             <button
               type="button"
-              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, role: 'adult', title: 'Mr', firstName: '', lastName: '', gender: 'Male', dateOfBirth: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
+              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, infantType: '', title: 'Mr', firstName: '', lastName: '', gender: 'Male', dateOfBirth: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
               style={{ background: '#f1f5f9', border: '1px dashed #cbd5e1', color: '#1e3a5f', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', fontSize: '0.82rem', cursor: 'pointer', width: '100%' }}
             >
               + Add Additional Passenger
@@ -1322,7 +1340,7 @@ export default function AdminCreateBookingPage() {
           ) : <div />}
 
           {currentStep < 5 && (
-            <button type="button" onClick={() => setCurrentStep(currentStep + 1)} className="admin-primary-btn" style={{ background: '#1e3a5f' }}>
+            <button type="button" onClick={() => goToStep(currentStep + 1)} className="admin-primary-btn" style={{ background: '#1e3a5f' }}>
               Continue →
             </button>
           )}
@@ -1576,7 +1594,9 @@ export default function AdminCreateBookingPage() {
           existingItineraryHasData={outboundSegments.length > 0 || returnSegments.length > 0}
           onConfirmImport={(importData) => {
             if (importData) {
-              setTripType(importData.tripType || 'one-way');
+              setTripType((importData.tripType || 'one-way').replace(/-/g, '_'));
+              setGdsReferenceText(buildGdsStyleReferenceLines(importData.allSegments || []).join('\n'));
+              setErrorMsg('');
               setOutboundSegments(importData.outboundSegments || []);
               setReturnSegments(importData.returnSegments || []);
               setMultiCityJourneysState(importData.multiCityJourneys || []);
