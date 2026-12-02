@@ -39,7 +39,7 @@ export default function BackOfficeShell({ children }) {
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const visibleItems = useMemo(() => navItems.filter(item => item.permissions.some(hasPermission)), [hasPermission]);
+  const visibleItems = useMemo(() => navItems.filter(item => !profile?.employeePilot && item.permissions.some(hasPermission)), [hasPermission,profile?.employeePilot]);
   const displayName = profile?.name || profile?.roleName || profile?.role || profile?.email || 'Admin';
   const secondary = profile?.roleName || profile?.role || profile?.email || 'FareTransit';
   const initials = String(displayName).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'FT';
@@ -59,6 +59,7 @@ export default function BackOfficeShell({ children }) {
         <span className="backoffice-brand-copy"><strong>FareTransit</strong><small>Admin</small></span>
       </NavLink>
       <nav aria-label="Admin navigation">
+        {profile?.employeeWorkspaceEnabled && hasPermission("employee.workspace") && <NavLink to="/admin/employee-workspace" onClick={() => setOpen(false)}><Icon type="bookings"/><span>Employee Workspace</span></NavLink>}
         {visibleItems.map(item => item.children ? <div className="backoffice-nav-group" key={item.href}>
           <button type="button" className={'backoffice-nav-group-toggle'+(location.pathname.startsWith(item.href+'/')?' current':'')} aria-expanded={serviceExpanded} aria-controls="customer-service-nav" onClick={() => setServiceExpanded(value => !value)}><Icon type={item.icon}/><span>{item.label}</span><span className="backoffice-nav-chevron" aria-hidden="true">{serviceExpanded?'⌄':'›'}</span></button>
           {serviceExpanded && <div className="backoffice-nav-children" id="customer-service-nav">{item.children.map(child => <NavLink key={child.href} to={child.href} onClick={() => setOpen(false)} className={({isActive})=>isActive?'active':''}><Icon type={child.icon}/><span>{child.title}</span></NavLink>)}</div>}
@@ -73,14 +74,14 @@ export default function BackOfficeShell({ children }) {
     <section className="backoffice-main">
       <header className="backoffice-topbar">
         <button className="backoffice-menu" type="button" onClick={() => setOpen(value => !value)} aria-label="Toggle admin navigation"><span></span><span></span><span></span></button>
-        <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>
-        <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>
+        {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
+        {!profile?.employeePilot && <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>}
         <div className="backoffice-account">
           <button className="backoffice-account-button" type="button" onClick={() => setAccountOpen(value => !value)} aria-expanded={accountOpen} aria-label="Open account menu"><span>{initials}</span><b>{displayName}</b><i>⌄</i></button>
           {accountOpen && <div className="backoffice-account-menu">
             <div className="backoffice-account-meta"><strong>{displayName}</strong><span>{secondary}</span></div>
             <a href="/" target="_blank" rel="noreferrer">View Website <span>↗</span></a>
-            <button type="button" onClick={() => { setAccountOpen(false); navigate('/admin/settings'); }}>Settings</button>
+            {!profile?.employeePilot && <button type="button" onClick={() => { setAccountOpen(false); navigate('/admin/settings'); }}>Settings</button>}
             <button type="button" className="danger" onClick={logout}>Logout</button>
           </div>}
         </div>

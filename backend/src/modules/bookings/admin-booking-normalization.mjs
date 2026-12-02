@@ -1,3 +1,4 @@
+import { infantTravelType, lapInfantError } from '../../shared/utils/passengerManifest.mjs';
 import { bookingSegments, categoryForTrip, itineraryDateError, isCalendarDate, fullPassengerName, eligibleNewPrimary, todayDate } from '../../shared/utils/adminBookingRules.mjs';
 
 // Called only by the authenticated admin controller, before any service wrapper.
@@ -22,10 +23,11 @@ export function normalizeAdminBookingPayload(payload) {
         if (Object.values(identity).some(value => value && value.length > 80)) fail(`${name}: Name fields must be 80 characters or fewer.`);
         if (!draft && category.error) fail(`${name}: ${category.error}`);
         const role = category.role || null;
-        const infantType = role === 'infant' ? String(p.infantType || p.infant_type || '').toUpperCase() : null;
+        const infantType = infantTravelType({ ...p, role });
         if (!draft && role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(infantType)) fail(`${name}: Select infant in seat or on lap.`);
         return { ...p, ...identity, dateOfBirth: draft && (!isCalendarDate(p.dateOfBirth) || p.dateOfBirth > todayDate() || p.dateOfBirth < '1900-01-01') ? null : p.dateOfBirth, role, infantType, infant_type: infantType };
       });
+      if (!draft) { const issue = lapInfantError(passengerList); if (issue) fail(issue); }
       if (!draft && !eligibleNewPrimary(passengerList[0])) fail('Select a primary passenger aged 18 or older.');
     }
   return { ...payload, passengers: passengerList };

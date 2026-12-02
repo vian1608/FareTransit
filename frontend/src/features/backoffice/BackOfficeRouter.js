@@ -1,3 +1,4 @@
+import EmployeeWorkspace from './EmployeeWorkspace';
 import React from 'react';
 import { adminLoginUrl } from '../../shared/utils/adminReturnPath';
 import { Navigate, Route, Routes } from 'react-router-dom';
@@ -41,6 +42,7 @@ function Guard({ permission, permissions, children }) {
   if (loading) return <div className="bo-card">Loading FareTransit Admin…</div>;
   if (sessionError) return <div className="bo-card" role="alert"><h2>Unable to verify your admin session</h2><p>Your requested page has not changed. Please retry.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   if (!profile) return <LoginHandoff />;
+  if (profile.employeePilot && window.location.pathname !== '/admin/employee-workspace') return <Navigate to="/admin/employee-workspace" replace />;
   const required = permissions || (permission ? [permission] : []);
   if (required.length && !required.some(hasPermission)) {
     return <div className="bo-card"><h2>Access denied</h2><p>You do not have permission to open this area.</p></div>;
@@ -58,6 +60,7 @@ const SETTINGS_VIEW = ['admin.settings','team.view','admin.integrations','admin.
 
 export default function BackOfficeRouter() {
   return <BackOfficeAuthProvider><Routes>
+    <Route path="/admin/employee-workspace" element={<Page permission="employee.workspace"><EmployeeWorkspace /></Page>} />
     {/* Six primary admin destinations */}
     <Route path="/admin" element={<Page permission="dashboard.view"><AdminHomePage /></Page>} />
     <Route path="/admin/bookings" element={<Page permissions={BOOKING_VIEW}><UnifiedBookingsPage /></Page>} />

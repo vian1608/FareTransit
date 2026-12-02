@@ -1,0 +1,48 @@
+name: Employee Workspace Database Integration
+
+on:
+  pull_request:
+    branches: [develop, staging, main]
+    paths:
+      - 'backend/migrations/142_employee_workspace_foundation.sql'
+      - 'backend/tests/employee-workspace-db/**'
+      - 'backend/src/modules/backoffice/employee-workspace.*'
+      - '.github/workflows/employee-workspace-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres:
+    name: Employee ownership and privacy (isolated PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: employee_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: employee-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d employee_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: employee-ci-only
+      PGDATABASE: employee_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare synthetic schema (never production)
+        run: psql -v ON_ERROR_STOP=1 -f backend/tests/employee-workspace-db/schema.sql
+      - name: Execute additive migration
+        run: psql -v ON_ERROR_STOP=1 -f backend/migrations/142_employee_workspace_foundation.sql
+      - name: Verify actor scope, transfers, notes, draft attribution and database privileges
+        run: psql -v ON_ERROR_STOP=1 -f backend/tests/employee-workspace-db/assertions.sql

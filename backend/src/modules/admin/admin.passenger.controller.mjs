@@ -1,3 +1,4 @@
+import { infantTravelType, lapInfantError } from '../../shared/utils/passengerManifest.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import logger from '../../config/logger.mjs';
@@ -38,10 +39,13 @@ function normalizePassenger(raw = {}) {
   const dob = validateDate(raw.dateOfBirth ?? raw.date_of_birth, 'Date of birth');
   if (!['adult', 'child', 'infant'].includes(role)) throw new Error('Invalid passenger type.');
   if (dob && dob > new Date().toISOString().slice(0, 10)) throw new Error('Date of birth cannot be in the future.');
+  const infantType = infantTravelType({ ...raw, role });
+  if (role === 'infant' && !infantType) throw new Error('Select Infant on Lap or Infant in Seat for every infant.');
   // Admin corrections preserve the actual DOB and staff-selected role; fare age rules belong to checkout.
   return {
     id: cleanText(raw.id, 80),
     role,
+    infant_type: infantType,
     title: cleanText(raw.title, 20),
     first_name: firstName,
     middle_name: cleanText(raw.middleName ?? raw.middle_name, 80),
@@ -90,6 +94,7 @@ async function saveTravellers(realId, passengers, replacePassengers = true) {
       booking_id: realId,
       ...(supportsSequence ? { passenger_sequence: index + 1, is_primary: index === 0 } : {}),
       role: passenger.role,
+      infant_type: passenger.infant_type,
       title: passenger.title,
       first_name: passenger.first_name,
       middle_name: passenger.middle_name,
@@ -188,6 +193,7 @@ const adminPassengerController = {
       }
 
       const normalized = rawPassengers.map(normalizePassenger);
+      const infantError = lapInfantError(normalized); if (infantError) throw new Error(infantError);
       const requestedPrimary = req.body?.primaryPassengerIndex;
       const primaryIndex = requestedPrimary === undefined ? normalized.findIndex(p => eligiblePrimaryPassenger(p)) : requestedPrimary;
       if (!Number.isInteger(primaryIndex) || !eligiblePrimaryPassenger(normalized[primaryIndex])) {
@@ -205,8 +211,8 @@ const adminPassengerController = {
       const contact = await savePrimaryContact(booking.id, req.body?.contact || {}, booking);
       const primaryName = [passengers[0].first_name, passengers[0].middle_name, passengers[0].last_name].filter(Boolean).join(' ');
 
-      const identityChanged = previous.travellers?.[0]?.id !== savedTravellers[0]?.id || JSON.stringify((previous.travellers || []).map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry])) !==
-        JSON.stringify(passengers.map(t => [t.role, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry]));
+      const identityChanged = previous.travellers?.[0]?.id !== savedTravellers[0]?.id || JSON.stringify((previous.travellers || []).map(t => [t.role, t.infant_type ?? null, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry])) !==
+        JSON.stringify(passengers.map(t => [t.role, t.infant_type ?? null, t.first_name, t.middle_name, t.last_name, t.date_of_birth, t.passport_number, t.passport_expiry]));
       const currentState = String(booking.status || '').toUpperCase();
       const updateFields = {
         passenger_name: primaryName,
@@ -239,7 +245,7 @@ const adminPassengerController = {
 
       const updated = await adminService.getBookingDetails(booking.id);
       const actual = new Map((updated?.travellers || []).map(t => [String(t.id), t]));
-      const fields = ['role', 'title', 'first_name', 'middle_name', 'last_name', 'date_of_birth', 'gender', 'nationality', 'passport_number', 'passport_expiry'];
+      const fields = ['role', 'infant_type', 'title', 'first_name', 'middle_name', 'last_name', 'date_of_birth', 'gender', 'nationality', 'passport_number', 'passport_expiry'];
       const matches = savedTravellers.every((row, index) => {
         const read = actual.get(String(row.id));
         return read && fields.every(field => String(read[field] ?? '') === String(passengers[index][field] ?? ''));
