@@ -127,7 +127,7 @@ function PassengerAuthorizationPage() {
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#dcfce7', color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>✓</div>
           <h2 style={{ color: '#7f0d2f', fontSize: '1.65rem', margin: '0 0 0.65rem' }}>Reservation Already Authorized</h2>
           <p style={{ color: '#5f4a53', lineHeight: '1.6' }}>This exact reservation revision has already been authorized. No further action is required.</p>
-          <Link to={`/my-bookings?code=${authData.confirmationCode}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem', marginTop: '1rem' }}>View My Booking →</Link>
+          <Link to={/^FT[0-9]{4}$/i.test(authData.confirmationCode) && authData.bookingId ? `/reservation/${encodeURIComponent(authData.bookingId)}` : `/my-bookings?code=${encodeURIComponent(authData.confirmationCode)}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem', marginTop: '1rem' }}>View My Booking →</Link>
         </div>
       </div>
     );
@@ -158,7 +158,7 @@ function PassengerAuthorizationPage() {
           </div>
 
           <div>
-            <Link to={`/my-bookings?code=${authData.confirmationCode}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem' }}>
+            <Link to={/^FT[0-9]{4}$/i.test(authData.confirmationCode) && authData.bookingId ? `/reservation/${encodeURIComponent(authData.bookingId)}` : `/my-bookings?code=${encodeURIComponent(authData.confirmationCode)}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem' }}>
               View My Booking &rarr;
             </Link>
           </div>

@@ -79,7 +79,7 @@ assert.equal(canonicalReservation.includes("serviceType: 'CAR'"), true);
 assert.equal(canonicalReservation.includes("serviceType: 'HOTEL'"), true);
 assert.equal(app.includes('path="/reservation/:reference"'), true);
 assert.equal(app.includes('BookingConfirmationCompatibilityRoute'), true);
-assert.equal(myBookings.includes('to={`/reservation/${encodeURIComponent(code)}`}'), true);
+assert.equal(myBookings.includes('to={`/reservation/${encodeURIComponent(booking.lookup_reference || code)}`}'), true);
 assert.equal(myBookings.includes("serviceType === 'CAR'"), true);
 assert.equal(myBookings.includes("serviceType === 'HOTEL'"), true);
 assert.equal(reservationPage.includes('/api/bookings/reservation/'), true);

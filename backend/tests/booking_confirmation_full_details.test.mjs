@@ -178,3 +178,20 @@ test('booking email uses the correct local airline logo on each outbound, connec
   assert.match(emailAirlineLogoCell('dl','<Example>'),/alt="&lt;Example&gt; logo"/);
   for(const code of ['dl','aa'])assert.ok(fs.existsSync(path.join(root,'frontend/public/assets/airlines',code+'.png')));
 });
+
+test('short booking reference is displayed without year but public links use an unguessable locator',async()=>{
+ const {isShortFlightReference,publicBookingLookupUrl}=await import('../src/shared/utils/short-flight-reference.mjs');
+ for(const ref of ['FT0000','FT0123','FT9999','ft0123'])assert.equal(isShortFlightReference(ref),true);
+ for(const ref of ['FT-2026-ABC123','FT12345','FTABCD','FT123'])assert.equal(isShortFlightReference(ref),false);
+ const booking={id:'8cfde7c0-5d99-4d43-8f90-5afc8bc196c1',confirmation_code:'FT0042'};
+ const url=publicBookingLookupUrl(booking);
+ assert.equal(url,'https://www.faretransit.com/reservation/'+booking.id);
+ assert.equal(publicBookingLookupUrl({confirmation_code:'FT0042'}),'https://www.faretransit.com/my-bookings');
+ assert.equal(publicBookingLookupUrl({confirmation_code:'FT-2026-ABC123'}),'https://www.faretransit.com/my-bookings?code=FT-2026-ABC123');
+ const html=Handlebars.compile(templateSource)({confirmationCode:'FT0042',bookingLookupUrl:url});
+ assert.ok(html.includes('FT0042'));assert.ok(html.includes(url));assert.ok(!html.includes('my-bookings?code=FT0042'));
+ for(const file of ['booking-public-reservation.controller.mjs','booking-current-search.controller.mjs','booking.controller.mjs']){
+   const source=fs.readFileSync(path.join(root,'backend/src/modules/bookings',file),'utf8');
+   assert.match(source,/if \([^;\n]*isShortFlightReference/);
+ }
+});

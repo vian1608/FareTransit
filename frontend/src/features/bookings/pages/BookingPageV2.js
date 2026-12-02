@@ -411,7 +411,7 @@ function BookingPageV2({ initialJourneyPayload = null }) {
       bookingAPI.deleteAbandoned(abandonedSessionKey.current).catch(() => {});
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
-      const confirmationRef = pending.reservationReadToken || pending.code;
+      const confirmationRef = pending.reservationReadToken || (/^FT[0-9]{4}$/i.test(pending.code) ? pending.id : pending.code);
       navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}?email=${encodeURIComponent(primaryContact.email)}`);
     } catch (err) {
       console.error('Reservation / NMI vault error:', err);
