@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { parseGdsLine, resolveAirlineName } from '../../utils/gdsItineraryHelper';
 import { canonicalizeSegments, normalizeItineraryType, validateJourneyContinuity } from '../../utils/itineraryArchitecture';
 import AirlineLogo from '../AirlineLogo';
+import { itineraryDateError, rolloverYear } from '../../utils/adminBookingRules';
 import AdminItineraryHelpModal from './AdminItineraryHelpModal';
 
 export default function AdminItineraryImportModal({
@@ -19,7 +20,7 @@ export default function AdminItineraryImportModal({
   const [outboundYear, setOutboundYear] = useState(currentYear);
   const [outboundText, setOutboundText] = useState('');
 
-  const [returnYear, setReturnYear] = useState(currentYear);
+  const [returnYear, setReturnYear] = useState('auto');
   const [returnText, setReturnText] = useState('');
 
   const [multiCityJourneys, setMultiCityJourneys] = useState([
@@ -33,12 +34,21 @@ export default function AdminItineraryImportModal({
 
   if (!isOpen) return null;
 
-  const parseTextToSegments = (text, year) => {
+  const parseTextToSegments = (text, year, precedingDate = '') => {
     if (!text || !text.trim()) return [];
     const lines = text.split('\n').filter(l => l.trim().length > 0);
     const segs = [];
     lines.forEach((line, idx) => {
-      const parsed = parseGdsLine(line, year, idx + 1);
+      const previousDate = segs[segs.length - 1]?.departureDate || precedingDate;
+      const baseYear = year === 'auto' ? (previousDate.slice(0, 4) || currentYear) : (segs[segs.length - 1]?.departureDate?.slice(0, 4) || year);
+      let parsed = parseGdsLine(line, baseYear, idx + 1);
+      if (parsed?.error) throw new Error(parsed.error);
+      const yearless = /(?:^|\s)\d{1,2}[A-Z]{3}(?=\s|$)/i.test(line);
+      const nextYear = parsed && rolloverYear(previousDate, parsed.departureDate, yearless, year === 'auto' || segs.length > 0);
+      if (nextYear) {
+        parsed = parseGdsLine(line, nextYear, idx + 1);
+        if (parsed?.error) throw new Error(parsed.error);
+      }
       if (parsed) {
         segs.push({
           id: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -132,7 +142,7 @@ export default function AdminItineraryImportModal({
         }
         outboundSegs = parseTextToSegments(outboundText, outboundYear).map((s, index) => ({ ...s, journey_direction: 'outbound', direction: 'outbound', journey_index: 1, journey_role: 'OUTBOUND', segment_sequence: index + 1 }));
         if (returnText.trim()) {
-          returnSegs = parseTextToSegments(returnText, returnYear).map((s, index) => ({ ...s, journey_direction: 'return', direction: 'return', journey_index: 2, journey_role: 'RETURN', segment_sequence: index + 1 }));
+          returnSegs = parseTextToSegments(returnText, returnYear, outboundSegs[outboundSegs.length - 1]?.departureDate || '').map((s, index) => ({ ...s, journey_direction: 'return', direction: 'return', journey_index: 2, journey_role: 'RETURN', segment_sequence: index + 1 }));
         }
         combinedSegments = [...outboundSegs, ...returnSegs];
       } else if (tripType === 'multi-city') {
@@ -162,6 +172,8 @@ export default function AdminItineraryImportModal({
         return;
       }
 
+      const dateError = itineraryDateError(combinedSegments);
+      if (dateError) { setErrorMsg(dateError); return; }
       const itineraryType = normalizeItineraryType(tripType);
       combinedSegments = canonicalizeSegments(combinedSegments, itineraryType);
       const continuity = validateJourneyContinuity(combinedSegments, itineraryType);
@@ -313,8 +325,7 @@ export default function AdminItineraryImportModal({
                       onChange={(e) => setOutboundYear(e.target.value)}
                       style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}
                     >
-                      <option value="2026">2026</option>
-                      <option value="2027">2027</option>
+                      {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                     </select>
                   </div>
                 </div>
@@ -338,8 +349,7 @@ export default function AdminItineraryImportModal({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '12px', color: '#64748b' }}>Year:</span>
                       <select value={outboundYear} onChange={(e) => setOutboundYear(e.target.value)} style={{ padding: '3px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}>
-                        <option value="2026">2026</option>
-                        <option value="2027">2027</option>
+                        {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                       </select>
                     </div>
                   </div>
@@ -359,8 +369,8 @@ export default function AdminItineraryImportModal({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '12px', color: '#64748b' }}>Year:</span>
                       <select value={returnYear} onChange={(e) => setReturnYear(e.target.value)} style={{ padding: '3px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}>
-                        <option value="2026">2026</option>
-                        <option value="2027">2027</option>
+                        <option value="auto">Auto (based on outbound)</option>
+                        {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                       </select>
                     </div>
                   </div>
@@ -389,8 +399,7 @@ export default function AdminItineraryImportModal({
                       <span style={{ fontWeight: 700, fontSize: '13px', color: '#8b1236' }}>Trip #{idx + 1}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <select value={journey.year} onChange={(e) => handleUpdateMultiCityJourney(journey.id, 'year', e.target.value)} style={{ padding: '2px 6px', fontSize: '12px', borderRadius: '4px' }}>
-                          <option value="2026">2026</option>
-                          <option value="2027">2027</option>
+                          {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
                         {multiCityJourneys.length > 1 && (
                           <button onClick={() => handleRemoveMultiCityJourney(journey.id)} style={{ border: 'none', background: 'none', color: '#ef4444', fontSize: '12px', cursor: 'pointer' }}>

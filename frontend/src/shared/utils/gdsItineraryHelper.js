@@ -110,7 +110,7 @@ export function parseGdsLine(rawLine, travelYear = new Date().getFullYear(), lin
     depDateIso = `${parts[2]}-${parts[0]}-${parts[1]}`;
   }
 
-  if (!depDateIso) {
+  if (!depDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(depDateIso) || !Number.isFinite(Date.parse(depDateIso)) || new Date(depDateIso).toISOString().slice(0, 10) !== depDateIso) {
     return { error: `Line ${lineIndex}: Invalid date "${dateStr}". Use format like 15SEP or MM/DD/YYYY`, rawLine: trimmed };
   }
 

@@ -83,9 +83,11 @@ export function validateDateOfBirth(dobString = '', role = 'adult', departureDat
   const depDate = departureDateString ? new Date(departureDateString) : now;
   const refDate = isNaN(depDate.getTime()) ? now : depDate;
 
-  let age = refDate.getFullYear() - dob.getFullYear();
-  const mDiff = refDate.getMonth() - dob.getMonth();
-  if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < dob.getDate())) {
+  const calendarOnly = /^\d{4}-\d{2}-\d{2}$/.test(dobString) && /^\d{4}-\d{2}-\d{2}$/.test(departureDateString);
+  let age = calendarOnly ? refDate.getUTCFullYear() - dob.getUTCFullYear() : refDate.getFullYear() - dob.getFullYear();
+  const mDiff = calendarOnly ? refDate.getUTCMonth() - dob.getUTCMonth() : refDate.getMonth() - dob.getMonth();
+  const dayDiff = calendarOnly ? refDate.getUTCDate() - dob.getUTCDate() : refDate.getDate() - dob.getDate();
+  if (mDiff < 0 || (mDiff === 0 && dayDiff < 0)) {
     age--;
   }
 
