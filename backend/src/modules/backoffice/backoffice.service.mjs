@@ -31,7 +31,7 @@ const demoProfileShape = staff => ({
 
 export const backofficeStaffService = {
   legacyOwnerProfile(email) {
-    return { id: null, name: 'Owner', email, role: 'owner', roleName: 'Owner / Super Admin', team: null, status: 'active', permissions: ['*'], permissionScopes: { '*': 'ALL' }, legacyOwner: true };
+    return { id: null, name: 'Owner', email, role: 'owner', roleName: 'Owner / Super Admin', team: null, status: 'active', permissions: ['*'], permissionScopes: { '*': 'ALL' }, legacyOwner: true, employeeWorkspaceEnabled: employeeWorkspaceEnabled() };
   },
   async login(email, password) {
     const staff = await backofficeRepository.findStaffByEmail(email);
@@ -70,7 +70,7 @@ export const backofficeStaffService = {
     }
     const grants = await backofficeRepository.permissionsForRole(staff.role_id);
     if (!employeeWorkspaceEnabled() || !grants.some(g=>g.key==='employee.workspace')) return null;
-    return { ...profileShape(staff, grants), employeePilot: true };
+    return { ...profileShape(staff, grants), employeePilot: true, employeeWorkspaceEnabled: true };
   },
   hasPermission(profile, permission) { return Boolean(profile && (profile.permissions?.includes('*') || profile.permissions?.includes(permission))); },
   scopeFor(profile, permission) { if (!profile) return null; if (profile.permissions?.includes('*')) return 'ALL'; return profile.permissionScopes?.[permission] || null; },

@@ -1,6 +1,6 @@
 import express from 'express';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
-import { employeeWorkspaceEnabled,TYPES,UUID,isOwner,scopeFor,exactReference,safeNote,safeBookingSummary } from './employee-workspace.policy.mjs';
+import { employeeWorkspaceEnabled,TYPES,UUID,isOwner,scopeFor,exactReference,safeNote,safeBookingSummary,normalizeFlightDraft } from './employee-workspace.policy.mjs';
 const router=express.Router();
 const fail=(res,status,code,message)=>res.status(status).json({success:false,error:{code,message}});
 const ok=(res,data)=>res.json({success:true,data});
@@ -34,7 +34,7 @@ async function action(req,res,next,kind){try{
  const viewScope=scopeFor(profile,TYPES[type]);
  const lookup=kind!=='TRANSFER'&&b.lookup===true;
  if(lookup&&!scopeFor(profile,'bookings.lookup_exact'))return fail(res,403,'FORBIDDEN','Exact booking lookup permission required.');
- if(!viewScope&&!lookup)return fail(res,404,'NOT_FOUND','Booking not found.');
+ if(!viewScope)return fail(res,404,'NOT_FOUND','Booking not found.');
  if(kind==='TRANSFER'&&!owner)return fail(res,403,'FORBIDDEN','Only the owner may transfer bookings during the pilot.');
  if(kind==='NOTE'&&!scopeFor(profile,'bookings.notes.add'))return fail(res,403,'FORBIDDEN','Documentation permission required.');
  const reason=typeof b.reason==='string'?safeNote(b.reason):null;
@@ -48,6 +48,15 @@ async function action(req,res,next,kind){try{
  if(data?.error){const code=data.error;return fail(res,code==='NOT_FOUND'?404:code==='FORBIDDEN'?403:code==='RATE_LIMIT'?429:code==='STALE_OR_FORBIDDEN'?409:400,code,code==='STALE_OR_FORBIDDEN'?'Booking assignment changed; reload before transferring.':code==='RATE_LIMIT'?'Too many lookup attempts.':'The requested booking action is unavailable.');}
  return ok(res,data);
 }catch(e){next(e);}}
+router.post('/create-flight-draft',async(req,res,next)=>{try{
+ if(!req.staff.id||!scopeFor(req.staff,'bookings.flights.create'))return fail(res,403,'FORBIDDEN','Named employee with flight creation permission required.');
+ const draft=normalizeFlightDraft(req.body);
+ if(!draft)return fail(res,400,'INVALID_DRAFT','Enter valid primary adult passenger details and contact information.');
+ const {data,error}=await supabase.rpc('employee_create_flight_draft',{p_actor:req.staff.id,p_request:draft.requestId,p_first:draft.firstName,p_middle:draft.middleName,p_last:draft.lastName,p_dob:draft.dateOfBirth,p_email:draft.email,p_phone:draft.phone});
+ if(error)throw error;
+ if(data?.error)return fail(res,data.error==='NOT_FOUND'?404:data.error==='FORBIDDEN'?403:400,data.error,'Draft creation unavailable.');
+ return ok(res,data);
+}catch(e){next(e);}});
 router.post('/open',(req,res,next)=>action(req,res,next,'OPEN'));
 router.post('/notes',(req,res,next)=>action(req,res,next,'NOTE'));
 router.post('/transfer',(req,res,next)=>action(req,res,next,'TRANSFER'));

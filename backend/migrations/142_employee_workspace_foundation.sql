@@ -74,11 +74,11 @@ BEGIN
   INSERT INTO public.employee_lookup_attempts(actor_user_id) VALUES(p_actor);
  END IF;
  IF p_type='FLIGHT' THEN
-  SELECT b.id,b.assigned_agent_id,b.team_id,b.created_by_staff_id,b.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.bookings b WHERE b.deleted_at IS NULL AND b.confirmation_code=p_reference FOR UPDATE;
+  SELECT b.id,b.assigned_agent_id,b.team_id,b.created_by_staff_id,b.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.bookings b WHERE b.deleted_at IS NULL AND (b.confirmation_code=p_reference OR b.id::text=lower(p_reference)) FOR UPDATE;
  ELSIF p_type='HOTEL' THEN
-  SELECT h.id,h.assigned_agent_id,h.team_id,h.created_by_staff_id,h.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.hotel_bookings h WHERE h.hotel_code=p_reference FOR UPDATE;
+  SELECT h.id,h.assigned_agent_id,h.team_id,h.created_by_staff_id,h.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.hotel_bookings h WHERE (h.hotel_code=p_reference OR h.id::text=lower(p_reference)) FOR UPDATE;
  ELSE
-  SELECT r.id,r.assigned_agent_id,r.team_id,r.created_by_staff_id,r.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.reservations r WHERE r.service_type='CAR' AND r.booking_reference=p_reference FOR UPDATE;
+  SELECT r.id,r.assigned_agent_id,r.team_id,r.created_by_staff_id,r.assignment_version INTO v_id,v_assignee,v_team,v_creator,v_version FROM public.reservations r WHERE r.service_type='CAR' AND (r.booking_reference=p_reference OR r.id::text=lower(p_reference)) FOR UPDATE;
  END IF;
  IF v_id IS NULL THEN RETURN jsonb_build_object('error','NOT_FOUND'); END IF;
  v_in_scope := COALESCE(p_owner OR p_scope='ALL' OR (p_scope='OWN' AND p_actor IS NOT NULL AND v_assignee=p_actor) OR (p_scope='TEAM' AND v_actor_team IS NOT NULL AND v_team=v_actor_team),false);
@@ -120,3 +120,52 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.employee_booking_action(text,text,uuid,text,boolean,text,text,boolean,text,text,uuid,bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.employee_booking_action(text,text,uuid,text,boolean,text,text,boolean,text,text,uuid,bigint) TO service_role;
+
+-- Idempotency is per verified actor. The booking, initial ownership, contact,
+-- adult passenger and creation event are written in a single transaction.
+CREATE TABLE IF NOT EXISTS public.employee_flight_draft_requests (
+ actor_user_id uuid NOT NULL REFERENCES public.staff_users(id),
+ request_id uuid NOT NULL,
+ booking_id uuid NOT NULL REFERENCES public.bookings(id),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(actor_user_id,request_id)
+);
+ALTER TABLE public.employee_flight_draft_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.employee_flight_draft_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT,INSERT ON public.employee_flight_draft_requests TO service_role;
+CREATE OR REPLACE FUNCTION public.employee_create_flight_draft(
+ p_actor uuid,p_request uuid,p_first text,p_middle text,p_last text,p_dob date,p_email text,p_phone text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE v_staff public.staff_users%ROWTYPE; v_id uuid; v_ref text; v_assigned uuid;
+BEGIN
+ SELECT * INTO v_staff FROM public.staff_users WHERE id=p_actor AND status='active' FOR UPDATE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+ IF (SELECT count(DISTINCT p.key) FROM public.role_permissions rp JOIN public.permissions p ON p.id=rp.permission_id WHERE rp.role_id=v_staff.role_id AND p.key IN ('employee.workspace','bookings.flights.create'))<>2 THEN RETURN jsonb_build_object('error','FORBIDDEN'); END IF;
+ IF p_request IS NULL OR p_first IS NULL OR p_last IS NULL OR p_dob IS NULL OR p_email IS NULL OR p_phone IS NULL OR length(trim(p_first)) NOT BETWEEN 1 AND 80 OR length(trim(p_last)) NOT BETWEEN 1 AND 80 OR length(COALESCE(p_middle,''))>80 OR p_dob<date '1900-01-01' OR p_dob>current_date-interval '18 years' OR length(trim(p_email)) NOT BETWEEN 3 AND 200 OR length(trim(p_phone)) NOT BETWEEN 7 AND 35 THEN RETURN jsonb_build_object('error','INVALID_DRAFT'); END IF;
+ SELECT b.id,b.confirmation_code,b.assigned_agent_id INTO v_id,v_ref,v_assigned FROM public.employee_flight_draft_requests d JOIN public.bookings b ON b.id=d.booking_id WHERE d.actor_user_id=p_actor AND d.request_id=p_request AND b.deleted_at IS NULL;
+ IF FOUND THEN
+  IF v_assigned IS DISTINCT FROM p_actor THEN RETURN jsonb_build_object('error','NOT_FOUND'); END IF;
+  RETURN jsonb_build_object('id',v_id,'reference',v_ref,'reused',true);
+ END IF;
+ -- Preserve the existing reference format and retry rare unique collisions.
+ FOR attempt IN 1..8 LOOP
+  v_ref:='TFS-'||extract(year from current_date)::text||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
+  BEGIN
+   INSERT INTO public.bookings(confirmation_code,status,payment_status,total_amount,customer_price,currency,passenger_name,email,phone,assigned_agent_id,team_id,created_by_staff_id)
+   VALUES(v_ref,'DRAFT','PENDING',0,0,'USD',concat_ws(' ',trim(p_first),NULLIF(trim(p_middle),''),trim(p_last)),lower(trim(p_email)),trim(p_phone),p_actor,v_staff.team_id,p_actor)
+   RETURNING id INTO v_id;
+   EXIT;
+  EXCEPTION WHEN unique_violation THEN v_id:=NULL;
+  END;
+ END LOOP;
+ IF v_id IS NULL THEN RAISE EXCEPTION 'could not allocate reference'; END IF;
+ INSERT INTO public.travellers(booking_id,role,first_name,middle_name,last_name,date_of_birth,is_primary,passenger_sequence)
+ VALUES(v_id,'adult',trim(p_first),NULLIF(trim(p_middle),''),trim(p_last),p_dob,true,1);
+ INSERT INTO public.contacts(booking_id,email,phone_number) VALUES(v_id,lower(trim(p_email)),trim(p_phone));
+ INSERT INTO public.employee_flight_draft_requests(actor_user_id,request_id,booking_id) VALUES(p_actor,p_request,v_id);
+ INSERT INTO public.booking_staff_events(service_type,booking_id,event_type,actor_user_id,actor_name,new_agent_id)
+ VALUES('FLIGHT',v_id,'CREATED',p_actor,v_staff.name,p_actor);
+ RETURN jsonb_build_object('id',v_id,'reference',v_ref,'reused',false);
+END; $$;
+REVOKE ALL ON FUNCTION public.employee_create_flight_draft(uuid,uuid,text,text,text,date,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_create_flight_draft(uuid,uuid,text,text,text,date,text,text) TO service_role;

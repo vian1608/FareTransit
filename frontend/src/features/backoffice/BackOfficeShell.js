@@ -19,7 +19,6 @@ function Icon({ type }) {
 }
 
 const navItems = [
-  { label: 'Employee Workspace', href: '/admin/employee-workspace', icon: 'bookings', permissions: ['employee.workspace'] },
   { label: 'Dashboard', href: '/admin', icon: 'dashboard', permissions: ['dashboard.view'] },
   { label: 'Bookings', href: '/admin/bookings', icon: 'bookings', permissions: ['bookings.flights.view','bookings.hotels.view','bookings.cars.view'] },
   { label: 'Customers', href: '/admin/customers', icon: 'customers', permissions: ['crm.customers.view'] },
@@ -40,7 +39,7 @@ export default function BackOfficeShell({ children }) {
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const visibleItems = useMemo(() => navItems.filter(item => (!profile?.employeePilot || item.href === '/admin/employee-workspace') && item.permissions.some(hasPermission)), [hasPermission,profile?.employeePilot]);
+  const visibleItems = useMemo(() => navItems.filter(item => !profile?.employeePilot && item.permissions.some(hasPermission)), [hasPermission,profile?.employeePilot]);
   const displayName = profile?.name || profile?.roleName || profile?.role || profile?.email || 'Admin';
   const secondary = profile?.roleName || profile?.role || profile?.email || 'FareTransit';
   const initials = String(displayName).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'FT';
@@ -60,6 +59,7 @@ export default function BackOfficeShell({ children }) {
         <span className="backoffice-brand-copy"><strong>FareTransit</strong><small>Admin</small></span>
       </NavLink>
       <nav aria-label="Admin navigation">
+        {profile?.employeeWorkspaceEnabled && hasPermission("employee.workspace") && <NavLink to="/admin/employee-workspace" onClick={() => setOpen(false)}><Icon type="bookings"/><span>Employee Workspace</span></NavLink>}
         {visibleItems.map(item => item.children ? <div className="backoffice-nav-group" key={item.href}>
           <button type="button" className={'backoffice-nav-group-toggle'+(location.pathname.startsWith(item.href+'/')?' current':'')} aria-expanded={serviceExpanded} aria-controls="customer-service-nav" onClick={() => setServiceExpanded(value => !value)}><Icon type={item.icon}/><span>{item.label}</span><span className="backoffice-nav-chevron" aria-hidden="true">{serviceExpanded?'⌄':'›'}</span></button>
           {serviceExpanded && <div className="backoffice-nav-children" id="customer-service-nav">{item.children.map(child => <NavLink key={child.href} to={child.href} onClick={() => setOpen(false)} className={({isActive})=>isActive?'active':''}><Icon type={child.icon}/><span>{child.title}</span></NavLink>)}</div>}

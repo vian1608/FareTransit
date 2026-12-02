@@ -29,3 +29,15 @@ export function employeePilotPath(url) {
   const path=String(url || '').split('?')[0];
   return /^\/api\/backoffice\/(?:me\/?|employee-workspace(?:\/[a-z-]+)?\/?)$/.test(path);
 }
+
+// Explicit allowlist for a draft intake; client cannot set owner, price, status, payment or email delivery.
+export function normalizeFlightDraft(input = {}, today = new Date().toISOString().slice(0,10)) {
+ const str=(v,max)=>typeof v==='string'&&v.trim().length<=max?v.trim():'';
+ const firstName=str(input.firstName,80),middleName=str(input.middleName,80),lastName=str(input.lastName,80),email=str(input.email,200).toLowerCase(),phone=str(input.phone,35),dob=str(input.dateOfBirth,10);
+ if(!firstName||!lastName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!(/^\+?[0-9 ().-]{7,35}$/.test(phone))||!UUID.test(String(input.requestId||'')))return null;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dob)||dob<'1900-01-01'||dob>today)return null;
+ const date=new Date(dob+'T00:00:00Z');if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dob)return null;
+ const age=Number(today.slice(0,4))-Number(dob.slice(0,4))-(today.slice(5)<dob.slice(5)?1:0);
+ if(age<18)return null;
+ return {firstName,middleName:middleName||null,lastName,email,phone,dateOfBirth:dob,requestId:input.requestId};
+}

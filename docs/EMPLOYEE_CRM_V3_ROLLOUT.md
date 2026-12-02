@@ -8,10 +8,11 @@ This is the first isolated, non-production implementation slice. It is disabled 
 - Exact-reference restricted lookup with server-generated actor/time, persistent attempt limit, restricted response.
 - Transactional owner-only reassignment with optimistic version check and append-only history.
 - Internal documentation and activity panel, owner/agent work queues, field allowlist.
+- Flight draft intake with a verified adult primary passenger, separate middle name, private ownership and creation event; no email or payment.
 - Service-only invoker RPC, RLS and explicit privileges; no automatic grants to employees.
 
 ## Not yet released or complete
-- Booking creation with verified server-side ownership across every product and draft; pilot is intentionally view/document/transfer only.
+- Initial flight draft intake is implemented with transactional actor assignment and idempotency. Final booking creation, itinerary completion, hotel/car creation, and draft promotion still need integration.
 - Per-operation locking and revocation across legacy edit/payment/authorization/export endpoints, linked records, tasks and independent tickets.
 - Employee invitation/MFA/revocable sessions, manager delegation and employee-specific grant UI.
 - Production-grade lookup attempt retention and abuse alerting; no attachments or mentions until secure object authorization.
