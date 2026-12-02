@@ -1,4 +1,5 @@
 import React from 'react';
+import { adminLoginUrl } from '../../shared/utils/adminReturnPath';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AdminDashboard from '../admin/pages/AdminDashboardPage';
 import AdminCreateBookingPage from '../admin/pages/AdminCreateBookingPage';
@@ -31,13 +32,14 @@ import './SecurePaymentAdmin.css';
 import './AdminCreateBookingPolish.css';
 
 function LoginHandoff() {
-  React.useEffect(() => { window.location.replace('/admin/login'); }, []);
+  React.useEffect(() => { window.location.replace(adminLoginUrl(window.location.pathname)); }, []);
   return <div className="bo-card">Opening admin login…</div>;
 }
 
 function Guard({ permission, permissions, children }) {
-  const { loading, profile, hasPermission } = useBackOfficeAuth();
+  const { loading, profile, hasPermission, sessionError } = useBackOfficeAuth();
   if (loading) return <div className="bo-card">Loading FareTransit Admin…</div>;
+  if (sessionError) return <div className="bo-card" role="alert"><h2>Unable to verify your admin session</h2><p>Your requested page has not changed. Please retry.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   if (!profile) return <LoginHandoff />;
   const required = permissions || (permission ? [permission] : []);
   if (required.length && !required.some(hasPermission)) {
