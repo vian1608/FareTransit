@@ -1,3 +1,4 @@
+import { employeeWorkspaceEnabled, employeePilotPath } from '../modules/backoffice/employee-workspace.policy.mjs';
 import jwt from 'jsonwebtoken';
 import env from '../config/env.mjs';
 import logger from '../config/logger.mjs';
@@ -21,6 +22,10 @@ export const authenticate = (req, res, next) => {
     }
     const decoded = jwt.verify(token, env.jwtSecret);
     
+    // During the isolated pilot ordinary staff tokens never reach unreviewed admin/customer routes.
+    if (decoded.role === 'staff' && decoded.demoMode !== true && (!employeeWorkspaceEnabled() || !employeePilotPath(req.originalUrl))) {
+      return res.status(403).json({ success:false,error:{code:'EMPLOYEE_SCOPE_RESTRICTED',message:'Employee access is restricted to the enabled employee workspace.'} });
+    }
     req.user = decoded;
     next();
   } catch (error) {

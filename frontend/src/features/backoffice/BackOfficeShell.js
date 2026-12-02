@@ -19,6 +19,7 @@ function Icon({ type }) {
 }
 
 const navItems = [
+  { label: 'Employee Workspace', href: '/admin/employee-workspace', icon: 'bookings', permissions: ['employee.workspace'] },
   { label: 'Dashboard', href: '/admin', icon: 'dashboard', permissions: ['dashboard.view'] },
   { label: 'Bookings', href: '/admin/bookings', icon: 'bookings', permissions: ['bookings.flights.view','bookings.hotels.view','bookings.cars.view'] },
   { label: 'Customers', href: '/admin/customers', icon: 'customers', permissions: ['crm.customers.view'] },
@@ -39,7 +40,7 @@ export default function BackOfficeShell({ children }) {
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const visibleItems = useMemo(() => navItems.filter(item => item.permissions.some(hasPermission)), [hasPermission]);
+  const visibleItems = useMemo(() => navItems.filter(item => (!profile?.employeePilot || item.href === '/admin/employee-workspace') && item.permissions.some(hasPermission)), [hasPermission,profile?.employeePilot]);
   const displayName = profile?.name || profile?.roleName || profile?.role || profile?.email || 'Admin';
   const secondary = profile?.roleName || profile?.role || profile?.email || 'FareTransit';
   const initials = String(displayName).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'FT';
@@ -73,14 +74,14 @@ export default function BackOfficeShell({ children }) {
     <section className="backoffice-main">
       <header className="backoffice-topbar">
         <button className="backoffice-menu" type="button" onClick={() => setOpen(value => !value)} aria-label="Toggle admin navigation"><span></span><span></span><span></span></button>
-        <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>
-        <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>
+        {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
+        {!profile?.employeePilot && <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>}
         <div className="backoffice-account">
           <button className="backoffice-account-button" type="button" onClick={() => setAccountOpen(value => !value)} aria-expanded={accountOpen} aria-label="Open account menu"><span>{initials}</span><b>{displayName}</b><i>⌄</i></button>
           {accountOpen && <div className="backoffice-account-menu">
             <div className="backoffice-account-meta"><strong>{displayName}</strong><span>{secondary}</span></div>
             <a href="/" target="_blank" rel="noreferrer">View Website <span>↗</span></a>
-            <button type="button" onClick={() => { setAccountOpen(false); navigate('/admin/settings'); }}>Settings</button>
+            {!profile?.employeePilot && <button type="button" onClick={() => { setAccountOpen(false); navigate('/admin/settings'); }}>Settings</button>}
             <button type="button" className="danger" onClick={logout}>Logout</button>
           </div>}
         </div>

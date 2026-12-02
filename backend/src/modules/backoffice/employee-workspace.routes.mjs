@@ -1,0 +1,54 @@
+import express from 'express';
+import supabase from '../../integrations/supabase/supabase.client.mjs';
+import { employeeWorkspaceEnabled,TYPES,UUID,isOwner,scopeFor,exactReference,safeNote,safeBookingSummary } from './employee-workspace.policy.mjs';
+const router=express.Router();
+const fail=(res,status,code,message)=>res.status(status).json({success:false,error:{code,message}});
+const ok=(res,data)=>res.json({success:true,data});
+router.use((req,res,next)=>{
+ if (!employeeWorkspaceEnabled()) return fail(res,503,'PILOT_DISABLED','Employee workspace is not enabled.');
+ if (!req.staff || req.staff.demoMode || (!isOwner(req.staff)&&!scopeFor(req.staff,'employee.workspace'))) return fail(res,403,'FORBIDDEN','Employee workspace permission required.');
+ next();
+});
+const columns='id,reference,service_type,status,origin,destination,travel_at,assigned_agent_id,team_id,customer_name,total_amount,currency,payment_status,authorization_status';
+router.get('/bookings',async(req,res,next)=>{try{
+ const page=Math.max(0,Math.min(10000,Number.parseInt(req.query.page,10)||0));
+ const rows=await Promise.all(Object.entries(TYPES).map(async([type,permission])=>{
+  const scope=scopeFor(req.staff,permission); if(!scope)return [];
+  let q=supabase.from('canonical_reservations').select(columns).eq('service_type',type);
+  if(scope==='OWN'){if(!req.staff.id)return [];q=q.eq('assigned_agent_id',req.staff.id);}
+  else if(scope==='TEAM'){if(!req.staff.team?.id)return [];q=q.eq('team_id',req.staff.team.id);}
+  const {data,error}=await q.order('created_at',{ascending:false}).order('id').range(page*50,page*50+49);
+  if(error)throw error;return (data||[]).map(row=>safeBookingSummary(row));
+ }));
+ return ok(res,rows.flat());
+}catch(e){next(e);}});
+router.get('/agents',async(req,res,next)=>{try{
+ if(!isOwner(req.staff))return fail(res,403,'FORBIDDEN','Only the owner can list employees in the pilot.');
+ const {data,error}=await supabase.from('staff_users').select('id,name,team_id').eq('status','active').order('name');
+ if(error)throw error;return ok(res,data||[]);
+}catch(e){next(e);}});
+async function action(req,res,next,kind){try{
+ const b=req.body||{},type=String(b.serviceType||'').toUpperCase(),reference=exactReference(b.reference);
+ if(!Object.hasOwn(TYPES,type)||!reference)return fail(res,400,'INVALID_REFERENCE','Select a product and enter its exact booking reference.');
+ const profile=req.staff,owner=isOwner(profile);
+ const viewScope=scopeFor(profile,TYPES[type]);
+ const lookup=kind!=='TRANSFER'&&b.lookup===true;
+ if(lookup&&!scopeFor(profile,'bookings.lookup_exact'))return fail(res,403,'FORBIDDEN','Exact booking lookup permission required.');
+ if(!viewScope&&!lookup)return fail(res,404,'NOT_FOUND','Booking not found.');
+ if(kind==='TRANSFER'&&!owner)return fail(res,403,'FORBIDDEN','Only the owner may transfer bookings during the pilot.');
+ if(kind==='NOTE'&&!scopeFor(profile,'bookings.notes.add'))return fail(res,403,'FORBIDDEN','Documentation permission required.');
+ const reason=typeof b.reason==='string'?safeNote(b.reason):null;
+ if((lookup||kind==='TRANSFER')&&(!reason||reason.length<3||reason.length>300))return fail(res,400,'REASON_REQUIRED','Enter a reason (3–300 characters), without payment credentials.');
+ const note=kind==='NOTE'?safeNote(b.note):null;
+ if(kind==='NOTE'&&!note)return fail(res,400,'INVALID_NOTE','Enter a note up to 2,000 characters without payment credentials.');
+ const newAgent=b.assignedAgentId??null;
+ if(kind==='TRANSFER'&&((newAgent!==null&&!UUID.test(newAgent))||!Number.isSafeInteger(b.assignmentVersion)||b.assignmentVersion<0))return fail(res,400,'INVALID_TRANSFER','Select an employee and reload the current assignment version.');
+ const {data,error}=await supabase.rpc('employee_booking_action',{p_type:type,p_reference:reference,p_actor:profile.id||null,p_actor_name:profile.name||'Owner',p_owner:owner,p_scope:viewScope,p_action:kind,p_allow_lookup:lookup,p_reason:reason,p_note:note,p_new_agent:kind==='TRANSFER'?newAgent:null,p_expected_version:kind==='TRANSFER'?b.assignmentVersion:null});
+ if(error)throw error;
+ if(data?.error){const code=data.error;return fail(res,code==='NOT_FOUND'?404:code==='FORBIDDEN'?403:code==='RATE_LIMIT'?429:code==='STALE_OR_FORBIDDEN'?409:400,code,code==='STALE_OR_FORBIDDEN'?'Booking assignment changed; reload before transferring.':code==='RATE_LIMIT'?'Too many lookup attempts.':'The requested booking action is unavailable.');}
+ return ok(res,data);
+}catch(e){next(e);}}
+router.post('/open',(req,res,next)=>action(req,res,next,'OPEN'));
+router.post('/notes',(req,res,next)=>action(req,res,next,'NOTE'));
+router.post('/transfer',(req,res,next)=>action(req,res,next,'TRANSFER'));
+export default router;

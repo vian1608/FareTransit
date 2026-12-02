@@ -1,3 +1,4 @@
+import employeeWorkspaceRouter from './employee-workspace.routes.mjs';
 import express from 'express';
 import authenticate from '../../middleware/authenticate.mjs';
 import { loadBackOfficeProfile, requirePermission } from './backoffice.middleware.mjs';
@@ -17,6 +18,7 @@ import { securePaymentAdminRouter } from './secure-payment-admin.routes.mjs';
 const router = express.Router();
 router.use(authenticate, loadBackOfficeProfile);
 router.get('/me', (req,res)=>res.json({success:true,data:req.staff}));
+router.use('/employee-workspace', employeeWorkspaceRouter);
 
 // Canonical multi-service operations must be registered before the historical
 // flight-centric reporting/CRM/payment handlers. Express uses the first matching

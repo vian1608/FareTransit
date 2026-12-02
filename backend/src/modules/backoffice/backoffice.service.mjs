@@ -1,3 +1,4 @@
+import { employeeWorkspaceEnabled } from './employee-workspace.policy.mjs';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import env from '../../config/env.mjs';
@@ -38,6 +39,7 @@ export const backofficeStaffService = {
       const err = new Error('Invalid email or password.'); err.statusCode = 401; err.code = 'INVALID_CREDENTIALS'; throw err;
     }
     const grants = await backofficeRepository.permissionsForRole(staff.role_id);
+    if (!employeeWorkspaceEnabled() || !grants.some(g=>g.key==='employee.workspace')) { const err = new Error('Employee workspace has not been enabled for this account.'); err.statusCode=403; err.code='EMPLOYEE_PILOT_DISABLED'; throw err; }
     const profile = profileShape(staff, grants);
     const token = jwt.sign({ staffUserId: staff.id, email: staff.email, role: 'staff' }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
     await backofficeRepository.touchLastLogin(staff.id);
@@ -66,7 +68,9 @@ export const backofficeStaffService = {
       if (String(staff.email || '').toLowerCase() !== MERCHANT_DEMO_EMAIL || staff.role?.key !== 'merchant_test') return null;
       return demoProfileShape(staff);
     }
-    return profileShape(staff, await backofficeRepository.permissionsForRole(staff.role_id));
+    const grants = await backofficeRepository.permissionsForRole(staff.role_id);
+    if (!employeeWorkspaceEnabled() || !grants.some(g=>g.key==='employee.workspace')) return null;
+    return { ...profileShape(staff, grants), employeePilot: true };
   },
   hasPermission(profile, permission) { return Boolean(profile && (profile.permissions?.includes('*') || profile.permissions?.includes(permission))); },
   scopeFor(profile, permission) { if (!profile) return null; if (profile.permissions?.includes('*')) return 'ALL'; return profile.permissionScopes?.[permission] || null; },
