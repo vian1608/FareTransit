@@ -114,6 +114,6 @@ assert.doesNotMatch(routeIndex, /nmi-vault|paypalController|whopRouter|paymentRo
 assert.match(bookingPage, /checkout:\$\{sessionStorage\.getItem\('checkoutSessionToken'\)\}/);
 assert.match(bookingPage, /journeySessionAPI\.updateCheckout/);
 assert.match(bookingPage, /flexAssist/);
-assert.match(bookingPage, /reservationReadToken \|\| bookingCode/);
+assert.match(bookingPage, /reservationReadToken \|\| \(\/\^FT\[0-9\]\{6\}\$\/i\.test\(bookingCode\) \? bookingId : bookingCode\)/);
 
 console.log('booking end-to-end integrity contract: PASS');

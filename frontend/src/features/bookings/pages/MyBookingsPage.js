@@ -16,7 +16,7 @@ function MyBookings() {
 
   const performSearch = useCallback(async (queryToSearch) => {
     const query = String(queryToSearch || '').trim();
-    if (/^FT[0-9]{4}$/i.test(query)) {
+    if (/^FT[0-9]{6}$/i.test(query)) {
       setBookings([]); setSearched(false); setError('For your privacy, use the secure View My Booking link in your confirmation email, or contact FareTransit support with your booking reference.'); return;
     }
     if (!query) {
@@ -257,7 +257,7 @@ function MyBookings() {
               ) : searched ? (
                 <div className="bookings-state-container"><div className="empty-icon-circle"><i className="fas fa-calendar-times" /></div><h3>No Bookings Found</h3><p>We couldn't find a reservation matching <strong>"{searchQuery}"</strong>. Verify the confirmation reference and try again.</p></div>
               ) : (
-                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your existing confirmation code, or use the secure link in your confirmation email for four-digit booking references.</p></div>
+                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your existing confirmation code, or use the secure link in your confirmation email for six-digit booking references.</p></div>
               )}
             </div>
           </div>
