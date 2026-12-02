@@ -157,3 +157,24 @@ test('confirmation HTML groups child and both infant seating types without calli
   const html=Handlebars.compile('{{{bookingPassengerDetails confirmationCode}}}')({confirmationCode:booking.confirmation_code});
   for(const label of ['Adults (1)','Children (1)','Infants on Lap (1)','Infants in Seat (1)','Infant on Lap (INF)','Infant in Seat (INF)','3 occupied seats']) assert.ok(html.includes(label),label);
 });
+
+test('booking email uses the correct local airline logo on each outbound, connection and return segment', async () => {
+  const { renderEmailItineraryHtml } = await import('../src/modules/emails/email-itinerary-renderer.mjs');
+  const { emailAirlineLogoCell } = await import('../src/shared/utils/email-airline-logo.mjs');
+  const booking={confirmation_code:'LOGO-TEST',flights:[
+    {leg:'outbound',carrier_code:'DL',flight_number:'DL 709',departure_airport:'JFK',arrival_airport:'ATL',departure_date:'2026-12-22',arrival_date:'2026-12-22',departure_time_str:'17:30',arrival_time_str:'19:30'},
+    {leg:'outbound',carrier_code:'AA',flight_number:'AA 120',departure_airport:'ATL',arrival_airport:'SAN',departure_date:'2026-12-22',arrival_date:'2026-12-22',departure_time_str:'20:30',arrival_time_str:'23:00'},
+    {leg:'return',carrier_code:'DL',flight_number:'DL 683',departure_airport:'SAN',arrival_airport:'JFK',departure_date:'2027-01-02',arrival_date:'2027-01-02',departure_time_str:'12:00',arrival_time_str:'20:38'}
+  ]};
+  const itinerary=buildCanonicalItinerary(booking);
+  for(const html of [Handlebars.compile('{{{bookingItineraryDetails confirmationCode}}}')({confirmationCode:booking.confirmation_code}),renderEmailItineraryHtml(itinerary)]){
+    assert.deepEqual([...html.matchAll(/src="https:\/\/www\.faretransit\.com\/assets\/airlines\/([a-z0-9]+)\.png"/g)].map(m=>m[1]),['dl','aa','dl']);
+    assert.match(html,/Delta Air Lines/);
+    assert.match(html,/American Airlines/);
+    assert.match(html,/DL 709/);
+    assert.match(html,/DL 683/);
+  }
+  for(const code of ['','ZZ','../dl','DL" onerror="x'])assert.equal(emailAirlineLogoCell(code,'Unknown'), '');
+  assert.match(emailAirlineLogoCell('dl','<Example>'),/alt="&lt;Example&gt; logo"/);
+  for(const code of ['dl','aa'])assert.ok(fs.existsSync(path.join(root,'frontend/public/assets/airlines',code+'.png')));
+});

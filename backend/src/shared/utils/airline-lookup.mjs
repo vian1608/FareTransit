@@ -1,3 +1,4 @@
+import { emailAirlineLogoCell } from './email-airline-logo.mjs';
 import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
 import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
@@ -374,10 +375,11 @@ function renderItineraryGroupHtml(label, segments) {
       : null;
     return `
       <div style="border:1px solid #e2e8f0;border-radius:10px;padding:13px 14px;margin-top:10px;background:#fff;">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
-          <div><div style="font-size:14px;font-weight:800;color:#1f2937;">${escapeHtml(seg.airlineName || 'Airline details pending')}</div><div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(flight)} · ${escapeHtml(seg.cabinClass || 'Economy')}</div></div>
-          <div style="font-size:12px;color:#64748b;text-align:right;">${escapeHtml(formatDisplayDate(seg.departureDate))}</div>
-        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;"><tr>
+          ${emailAirlineLogoCell(seg.carrierCode, seg.airlineName)}
+          <td style="vertical-align:middle;"><div style="font-size:14px;font-weight:800;color:#1f2937;">${escapeHtml(seg.airlineName || 'Airline details pending')}</div><div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(flight)} · ${escapeHtml(seg.cabinClass || 'Economy')}</div></td>
+          <td style="font-size:12px;color:#64748b;text-align:right;vertical-align:middle;padding-left:8px;">${escapeHtml(formatDisplayDate(seg.departureDate))}</td>
+        </tr></table>
         <table role="presentation" width="100%" style="border-collapse:collapse;margin-top:12px;">
           <tr>
             <td style="width:42%;vertical-align:top;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.originCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.departureTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.originName || '')}</div></td>
