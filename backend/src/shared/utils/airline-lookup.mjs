@@ -1,4 +1,4 @@
-import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, stopCount, explicitDurationMinutes } from './flight-schedule-details.mjs';
+import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, stopCount, explicitDurationMinutes, arrivalDateForDisplay } from './flight-schedule-details.mjs';
 import { emailAirlineLogoCell, emailAirlineLogoUrl } from './email-airline-logo.mjs';
 import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
@@ -387,7 +387,7 @@ function renderItineraryGroupHtml(label, segments) {
           <tr>
             <td style="width:42%;vertical-align:top;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.originCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.departureTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.originName || '')}</div></td>
             <td style="width:16%;text-align:center;color:#9f1239;font-size:20px;font-weight:900;">→</td>
-            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div>${seg.arrivalDate ? `<div style="font-size:11px;color:#64748b;">${escapeHtml(formatDisplayDate(seg.arrivalDate))}${arrivalDayLabel(seg)?' ('+escapeHtml(arrivalDayLabel(seg))+')':''}</div>`:''}</td>
+            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div>${arrivalDateForDisplay(seg) ? `<div style="font-size:11px;color:#64748b;">${escapeHtml(formatDisplayDate(arrivalDateForDisplay(seg)))}${arrivalDayLabel(seg)?' ('+escapeHtml(arrivalDayLabel(seg))+')':''}</div>`:''}</td>
           </tr>
         </table>
         <div style="text-align:center;color:#475569;font-size:12px;font-weight:700;margin-top:10px;">${escapeHtml(segmentDetails(seg))}</div>

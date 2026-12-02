@@ -236,7 +236,7 @@ test('itinerary durations account for airport timezones, overnight dates, and st
   assert.match(output,/3h 20m/);assert.match(output,/2h 55m/);assert.match(output,/Non-stop/);assert.match(output,/\+1 day/);
  }
  const flight=itinerary.return[0];
- assert.equal(segmentDuration({...flight,arrivalDate:flight.departureDate}),null);
+ assert.equal(segmentDuration({...flight,arrivalDate:flight.departureDate}),175);
  assert.equal(inferImportedArrivalDate(flight),'2026-12-22');
  assert.equal(segmentDuration({...flight,originCode:'ZZZ'}),null);
  assert.equal(segmentDuration({...flight,originCode:'ZZZ',durationMinutes:175}),175);
@@ -248,4 +248,37 @@ test('itinerary durations account for airport timezones, overnight dates, and st
  const second={originCode:'DEN',destinationCode:'LAS',departureDate:'2026-12-18',arrivalDate:'2026-12-18',departureTime:'13:00',arrivalTime:'14:00',stops:0};
  assert.match(journeyDetails([first,second]),/6h · 1 stop/);
  assert.equal(fs.readFileSync(path.join(root,'frontend/src/shared/utils/flightScheduleDetails.js'),'utf8'),fs.readFileSync(path.join(root,'backend/src/shared/utils/flight-schedule-details.mjs'),'utf8'));
+});
+
+test('legacy same-day arrival is inferred consistently without rewriting saved itinerary',async()=>{
+ const {resolveArrivalSchedule,arrivalDateForDisplay,segmentDuration,segmentDetails,journeyDetails,connectionDetails}=await import('../src/shared/utils/flight-schedule-details.mjs');
+ const {renderEmailItineraryHtml,renderEmailItineraryText}=await import('../src/modules/emails/email-itinerary-renderer.mjs');
+ const booking={confirmation_code:'LEGACY-OVERNIGHT-TEST',flights:[
+ {leg:'outbound',carrier_code:'WN',flight_number:'2105',departure_airport:'HOU',arrival_airport:'LAS',departure_date:'2026-12-18',arrival_date:'2026-12-18',departure_time_str:'22:35',arrival_time_str:'23:55',stops:0},
+ {leg:'return',carrier_code:'WN',flight_number:'1767',departure_airport:'LAS',arrival_airport:'HOU',departure_date:'2026-12-21',arrival_date:'2026-12-21',departure_time_str:'20:40',arrival_time_str:'01:35',stops:0}]};
+ const before=JSON.stringify(booking);
+ const itinerary=buildCanonicalItinerary(booking),seg=itinerary.return[0];
+ assert.deepEqual(resolveArrivalSchedule(seg),{date:'2026-12-22',inferred:true});
+ assert.equal(segmentDuration(seg),175);
+ assert.equal(seg.arrivalDate,'2026-12-21');
+ assert.equal(JSON.stringify(booking),before);
+ const html=Handlebars.compile('{{{bookingItineraryDetails confirmationCode}}}')({confirmationCode:booking.confirmation_code});
+ assert.match(html,/Dec 22, 2026/);
+ for(const output of [html,renderEmailItineraryHtml(itinerary),renderEmailItineraryText(itinerary)]){
+  assert.match(output,/2h 55m/);assert.match(output,/\+1 day/);assert.match(output,/Arrival date inferred/);assert.doesNotMatch(output,/Duration not confirmed/);
+ }
+ assert.match(journeyDetails([seg]),/2h 55m · Non-stop · Arrival date inferred/);
+ const connecting={originCode:'HOU',destinationCode:'MCO',departureDate:'2026-12-22',arrivalDate:'2026-12-22',departureTime:'03:05',arrivalTime:'06:05',stops:0};
+ assert.equal(connectionDetails(seg,connecting),'Layover 1h 30m');
+ assert.match(journeyDetails([seg,connecting]),/6h 25m · 1 stop/);
+ assert.deepEqual(resolveArrivalSchedule({...seg,arrivalDate:'2026-12-22'}),{date:'2026-12-22',inferred:false});
+ assert.equal(segmentDuration({...seg,arrivalDate:'2026-12-20'}),null);
+ assert.equal(segmentDuration({...seg,originCode:'ZZZ'}),null);
+ assert.equal(segmentDuration({...seg,durationMinutes:60}),null);
+ assert.equal(segmentDuration({...seg,originCode:'JFK',destinationCode:'BOS',departureTime:'14:00',arrivalTime:'13:00'}),null);
+ assert.equal(arrivalDateForDisplay({...seg,arrivalDate:'invalid'}),'invalid');
+ assert.equal(segmentDuration({...seg,arrivalDate:'2026-12-31',departureDate:'2026-12-31'}),175);
+ assert.equal(arrivalDateForDisplay({...seg,arrivalDate:'2026-12-31',departureDate:'2026-12-31'}),'2027-01-01');
+ assert.equal(resolveArrivalSchedule(itinerary.outbound[0]).inferred,false);
+ assert.doesNotMatch(segmentDetails(itinerary.outbound[0]),/inferred/);
 });

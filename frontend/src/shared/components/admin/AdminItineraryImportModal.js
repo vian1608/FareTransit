@@ -1,4 +1,4 @@
-import { segmentDetails } from '../../utils/flightScheduleDetails';
+import { segmentDetails, arrivalDateForDisplay } from '../../utils/flightScheduleDetails';
 import React, { useState } from 'react';
 import { parseGdsLine, resolveAirlineName } from '../../utils/gdsItineraryHelper';
 import { canonicalizeSegments, normalizeItineraryType, validateJourneyContinuity } from '../../utils/itineraryArchitecture';
@@ -442,7 +442,7 @@ export default function AdminItineraryImportModal({
                   </div>
                   <div style={{ textAlign: 'right', fontSize: '12px', color: '#475569' }}>
                     <div>Dep: {seg.departureDate} @ {seg.departureTime}</div>
-                    <div>Arr: {seg.arrivalDate || seg.departureDate} @ {seg.arrivalTime}</div>
+                    <div>Arr: {arrivalDateForDisplay({originCode:seg.origin_airport||seg.originAirport,destinationCode:seg.destination_airport||seg.destinationAirport,departureDate:seg.departureDate,departureTime:seg.departureTime,arrivalDate:seg.arrivalDate,arrivalTime:seg.arrivalTime,duration:seg.duration}) || seg.arrivalDate || seg.departureDate} @ {seg.arrivalTime}</div>
                     <div>{segmentDetails({originCode:seg.origin_airport||seg.originAirport,destinationCode:seg.destination_airport||seg.destinationAirport,departureDate:seg.departureDate,departureTime:seg.departureTime,arrivalDate:seg.arrivalDate,arrivalTime:seg.arrivalTime,stops:seg.stop_count??seg.stops??0,duration:seg.duration})}</div>
                   </div>
                 </div>

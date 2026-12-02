@@ -1,4 +1,4 @@
-import { segmentDetails, journeyDetails, connectionDetails } from '../../shared/utils/flight-schedule-details.mjs';
+import { segmentDetails, journeyDetails, connectionDetails, arrivalDateForDisplay } from '../../shared/utils/flight-schedule-details.mjs';
 import { renderEmailItineraryText } from '../../modules/emails/email-itinerary-renderer.mjs';
 import { emailReturnDateError } from '../../modules/emails/email-return-date-guard.mjs';
 import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
@@ -509,7 +509,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       outboundDestinationCode: outboundSegs[outboundSegs.length - 1]?.destinationCode || '',
       outboundDepartureDate: formatUsDate(outSeg.departureDate),
       outboundDepartureTime: formatUsTime(outSeg.departureTime),
-      outboundArrivalDate: formatUsDate(outSeg.arrivalDate),
+      outboundArrivalDate: formatUsDate(arrivalDateForDisplay(outSeg)),
       outboundArrivalTime: formatUsTime(outSeg.arrivalTime),
       outboundCabin: outSeg.cabinClass,
       outboundStops: outboundSegs.length > 1 ? `${outboundSegs.length - 1} Stop(s)` : (outSeg.stops === 0 ? 'Nonstop' : `${outSeg.stops || 0} Stop(s)`),
@@ -524,7 +524,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
       returnDestinationCode: returnSegs.length > 0 ? returnSegs[returnSegs.length - 1]?.destinationCode : '',
       returnDepartureDate: retSeg ? formatUsDate(retSeg.departureDate) : '',
       returnDepartureTime: retSeg ? formatUsTime(retSeg.departureTime) : '',
-      returnArrivalDate: retSeg ? formatUsDate(retSeg.arrivalDate) : '',
+      returnArrivalDate: retSeg ? formatUsDate(arrivalDateForDisplay(retSeg)) : '',
       returnArrivalTime: retSeg ? formatUsTime(retSeg.arrivalTime) : '',
       returnCabin: retSeg?.cabinClass || '',
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
@@ -542,7 +542,7 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
     const outboundDestinationCodeTxt = outboundSegs[outboundSegs.length - 1]?.destinationCode || '';
     const outboundDepartureDateTxt = formatUsDate(outSeg.departureDate);
     const outboundDepartureTimeTxt = formatUsTime(outSeg.departureTime);
-    const outboundArrivalDateTxt = formatUsDate(outSeg.arrivalDate);
+    const outboundArrivalDateTxt = formatUsDate(arrivalDateForDisplay(outSeg));
     const outboundArrivalTimeTxt = formatUsTime(outSeg.arrivalTime);
     const outboundCabinTxt = outSeg.cabinClass || 'Economy';
     const outboundStopsTxt = outboundSegs.length > 1 ? `${outboundSegs.length - 1} Stop(s)` : (outSeg.stops === 0 ? 'Nonstop' : `${outSeg.stops || 0} Stop(s)`);
@@ -758,7 +758,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
       outboundDestinationCode: outboundSegs[outboundSegs.length - 1]?.destinationCode || '',
       outboundDepartureDate: formatUsDate(outSeg.departureDate),
       outboundDepartureTime: formatUsTime(outSeg.departureTime),
-      outboundArrivalDate: formatUsDate(outSeg.arrivalDate),
+      outboundArrivalDate: formatUsDate(arrivalDateForDisplay(outSeg)),
       outboundArrivalTime: formatUsTime(outSeg.arrivalTime),
       outboundCabin: outSeg.cabinClass,
       outboundStops: outboundSegs.length > 1 ? `${outboundSegs.length - 1} Stop(s)` : (outSeg.stops === 0 ? 'Nonstop' : `${outSeg.stops || 0} Stop(s)`),
@@ -773,7 +773,7 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
       returnDestinationCode: returnSegs.length > 0 ? returnSegs[returnSegs.length - 1]?.destinationCode : '',
       returnDepartureDate: retSeg ? formatUsDate(retSeg.departureDate) : '',
       returnDepartureTime: retSeg ? formatUsTime(retSeg.departureTime) : '',
-      returnArrivalDate: retSeg ? formatUsDate(retSeg.arrivalDate) : '',
+      returnArrivalDate: retSeg ? formatUsDate(arrivalDateForDisplay(retSeg)) : '',
       returnArrivalTime: retSeg ? formatUsTime(retSeg.arrivalTime) : '',
       returnCabin: retSeg?.cabinClass || '',
       returnStops: returnSegs.length > 1 ? `${returnSegs.length - 1} Stop(s)` : (retSeg?.stops === 0 ? 'Nonstop' : `${retSeg?.stops || 0} Stop(s)`)
@@ -1005,7 +1005,7 @@ export function renderFlightItineraryHtml(bookingOrSegments) {
     const lastSeg = segList[segList.length - 1];
 
     const overallDepDate = firstSeg.departureDate || (firstSeg.departureAt ? String(firstSeg.departureAt).split('T')[0] : '');
-    const overallArrDate = lastSeg.arrivalDate || (lastSeg.arrivalAt ? String(lastSeg.arrivalAt).split('T')[0] : '');
+    const overallArrDate = arrivalDateForDisplay(lastSeg) || (lastSeg.arrivalAt ? String(lastSeg.arrivalAt).split('T')[0] : '');
     const arrDayShiftLabel = getArrivalDayShiftLabel(overallDepDate, overallArrDate);
 
     // Multi-carrier check
