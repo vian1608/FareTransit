@@ -1,4 +1,4 @@
-import { bookingSegments, categoryForTrip, itineraryDateError, isCalendarDate } from '../../shared/utils/adminBookingRules.mjs';
+import { bookingSegments, categoryForTrip, itineraryDateError, isCalendarDate, fullPassengerName, eligibleNewPrimary, todayDate } from '../../shared/utils/adminBookingRules.mjs';
 
 // Called only by the authenticated admin controller, before any service wrapper.
 // Public checkout keeps its selected fare-category contract.
@@ -17,13 +17,16 @@ export function normalizeAdminBookingPayload(payload) {
       }
       passengerList = passengerList.map((p, index) => {
         const category = categoryForTrip(p.dateOfBirth, segments);
-        const name = [p.firstName, p.lastName].filter(Boolean).join(' ') || `Passenger #${index + 1}`;
+        const identity = { firstName: String(p.firstName ?? p.first_name ?? '').trim(), middleName: String(p.middleName ?? p.middle_name ?? '').trim() || null, lastName: String(p.lastName ?? p.last_name ?? '').trim() };
+        const name = fullPassengerName(identity) || `Passenger #${index + 1}`;
+        if (Object.values(identity).some(value => value && value.length > 80)) fail(`${name}: Name fields must be 80 characters or fewer.`);
         if (!draft && category.error) fail(`${name}: ${category.error}`);
         const role = category.role || null;
         const infantType = role === 'infant' ? String(p.infantType || p.infant_type || '').toUpperCase() : null;
         if (!draft && role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(infantType)) fail(`${name}: Select infant in seat or on lap.`);
-        return { ...p, dateOfBirth: draft && !isCalendarDate(p.dateOfBirth) ? null : p.dateOfBirth, role, infantType, infant_type: infantType };
+        return { ...p, ...identity, dateOfBirth: draft && (!isCalendarDate(p.dateOfBirth) || p.dateOfBirth > todayDate() || p.dateOfBirth < '1900-01-01') ? null : p.dateOfBirth, role, infantType, infant_type: infantType };
       });
+      if (!draft && !eligibleNewPrimary(passengerList[0])) fail('Select a primary passenger aged 18 or older.');
     }
   return { ...payload, passengers: passengerList };
 }

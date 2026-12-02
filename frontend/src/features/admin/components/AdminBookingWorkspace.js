@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AirlineLogo from '../../../shared/components/AirlineLogo';
+import AdminDobField from '../../../shared/components/AdminDobField';
+import { fullPassengerName, passengerCategory } from '../../../shared/utils/adminBookingRules';
 import { getAirlineName } from '../../../shared/utils/airlineCatalog';
 import { groupSegmentsIntoJourneys, inferLegacyItineraryType } from '../../../shared/utils/itineraryArchitecture';
 import './AdminBookingWorkspace.css';
@@ -102,16 +104,7 @@ function formatClock(value) {
   return `${display}:${minute} ${suffix}`;
 }
 
-function ageFromDob(value) {
-  if (!value) return null;
-  const dob = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(dob.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - dob.getFullYear();
-  const beforeBirthday = today.getMonth() < dob.getMonth() || (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate());
-  if (beforeBirthday) age -= 1;
-  return age >= 0 ? age : null;
-}
+function ageFromDob(value) { return passengerCategory(value, '')?.age ?? null; }
 
 function eligiblePrimary(passenger) {
   const age = ageFromDob(passenger.dateOfBirth);
@@ -320,6 +313,7 @@ export default function AdminBookingWorkspace() {
 
   const savePassengers = async () => {
     if (!booking?.id || saving) return;
+    if (passengers.some(p => p.dobText && !p.dateOfBirth)) { setError('Correct the invalid or incomplete date of birth before saving.'); return; }
     const primaryPassengerIndex = passengers.findIndex(p => p.isPrimary && eligiblePrimary(p));
     if (primaryPassengerIndex < 0) { setError('Select an eligible adult as the primary passenger.'); return; }
     setSaving(true);
@@ -399,17 +393,17 @@ export default function AdminBookingWorkspace() {
 
             {passengerEditorOpen && (
               <div className="abx-editor">
-                <div className="abx-contact-editor"><h3>Primary Passenger</h3><div className="abx-form-grid"><label><span>Select primary passenger *</span><select value={passengers.findIndex(p => p.isPrimary && eligiblePrimary(p))} disabled={saving} onChange={event => { const selected = Number(event.target.value); setPassengers(current => current.map((p, i) => ({ ...p, isPrimary: i === selected && eligiblePrimary(p) }))); }}><option value={-1} disabled>Select an adult</option>{passengers.map((p, i) => <option key={p.id || i} value={i} disabled={!eligiblePrimary(p)}>{[p.firstName, p.lastName].filter(Boolean).join(' ') || `Passenger ${i + 1}`}{!eligiblePrimary(p) ? ' (not eligible)' : ''}</option>)}</select><small>Children and infants cannot be the primary passenger. The selected adult will appear first after saving.</small></label></div></div>
+                <div className="abx-contact-editor"><h3>Primary Passenger</h3><div className="abx-form-grid"><label><span>Select primary passenger *</span><select value={passengers.findIndex(p => p.isPrimary && eligiblePrimary(p))} disabled={saving} onChange={event => { const selected = Number(event.target.value); setPassengers(current => current.map((p, i) => ({ ...p, isPrimary: i === selected && eligiblePrimary(p) }))); }}><option value={-1} disabled>Select an adult</option>{passengers.map((p, i) => <option key={p.id || i} value={i} disabled={!eligiblePrimary(p)}>{fullPassengerName(p) || `Passenger ${i + 1}`}{!eligiblePrimary(p) ? ' (not eligible)' : ''}</option>)}</select><small>Children and infants cannot be the primary passenger. The selected adult will appear first after saving.</small></label></div></div>
                 {passengers.map((passenger, index) => (
                   <details className="abx-passenger-editor" open={index === 0} key={passenger.id || index}>
-                    <summary><strong>Passenger {index + 1}{passenger.isPrimary ? ' · Primary' : ''}</strong><span>{passenger.firstName} {passenger.lastName}</span><b>⌄</b></summary>
+                    <summary><strong>Passenger {index + 1}{passenger.isPrimary ? ' · Primary' : ''}</strong><span>{fullPassengerName(passenger)}</span><b>⌄</b></summary>
                     <div className="abx-form-grid">
                       <label><span>Passenger type</span><select value={passenger.role} onChange={event => updatePassenger(index, 'role', event.target.value)}><option value="adult">Adult</option><option value="child">Child / minor (CRM)</option><option value="infant">Infant</option></select></label>
                       <label><span>Title</span><select value={passenger.title} onChange={event => updatePassenger(index, 'title', event.target.value)}><option value="">None</option><option>Mr</option><option>Ms</option><option>Mrs</option><option>Dr</option></select></label>
                       <label><span>First name *</span><input value={passenger.firstName} onChange={event => updatePassenger(index, 'firstName', event.target.value)} /></label>
                       <label><span>Middle name</span><input value={passenger.middleName} onChange={event => updatePassenger(index, 'middleName', event.target.value)} /></label>
                       <label><span>Last name *</span><input value={passenger.lastName} onChange={event => updatePassenger(index, 'lastName', event.target.value)} /></label>
-                      <label><span>Date of birth</span><input type="date" max={new Date().toISOString().slice(0, 10)} value={passenger.dateOfBirth} onChange={event => updatePassenger(index, 'dateOfBirth', event.target.value)} /><small>{ageFromDob(passenger.dateOfBirth) !== null ? `Current age: ${ageFromDob(passenger.dateOfBirth)} years. ` : ''}CRM age is independent of airline fare type.</small></label>
+                      <div><AdminDobField label="Date of birth" value={passenger.dateOfBirth} rawValue={passenger.dobText} onChange={(iso, display) => setPassengers(current => ensurePrimary(current.map((p,i) => i === index ? { ...p, dateOfBirth: iso, dobText: display } : p)))} /><small>{ageFromDob(passenger.dateOfBirth) !== null ? `Current age: ${ageFromDob(passenger.dateOfBirth)} years. ` : ''}CRM age is independent of airline fare type.</small></div>
                       <label><span>Gender</span><select value={passenger.gender} onChange={event => updatePassenger(index, 'gender', event.target.value)}><option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option><option value="X">X / Unspecified</option></select></label>
                       <label><span>Nationality</span><input value={passenger.nationality} onChange={event => updatePassenger(index, 'nationality', event.target.value)} placeholder="e.g. United States" /></label>
                       <label><span>Passport number</span><input value={passenger.passportNumber} onChange={event => updatePassenger(index, 'passportNumber', event.target.value.toUpperCase())} autoComplete="off" /></label>

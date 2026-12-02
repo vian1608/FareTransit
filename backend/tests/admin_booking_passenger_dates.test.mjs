@@ -35,7 +35,28 @@ test('frontend and backend calendar rules stay identical', () => {
 });
 
 test('admin request normalizes the original incorrect adult role before service wrappers', () => {
-  const payload = { actionType: 'create_without_payment', flight: { tripType: 'round_trip', outbound: [out], return: [back] }, passengers: [{ firstName: 'Test', role: 'adult', dateOfBirth: '2018-06-15' }] };
-  assert.equal(normalizeAdminBookingPayload(payload).passengers[0].role, 'child');
+  const payload = { actionType: 'create_without_payment', flight: { tripType: 'round_trip', outbound: [out], return: [back] }, passengers: [{ firstName: 'Primary', lastName: 'Test', role: 'adult', dateOfBirth: '1980-01-01' }, { firstName: 'Test', role: 'adult', dateOfBirth: '2018-06-15' }] };
+  assert.equal(normalizeAdminBookingPayload(payload).passengers[1].role, 'child');
   assert.throws(() => normalizeAdminBookingPayload({ ...payload, flight: { ...payload.flight, return: [{...back, departure_date: '2026-01-02'}] } }), /travel year/);
+});
+
+test('DOB typing rejects random digits, impossible dates and future DOB; valid paste normalizes', async () => {
+  const { parseDobInput } = await import('../src/shared/utils/adminBookingRules.mjs');
+  for (const raw of ['323232','13/12/1995','04/31/1995','02/29/2025','12/31/2099','123456789','1013','abc10131985']) {
+    assert.equal(parseDobInput(raw,today).iso,'',raw);
+    assert.ok(parseDobInput(raw,today).error,raw);
+  }
+  assert.deepEqual(parseDobInput('10131985',today),{display:'10/13/1985',iso:'1985-10-13',error:''});
+  assert.equal(parseDobInput('2024-02-29',today).iso,'2024-02-29');
+  assert.equal(parseDobInput('',today).iso,'');
+});
+test('middle names are optional and preserve structured names and primary eligibility', async () => {
+  const { fullPassengerName, eligibleNewPrimary } = await import('../src/shared/utils/adminBookingRules.mjs');
+  assert.equal(fullPassengerName({firstName:'Mary Jane',middleName:'Anne Louise',lastName:"O’Connor"}),'Mary Jane Anne Louise O’Connor');
+  assert.equal(fullPassengerName({first_name:'Mary Jane',last_name:'Doe'}),'Mary Jane Doe');
+  assert.equal(eligibleNewPrimary({dateOfBirth:'2008-12-03'},today),false);
+  assert.equal(eligibleNewPrimary({dateOfBirth:'2008-12-02'},today),true);
+  const payload = {actionType:'create_without_payment',flight:{tripType:'one_way',outbound:[out]},passengers:[{firstName:'Mary Jane',middleName:'Anne Louise',lastName:'Doe',dateOfBirth:'1980-01-01'}]};
+  assert.equal(normalizeAdminBookingPayload(payload).passengers[0].middleName,'Anne Louise');
+  assert.throws(()=>normalizeAdminBookingPayload({...payload,passengers:[{...payload.passengers[0],dateOfBirth:'2012-01-01'}]}),/18 or older/);
 });

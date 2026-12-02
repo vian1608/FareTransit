@@ -5,169 +5,17 @@ import { buildGdsStyleReferenceLines, parseGdsLine, CHATGPT_PROMPT_TEMPLATE } fr
 import AdminItineraryImportModal from '../../../shared/components/admin/AdminItineraryImportModal';
 import AdminItineraryHelpModal from '../../../shared/components/admin/AdminItineraryHelpModal';
 import ItineraryTimeline from '../../../shared/components/ItineraryTimeline';
-import { bookingSegments, categoryForTrip, itineraryDateError, isCalendarDate } from '../../../shared/utils/adminBookingRules';
+import AdminDobField from '../../../shared/components/AdminDobField';
+import { bookingSegments, categoryForTrip, itineraryDateError, fullPassengerName, eligibleNewPrimary } from '../../../shared/utils/adminBookingRules';
 import './AdminDashboardPage.css';
 
 // ----------------------------------------------------
 // CONTROLLED DATE OF BIRTH COMPONENT (Fixes MM/DD/YYYY Typing & Clearing)
 // ----------------------------------------------------
-function DobInputComponent({ value, onChange, label = "Date of Birth", required = false, hasError = false, errorMessage = "" }) {
-  const formatIsoToDisplay = (isoStr) => {
-    if (!isoStr) return '';
-    if (isoStr.includes('/')) return isoStr;
-    const parts = isoStr.split('-');
-    if (parts.length === 3) {
-      return `${parts[1]}/${parts[2]}/${parts[0]}`;
-    }
-    return isoStr;
-  };
-
-  const [inputText, setInputText] = useState(() => formatIsoToDisplay(value));
-  const datePickerRef = useRef(null);
-
-  useEffect(() => {
-    setInputText(formatIsoToDisplay(value));
-  }, [value]);
-
-  const handleTextChange = (e) => {
-    let raw = e.target.value;
-    raw = raw.replace(/[^\d/]/g, '').slice(0, 10);
-    setInputText(raw);
-
-    if (raw.length === 10) {
-      const match = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (match) {
-        const m = parseInt(match[1], 10);
-        const d = parseInt(match[2], 10);
-        const y = parseInt(match[3], 10);
-        const nowYear = new Date().getFullYear();
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear && isCalendarDate(`${y}-${match[1]}-${match[2]}`)) {
-          const iso = `${y}-${match[1]}-${match[2]}`;
-          onChange(iso);
-          return;
-        }
-      }
-    }
-    // Invalid edits must not leave a previous valid DOB in parent state.
-    onChange(raw);
-  };
-
-  const handleBlur = () => {
-    if (!inputText) {
-      onChange('');
-      return;
-    }
-    if (inputText.length === 10) {
-      const match = inputText.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (match) {
-        const m = parseInt(match[1], 10);
-        const d = parseInt(match[2], 10);
-        const y = parseInt(match[3], 10);
-        const nowYear = new Date().getFullYear();
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= nowYear && isCalendarDate(`${y}-${match[1]}-${match[2]}`)) {
-          const iso = `${y}-${match[1]}-${match[2]}`;
-          onChange(iso);
-          return;
-        }
-      }
-    }
-  };
-
-  const handleCalendarChange = (e) => {
-    const val = e.target.value; // YYYY-MM-DD
-    if (val) {
-      onChange(val);
-      setInputText(formatIsoToDisplay(val));
-    }
-  };
-
-  const handleClear = () => {
-    setInputText('');
-    onChange('');
-  };
-
-  return (
-    <div className="drawer-form-field" style={{ position: 'relative' }}>
-      <label>
-        {label} {required && <span className="required-marker" style={{ color: '#b91c1c', fontWeight: 800, marginLeft: '2px' }}>*</span>}
-      </label>
-      <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-        <input
-          type="text"
-          inputMode="numeric"
-          placeholder="MM/DD/YYYY"
-          maxLength={10}
-          aria-required={required ? "true" : "false"}
-          value={inputText}
-          onChange={handleTextChange}
-          onBlur={handleBlur}
-          onFocus={(e) => e.target.select()}
-          style={{
-            width: '100%',
-            paddingRight: inputText ? '75px' : '35px',
-            border: hasError ? '2px solid #b91c1c' : undefined,
-            background: hasError ? '#fef2f2' : undefined
-          }}
-        />
-        {inputText && (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label="Clear date of birth"
-            title="Clear date of birth"
-            style={{
-              position: 'absolute',
-              right: '32px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              background: 'none',
-              border: 'none',
-              color: '#ef4444',
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              fontSize: '0.8rem',
-              padding: '2px 4px'
-            }}
-          >
-            × Clear
-          </button>
-        )}
-        <input
-          type="date"
-          ref={datePickerRef}
-          onChange={handleCalendarChange}
-          style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', right: 0, width: '1px' }}
-        />
-        <button
-          type="button"
-          onClick={() => datePickerRef.current && datePickerRef.current.showPicker ? datePickerRef.current.showPicker() : datePickerRef.current.click()}
-          aria-label="Open date picker"
-          title="Open date picker"
-          style={{
-            position: 'absolute',
-            right: '8px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            background: 'none',
-            border: 'none',
-            color: '#64748b',
-            cursor: 'pointer',
-            fontSize: '0.9rem'
-          }}
-        >
-          <i className="fas fa-calendar-alt"></i>
-        </button>
-      </div>
-      <small style={{ color: hasError ? '#b91c1c' : '#64748b', fontSize: '0.72rem', marginTop: '2px', display: 'block', fontWeight: hasError ? 700 : 'normal' }}>
-        {hasError && errorMessage ? errorMessage : 'Enter as MM/DD/YYYY or choose from calendar.'}
-      </small>
-    </div>
-  );
-}
-
 export default function AdminCreateBookingPage() {
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState(1); // 1 to 5
+  const [currentStep, setCurrentStep] = useState(1);
+  const [collapsedPassengers, setCollapsedPassengers] = useState({}); // 1 to 5
 
   // Authentication is verified by the enclosing BackOfficeRouter Guard.
 
@@ -193,9 +41,11 @@ export default function AdminCreateBookingPage() {
       infantType: '',
       title: 'Mr',
       firstName: '',
+      middleName: '',
       lastName: '',
       gender: 'Male',
       dateOfBirth: '',
+      dobText: '',
       passportNumber: '',
       passportCountry: 'United States',
       passportExpiry: ''
@@ -240,14 +90,14 @@ export default function AdminCreateBookingPage() {
   // STEP 3 STATE: Pricing Breakdown
   // ----------------------------------------------------
   const [pricing, setPricing] = useState({
-    supplierCost: '620.00',
-    supplierTaxes: '80.00',
-    supplierFees: '20.00',
-    agencyFee: '50.00',
-    markup: '80.00',
+    supplierCost: '',
+    supplierTaxes: '',
+    supplierFees: '',
+    agencyFee: '',
+    markup: '',
     discount: '0.00',
     currency: 'USD',
-    finalCustomerTotal: '850.00',
+    finalCustomerTotal: '',
     priceOverrideReason: ''
   });
 
@@ -466,7 +316,7 @@ export default function AdminCreateBookingPage() {
   const bookingSavedRef = useRef(false);
   useEffect(() => {
     const warnOnUnload = event => {
-      const dirty = Boolean(contactInfo.email || contactInfo.phone || passengers.some(p => p.firstName || p.lastName || p.dateOfBirth || p.passportNumber) || outboundSegments.length || returnSegments.length || multiCityJourneysState.length);
+      const dirty = Boolean(contactInfo.email || contactInfo.phone || passengers.some(p => p.firstName || p.middleName || p.lastName || p.dateOfBirth || p.dobText || p.passportNumber) || outboundSegments.length || returnSegments.length || multiCityJourneysState.length);
       if (dirty && !bookingSavedRef.current) { event.preventDefault(); event.returnValue = ''; }
     };
     window.addEventListener('beforeunload', warnOnUnload);
@@ -486,6 +336,8 @@ export default function AdminCreateBookingPage() {
     if (!contactInfo.email || !contactInfo.email.includes('@')) {
       errs.push('Please enter a valid Contact Email in Step 1.');
     }
+    if (!contactInfo.phone.trim()) errs.push('Please enter a primary contact phone number.');
+    if (!eligibleNewPrimary(passengers[0])) errs.push('Select a primary passenger aged 18 or older.');
     if (passengers.length === 0 || !passengers[0].firstName || !passengers[0].lastName) {
       errs.push('Please enter primary passenger First and Last Name in Step 1.');
     }
@@ -500,6 +352,7 @@ export default function AdminCreateBookingPage() {
       if (activeSegments.length && category.role === 'infant' && !['IN_SEAT', 'ON_LAP'].includes(p.infantType)) errs.push(`Passenger #${idx + 1}: Select infant in seat or on lap.`);
     });
     setDobErrors(newDobErrs);
+    if (errs.length) setCollapsedPassengers({});
     return errs;
   };
 
@@ -637,7 +490,7 @@ export default function AdminCreateBookingPage() {
       const payload = {
         actionType,
         clientRequestId: idempotencyKey,
-        customerName: `${passengers[0]?.firstName || ''} ${passengers[0]?.lastName || ''}`.trim() || 'Valued Passenger',
+        customerName: fullPassengerName(passengers[0]) || 'Valued Passenger',
         email: contactInfo.email,
         phone: contactInfo.phone,
 
@@ -663,8 +516,9 @@ export default function AdminCreateBookingPage() {
           role: passengerDetails(p).role || null,
           infantType: passengerDetails(p).role === 'infant' ? p.infantType : null,
           title: p.title,
-          firstName: p.firstName,
-          lastName: p.lastName,
+          firstName: p.firstName.trim(),
+          middleName: p.middleName?.trim() || null,
+          lastName: p.lastName.trim(),
           gender: p.gender,
           dateOfBirth: p.dateOfBirth,
           passportNumber: p.passportNumber,
@@ -801,7 +655,7 @@ export default function AdminCreateBookingPage() {
   };
 
   return (
-    <div className="admin-dashboard-page" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="admin-dashboard-page ft-booking-create">
       {/* HEADER & ACTION BUTTONS */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '2px solid #cbd5e1', paddingBottom: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -836,7 +690,7 @@ export default function AdminCreateBookingPage() {
       )}
 
       {/* 5 WORKFLOW STEPS STEPPER CONTROL */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #cbd5e1', marginBottom: '24px', background: '#f8fafc', borderRadius: '8px', padding: '4px' }}>
+      <div className="ft-booking-stepper" aria-label="Booking progress">
         {[
           { num: 1, label: '1. Passenger & Contact' },
           { num: 2, label: '2. Itinerary' },
@@ -848,20 +702,10 @@ export default function AdminCreateBookingPage() {
             key={step.num}
             type="button"
             onClick={() => goToStep(step.num)}
-            style={{
-              flex: 1,
-              padding: '10px 14px',
-              border: 'none',
-              borderRadius: '6px',
-              background: currentStep === step.num ? '#1e3a5f' : 'transparent',
-              color: currentStep === step.num ? '#ffffff' : '#64748b',
-              fontWeight: currentStep === step.num ? '700' : '600',
-              fontSize: '0.83rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
+            className={'ft-booking-step' + (currentStep === step.num ? ' is-current' : '') + (currentStep > step.num ? ' is-previous' : '')}
+            aria-current={currentStep === step.num ? 'step' : undefined}
           >
-            {step.label}
+            <span className="ft-step-number">{step.num}</span><span>{step.label.replace(/^\d+\. /, '')}</span>
           </button>
         ))}
       </div>
@@ -886,26 +730,27 @@ export default function AdminCreateBookingPage() {
                 <input type="email" value={contactInfo.email} onChange={e => { setContactInfo({ ...contactInfo, email: e.target.value }); setErrorMsg(''); }} placeholder="customer@example.com" />
               </div>
               <div className="drawer-form-field">
-                <label style={{ fontWeight: 700 }}>Contact Phone</label>
+                <label style={{ fontWeight: 700 }}>Contact Phone <span className="required-marker">*</span></label>
                 <input type="text" value={contactInfo.phone} onChange={e => setContactInfo({ ...contactInfo, phone: e.target.value })} placeholder="+1 (555) 000-0000" />
               </div>
             </div>
 
-            <h4 style={{ color: '#334155', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', marginBottom: '14px' }}>Passengers List</h4>
+            <div className="ft-passenger-list-heading"><h4>Passengers ({passengers.length})</h4><span>{['adult','child','infant'].map(role => `${passengers.filter(p => passengerDetails(p).role === role).length} ${role.toUpperCase()}`).join(' · ')}</span></div>
 
             {passengers.map((p, pIdx) => (
-              <div key={p.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontWeight: 700, color: '#1e3a5f' }}>
-                  <span>Passenger #{pIdx + 1} ({pIdx === 0 ? 'Primary Passenger' : 'Additional Passenger'})</span>
-                  {pIdx > 0 && (
-                    <button type="button" onClick={() => setPassengers(passengers.filter((_, idx) => idx !== pIdx))} style={{ color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem' }}>
-                      Remove Passenger
-                    </button>
-                  )}
+              <div key={p.id} className="ft-passenger-card">
+                <div className="ft-passenger-header">
+                  <button type="button" className="ft-passenger-toggle" aria-expanded={!collapsedPassengers[p.id]} onClick={() => setCollapsedPassengers(old => ({ ...old, [p.id]: !old[p.id] }))}>
+                    <i className="fas fa-user" aria-hidden="true" /><span><strong>Passenger #{pIdx + 1}{pIdx === 0 ? ' · Primary' : ''}</strong><small>{fullPassengerName(p) || 'New passenger'}</small></span>
+                    <i className={'fas fa-chevron-' + (collapsedPassengers[p.id] ? 'down' : 'up')} aria-hidden="true" />
+                  </button>
+                  <span className="ft-passenger-role">{passengerDetails(p).role?.toUpperCase() || 'DOB pending'}</span>
+                  {pIdx > 0 && <button type="button" className="ft-text-button" disabled={!eligibleNewPrimary(p)} onClick={() => setPassengers(old => [p, ...old.filter(x => x.id !== p.id)])}>Set primary</button>}
+                  {pIdx > 0 && <button type="button" className="ft-remove-passenger" onClick={() => setPassengers(old => old.filter(x => x.id !== p.id))}>Remove</button>}
                 </div>
-
-                <div className="drawer-grid-3col">
-                  <div className="drawer-form-field">
+                <div hidden={!!collapsedPassengers[p.id]} className="ft-passenger-body">
+                <div className="ft-passenger-grid">
+                  <div className="drawer-form-field ft-title-field">
                     <label>Title</label>
                     <select value={p.title} onChange={e => { const next = [...passengers]; next[pIdx].title = e.target.value; setPassengers(next); }}>
                       <option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option><option value="Miss">Miss</option><option value="Master">Master</option>
@@ -914,6 +759,10 @@ export default function AdminCreateBookingPage() {
                   <div className="drawer-form-field">
                     <label>First Name <span className="required-marker">*</span></label>
                     <input type="text" value={p.firstName} onChange={e => { const next = [...passengers]; next[pIdx].firstName = e.target.value; setPassengers(next); setErrorMsg(''); }} placeholder="John" />
+                  </div>
+                  <div className="drawer-form-field">
+                    <label>Middle Name <small>(optional)</small></label>
+                    <input type="text" autoComplete="additional-name" maxLength={80} value={p.middleName || ''} onChange={e => setPassengers(old => old.map(item => item.id === p.id ? { ...item, middleName: e.target.value } : item))} placeholder="Middle name" />
                   </div>
                   <div className="drawer-form-field">
                     <label>Last Name <span className="required-marker">*</span></label>
@@ -927,27 +776,18 @@ export default function AdminCreateBookingPage() {
                   </div>
 
                   {/* CONTROLLED RELIABLE DATE OF BIRTH COMPONENT */}
-                  <DobInputComponent
-                    label="Date of Birth"
-                    required={true}
-                    value={p.dateOfBirth}
-                    hasError={!!dobErrors[p.id || pIdx]}
-                    errorMessage={dobErrors[p.id || pIdx]}
-                    onChange={(val) => {
-                      const next = [...passengers];
-                      next[pIdx].dateOfBirth = val;
-                      setPassengers(next);
-                      if (val) {
-                        setDobErrors(prev => ({ ...prev, [p.id || pIdx]: null }));
-                        setErrorMsg('');
-                      }
+                  <AdminDobField required value={p.dateOfBirth} rawValue={p.dobText} errorMessage={dobErrors[p.id || pIdx]}
+                    onChange={(iso, display) => {
+                      setPassengers(old => old.map(item => item.id === p.id ? { ...item, dateOfBirth: iso, dobText: display } : item));
+                      setDobErrors(prev => ({ ...prev, [p.id || pIdx]: null }));
+                      setErrorMsg('');
                     }}
                   />
 
                   <div className="drawer-form-field">
                     <label>Passenger Category (airline fare)</label>
-                    <div style={{ fontWeight: 700, padding: '8px 0' }}>
-                      {passengerDetails(p).role ? `${({ adult: 'Adult (ADT)', child: 'Child (CHD)', infant: 'Infant (INF)' })[passengerDetails(p).role]} · Age ${passengerDetails(p).age}${passengerDetails(p).age >= 12 && passengerDetails(p).age < 18 ? ' (minor)' : ''}` : 'Enter a valid date of birth'}
+                    <div className="ft-category-display">
+                      {passengerDetails(p).role ? `${({ adult: 'Adult (ADT)', child: 'Child (CHD)', infant: 'Infant (INF)' })[passengerDetails(p).role]} · Age ${passengerDetails(p).age}${passengerDetails(p).age >= 12 && passengerDetails(p).age < 18 ? ' (minor)' : ''}` : 'Awaiting valid DOB'}
                     </div>
                     <small>{activeSegments.length ? 'Calculated on the travel date.' : 'Provisional until the itinerary is entered.'}</small>
                   </div>
@@ -962,12 +802,13 @@ export default function AdminCreateBookingPage() {
                     <input type="text" value={p.passportNumber} onChange={e => { const next = [...passengers]; next[pIdx].passportNumber = e.target.value; setPassengers(next); }} placeholder="A12345678" />
                   </div>
                 </div>
+                </div>
               </div>
             ))}
 
             <button
               type="button"
-              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, infantType: '', title: 'Mr', firstName: '', lastName: '', gender: 'Male', dateOfBirth: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
+              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, infantType: '', title: 'Mr', firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', dobText: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
               style={{ background: '#f1f5f9', border: '1px dashed #cbd5e1', color: '#1e3a5f', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', fontSize: '0.82rem', cursor: 'pointer', width: '100%' }}
             >
               + Add Additional Passenger
@@ -1113,28 +954,29 @@ export default function AdminCreateBookingPage() {
           <div>
             <h3 style={{ margin: '0 0 16px', color: '#1e3a5f' }}><i className="fas fa-calculator" style={{ marginRight: '8px' }}></i> Step 3: Pricing Breakdown</h3>
             <div className="admin-pricing-grid">
+              <div className="drawer-form-field"><label>Currency</label><select value={pricing.currency} onChange={e => setPricing({ ...pricing, currency: e.target.value })}>{['USD','CAD','EUR','GBP','INR'].map(code => <option key={code}>{code}</option>)}</select></div>
               <div className="drawer-form-field">
-                <label style={{ fontWeight: 700 }}>Supplier Flight Cost ($)</label>
+                <label style={{ fontWeight: 700 }}>Supplier Flight Cost ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.supplierCost} onChange={e => setPricing({ ...pricing, supplierCost: e.target.value })} />
               </div>
               <div className="drawer-form-field">
-                <label style={{ fontWeight: 700 }}>Agency Service Fee ($)</label>
+                <label style={{ fontWeight: 700 }}>Agency Service Fee ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.agencyFee} onChange={e => setPricing({ ...pricing, agencyFee: e.target.value })} />
               </div>
               <div className="drawer-form-field">
-                <label>Supplier Taxes ($)</label>
+                <label>Supplier Taxes ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.supplierTaxes} onChange={e => setPricing({ ...pricing, supplierTaxes: e.target.value })} />
               </div>
               <div className="drawer-form-field">
-                <label>Agency Markup ($)</label>
+                <label>Agency Markup ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.markup} onChange={e => setPricing({ ...pricing, markup: e.target.value })} />
               </div>
               <div className="drawer-form-field">
-                <label>Supplier Fees ($)</label>
+                <label>Supplier Fees ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.supplierFees} onChange={e => setPricing({ ...pricing, supplierFees: e.target.value })} />
               </div>
               <div className="drawer-form-field">
-                <label>Discount ($)</label>
+                <label>Discount ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.discount} onChange={e => setPricing({ ...pricing, discount: e.target.value })} />
               </div>
             </div>
@@ -1142,11 +984,12 @@ export default function AdminCreateBookingPage() {
             <div style={{ marginTop: '20px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <span style={{ fontSize: '0.85rem', color: '#64748b', display: 'block' }}>Calculated Customer Total</span>
-                <span style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e3a5f' }}>${calculatedTotal} {pricing.currency}</span>
+                <span style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e3a5f' }}>{calculatedTotal} {pricing.currency}</span>
               </div>
 
-              <div style={{ width: '240px' }}>
-                <label style={{ fontWeight: 700, fontSize: '0.8rem', color: '#1e3a5f', display: 'block', marginBottom: '4px' }}>Final Customer Total Override ($)</label>
+              <div className="ft-pricing-margin"><small>Gross booking margin</small><strong>{((Number(pricing.finalCustomerTotal || calculatedTotal) || 0) - ['supplierCost','supplierTaxes','supplierFees'].reduce((sum,key) => sum + (Number(pricing[key]) || 0),0)).toFixed(2)} {pricing.currency}</strong></div>
+              <div style={{ width: '240px', maxWidth: '100%' }}>
+                <label style={{ fontWeight: 700, fontSize: '0.8rem', color: '#1e3a5f', display: 'block', marginBottom: '4px' }}>Final Customer Total Override ({pricing.currency})</label>
                 <input type="number" step="0.01" value={pricing.finalCustomerTotal} onChange={e => setPricing({ ...pricing, finalCustomerTotal: e.target.value })} style={{ width: '100%', fontWeight: 700, fontSize: '1.1rem', color: '#8b1236' }} />
               </div>
             </div>
@@ -1275,12 +1118,12 @@ export default function AdminCreateBookingPage() {
             <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '20px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '12px' }}>
                 <div>
-                  <h4 style={{ margin: 0, color: '#1e3a5f' }}>Primary Customer: {passengers[0]?.firstName} {passengers[0]?.lastName}</h4>
+                  <h4 style={{ margin: 0, color: '#1e3a5f' }}>Primary Customer: {fullPassengerName(passengers[0])}</h4>
                   <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Email: {contactInfo.email || 'Not provided'} | Phone: {contactInfo.phone || 'Not provided'}</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'block' }}>Total Customer Price</span>
-                  <span style={{ fontSize: '1.3rem', fontWeight: 800, color: '#8b1236' }}>${pricing.finalCustomerTotal || calculatedTotal} USD</span>
+                  <span style={{ fontSize: '1.3rem', fontWeight: 800, color: '#8b1236' }}>${pricing.finalCustomerTotal || calculatedTotal} {pricing.currency}</span>
                 </div>
               </div>
 
@@ -1290,7 +1133,8 @@ export default function AdminCreateBookingPage() {
                 {returnSegments.length > 0 && (
                   <p style={{ margin: '4px 0' }}><strong>Return Flight:</strong> {returnSegments[0]?.carrier_code} {returnSegments[0]?.flight_number} ({returnSegments[0]?.origin_airport} → {returnSegments[0]?.destination_airport})</p>
                 )}
-                <p style={{ margin: '4px 0' }}><strong>Total Passengers:</strong> {passengers.length}</p>
+                <div className="ft-review-section"><div className="ft-review-heading"><strong>Passengers ({passengers.length})</strong><button type="button" onClick={() => goToStep(1)} className="ft-text-button">Edit passengers</button></div>{passengers.map((p,i) => <div className="ft-review-passenger" key={p.id}><span>{fullPassengerName(p)}{i === 0 ? ' · Primary' : ''}</span><span>{passengerDetails(p).role?.toUpperCase() || 'Unclassified'}</span></div>)}</div>
+                <div className="ft-review-links"><button type="button" className="ft-text-button" onClick={() => goToStep(2)}>Edit itinerary</button><button type="button" className="ft-text-button" onClick={() => goToStep(3)}>Edit pricing</button><button type="button" className="ft-text-button" onClick={() => goToStep(4)}>Edit billing</button></div>
               </div>
 
               {/* VISUAL TIMELINE SUMMARY */}
@@ -1300,7 +1144,7 @@ export default function AdminCreateBookingPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>
+            <div className="ft-review-actions">
             <button
               type="button"
               onClick={() => handleCreateBooking('create_without_payment')}
@@ -1353,7 +1197,7 @@ export default function AdminCreateBookingPage() {
       )}
 
         {/* STEP FOOTER NAVIGATION */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
+        <div className="ft-booking-footer">
           {currentStep > 1 ? (
             <button type="button" onClick={() => setCurrentStep(currentStep - 1)} className="admin-secondary-btn">
               ← Back
@@ -1361,7 +1205,7 @@ export default function AdminCreateBookingPage() {
           ) : <div />}
 
           {currentStep < 5 && (
-            <button type="button" onClick={() => goToStep(currentStep + 1)} className="admin-primary-btn" style={{ background: '#1e3a5f' }}>
+            <button type="button" onClick={() => goToStep(currentStep + 1)} disabled={isSubmitting} className="admin-primary-btn" style={{ background: '#1e3a5f' }}>
               Continue →
             </button>
           )}
