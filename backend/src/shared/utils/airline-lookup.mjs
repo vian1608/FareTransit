@@ -1,4 +1,4 @@
-import { emailAirlineLogoCell } from './email-airline-logo.mjs';
+import { emailAirlineLogoCell, emailAirlineLogoUrl } from './email-airline-logo.mjs';
 import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
 import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
@@ -165,7 +165,7 @@ export function resolveAirlineName(carrierCode, providedName) {
 export function getCarrierLogoUrl(carrierCode) {
   const code = String(carrierCode || '').trim().toUpperCase();
   if (!code) return '';
-  return `https://www.faretransit.com/assets/airlines/${code.toLowerCase()}.png`;
+  return emailAirlineLogoUrl(code);
 }
 
 function extractRawSegments(bookingOrSegments) {

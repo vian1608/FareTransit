@@ -1,3 +1,4 @@
+import { emailReturnDateError } from '../../modules/emails/email-return-date-guard.mjs';
 import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { renderPassengerManifestHtml, renderPassengerManifestText, appendPassengerManifest } from '../../modules/emails/passenger-manifest-renderer.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
@@ -402,6 +403,8 @@ export const sendBookingConfirmation = async (bookingInput, options = {}) => {
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, errorCode: 'BOOKING_ITINERARY_DATE_INVALID', errorMessage: dateError };
 
     const rawPassengers = booking.passengers || booking.traveller_details || booking.travellers || [];
     const passengers = Array.isArray(rawPassengers)
@@ -679,6 +682,8 @@ export const sendBookingRequestReceivedEmail = async (bookingIdInput, { force = 
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, error: dateError, errorCode: 'BOOKING_ITINERARY_DATE_INVALID' };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       const errMsg = 'BOOKING_ITINERARY_MISSING: Cannot dispatch email for booking without committed flight segments.';
       logger.error(`[Email] ${errMsg} (bookingId=${bookingId})`);

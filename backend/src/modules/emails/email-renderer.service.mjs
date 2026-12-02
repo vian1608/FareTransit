@@ -1,3 +1,4 @@
+import { emailReturnDateError } from './email-return-date-guard.mjs';
 import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { appendPassengerManifest, renderPassengerManifestText } from './passenger-manifest-renderer.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
@@ -38,6 +39,8 @@ export const emailRendererService = {
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }
@@ -168,6 +171,8 @@ www.faretransit.com
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }
@@ -349,6 +354,8 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }

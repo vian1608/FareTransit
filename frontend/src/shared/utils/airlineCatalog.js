@@ -35,7 +35,7 @@ export const getAirlineName = carrierCode => {
 export const getAirlineLogoCandidates = carrierCode => {
   const code = String(carrierCode || '').trim().toUpperCase();
   if (!code) return [];
-  const candidates = [`/assets/airlines/${code.toLowerCase()}.png`];
+  const candidates = [`/assets/airlines/${code.toLowerCase()}.png${code === 'WN' ? '?v=heart-2026-12' : ''}`];
   if (LEGACY_LOCAL_LOGOS[code]) candidates.push(LEGACY_LOCAL_LOGOS[code]);
   candidates.push(`https://assets.duffel.com/img/airlines/for-floor/sq/${encodeURIComponent(code)}.png`);
   candidates.push(`https://images.kiwi.com/airlines/64/${encodeURIComponent(code)}.png`);
