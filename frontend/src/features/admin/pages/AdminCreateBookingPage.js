@@ -169,14 +169,7 @@ export default function AdminCreateBookingPage() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1); // 1 to 5
 
-  // Guard: redirect to admin login if no valid session token
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    const adminSession = sessionStorage.getItem('adminSession');
-    if (!token || !adminSession) {
-      navigate('/admin/login');
-    }
-  }, [navigate]);
+  // Authentication is verified by the enclosing BackOfficeRouter Guard.
 
   // Navigation Feedback & Isolated Action Submission State
   const [activeSubmissionAction, setActiveSubmissionAction] = useState(null);
@@ -470,6 +463,15 @@ export default function AdminCreateBookingPage() {
     carrierCode: segment.carrier_code,
     flightNumber: segment.flight_number
   });
+  const bookingSavedRef = useRef(false);
+  useEffect(() => {
+    const warnOnUnload = event => {
+      const dirty = Boolean(contactInfo.email || contactInfo.phone || passengers.some(p => p.firstName || p.lastName || p.dateOfBirth || p.passportNumber) || outboundSegments.length || returnSegments.length || multiCityJourneysState.length);
+      if (dirty && !bookingSavedRef.current) { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', warnOnUnload);
+    return () => window.removeEventListener('beforeunload', warnOnUnload);
+  }, [contactInfo, passengers, outboundSegments, returnSegments, multiCityJourneysState]);
   const activeSegments = bookingSegments({ outbound: outboundSegments, return: returnSegments, multiCity: multiCityJourneysState });
   const passengerDetails = p => categoryForTrip(p.dateOfBirth, activeSegments);
 
@@ -760,6 +762,7 @@ export default function AdminCreateBookingPage() {
         'TFS-NEW';
 
       if (res?.success || resData?.success || createdBookingId) {
+        bookingSavedRef.current = true;
         setActiveCreateRequest(null);
 
         if (actionType === 'create_and_send_auth' && createdBookingId) {
