@@ -150,3 +150,10 @@ test('itinerary mapper infers carrier and never persists Commercial Airline plac
   assert.equal(row.flight_number, '2204');
   assert.notEqual(row.airline_name, 'Commercial Airline');
 });
+
+test('confirmation HTML groups child and both infant seating types without calling all passengers adults', () => {
+  const booking = {id:'manifest-test', confirmation_code:'MANIFEST-TEST', travellers:[{role:'adult',first_name:'Adult',last_name:'Example'},{role:'child',first_name:'Child',last_name:'Example'},{role:'infant',infant_type:'ON_LAP',first_name:'Lap',last_name:'Example'},{role:'infant',infant_type:'IN_SEAT',first_name:'Seat',last_name:'Example'}]};
+  buildCanonicalItinerary(booking);
+  const html=Handlebars.compile('{{{bookingPassengerDetails confirmationCode}}}')({confirmationCode:booking.confirmation_code});
+  for(const label of ['Adults (1)','Children (1)','Infants on Lap (1)','Infants in Seat (1)','Infant on Lap (INF)','Infant in Seat (INF)','3 occupied seats']) assert.ok(html.includes(label),label);
+});

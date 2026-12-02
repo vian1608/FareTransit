@@ -1,3 +1,4 @@
+import { passengerManifest } from '../../../shared/utils/passengerManifest';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -219,6 +220,9 @@ function PassengerAuthorizationPage() {
               </div>
             </div>
           </div>
+
+          {/* Frozen passenger manifest — no live-data substitution for older authorizations. */}
+          {(() => { const m = passengerManifest(authData.snapshot?.passenger?.travellers || []); return <div className="auth-section-block"><h4 className="auth-section-title">Passenger breakdown</h4><p>{m.summary}{m.total && m.occupiedSeats !== null ? ` · ${m.occupiedSeats} occupied seats` : ''}</p>{m.groups.map(g => <section key={g.key}><h5>{g.label} ({g.rows.length})</h5>{g.rows.map(p => <div className="auth-info-row" key={p.index}><span className="auth-info-label">{p.name}</span><span className="auth-info-val">{p.label}</span></div>)}</section>)}</div>; })()}
 
           {/* Itinerary */}
           <div className="auth-section-block">

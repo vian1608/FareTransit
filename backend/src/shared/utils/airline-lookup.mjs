@@ -1,3 +1,4 @@
+import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
 import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
 
@@ -323,17 +324,18 @@ function passengerRowsHtml(data) {
   const passengers = Array.isArray(data?.passengers) && data.passengers.length
     ? data.passengers
     : [{ first_name: String(data?.passengerName || '').split(' ')[0] || 'Passenger', last_name: String(data?.passengerName || '').split(' ').slice(1).join(' ') }];
-  return passengers.map((p, index) => {
+  const manifest = passengerManifest(passengers);
+  const renderRow = (p, index) => {
     const name = [p.title, p.first_name || p.firstName, p.middle_name || p.middleName, p.last_name || p.lastName].filter(Boolean).join(' ') || `Passenger ${index + 1}`;
     const dob = p.date_of_birth || p.dateOfBirth || '';
     const gender = p.gender || '';
     const nationality = p.nationality || '';
-    const role = p.role || p.passenger_type || p.passengerType || 'adult';
+    const roleLabel = passengerLabel(p);
     const passport = p.passport_number || p.passportNumber || '';
     const expiry = p.passport_expiry || p.passportExpiry || '';
     return `
       <div style="border:1px solid #eadfe3;border-radius:10px;padding:13px 14px;margin-top:${index ? '10px' : '0'};background:#fff;">
-        <div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">Passenger ${index + 1} · ${escapeHtml(displayRole(role))}</div>
+        <div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">Passenger ${index + 1} · ${escapeHtml(roleLabel)}</div>
         <div style="font-size:17px;color:#1f2937;font-weight:800;margin:5px 0 9px;">${escapeHtml(name)}</div>
         ${[dob, gender, nationality, passport, expiry].some(hasPassengerValue) ? `<table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
           ${hasPassengerValue(dob) ? `<tr><td style="padding:4px 0;color:#667085;">Date of Birth</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(dob))}</td></tr>` : ''}
@@ -343,7 +345,8 @@ function passengerRowsHtml(data) {
           ${hasPassengerValue(expiry) ? `<tr><td style="padding:4px 0;color:#667085;">Document Expiry</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(expiry))}</td></tr>` : ''}
         </table>` : ''}
       </div>`;
-  }).join('');
+  };
+  return `<div style="font-size:13px;color:#334155;margin-bottom:10px;">${escapeHtml(manifest.summary)}${manifest.occupiedSeats === null ? '' : ` · ${manifest.occupiedSeats} occupied seats`}</div>` + manifest.groups.map(group => `<div style="margin-top:12px;font-size:13px;font-weight:800;color:#1e3a5f;">${escapeHtml(group.label)} (${group.rows.length})</div>` + group.rows.map(row => renderRow(passengers[row.index], row.index)).join('')).join('');
 }
 
 function contactHtml(data) {
