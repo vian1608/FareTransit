@@ -25,7 +25,8 @@ const shell = read('src/features/backoffice/BackOfficeShell.js');
   ["label: 'Payments', href: '/admin/payments'", 'Payments'],
   ["label: 'Settings', href: '/admin/settings'", 'Settings']
 ].forEach(([needle, label]) => { if (!shell.includes(needle)) failures.push(`BackOfficeShell.js: missing primary ${label} destination`); });
-if ((shell.match(/label:\s*'/g) || []).length !== 6) failures.push('BackOfficeShell.js: permanent sidebar must contain exactly six primary destinations');
+const primaryNav = shell.match(/const navItems = \[([\s\S]*?)\n\];/)?.[1] || '';
+if ((primaryNav.match(/label:\s*'/g) || []).length !== 6) failures.push('BackOfficeShell.js: permanent sidebar must contain exactly six primary destinations');
 if (!shell.includes("title: 'E-Ticket Generator', href: '/admin/customer-service/e-ticket'") || !shell.includes("title: 'Feedback Email', href: '/admin/customer-service/feedback-email'")) failures.push('BackOfficeShell.js: Customer Service must contain both tools');
 if (!shell.includes("title: 'Refund Email', href: '/admin/customer-service/refund-email'")) failures.push('BackOfficeShell.js: Customer Service must include Refund Email');
 if (!shell.includes('<NavLink to="/admin" end className="backoffice-brand"')) failures.push('BackOfficeShell.js: FareTransit brand must link to /admin');

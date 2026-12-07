@@ -60,7 +60,7 @@ export default function BackOfficeShell({ children }) {
     const shortcut = event => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         const dialog = commandRef.current;
-        if (dialog?.showModal) { event.preventDefault(); if (!dialog.open) { setCommandQuery(''); dialog.showModal(); } }
+        if (dialog?.showModal) { event.preventDefault(); if (!dialog.open) { setCommandQuery(''); dialog.showModal(); dialog.querySelector('input')?.focus(); } }
         else if (searchRef.current && searchRef.current.offsetParent !== null) { event.preventDefault(); searchRef.current.focus(); }
       }
       if (event.key === 'Escape') { setOpen(false); setAccountOpen(false); }
@@ -91,7 +91,7 @@ export default function BackOfficeShell({ children }) {
   ];
   const canSearch = !profile?.employeePilot && ['bookings.flights.view','bookings.hotels.view','bookings.cars.view'].some(hasPermission);
   const matchingCommands = commands.filter(item => item.label.toLowerCase().includes(commandQuery.trim().toLowerCase()));
-  const openCommand = () => { const dialog = commandRef.current; if (dialog?.showModal && !dialog.open) { setCommandQuery(''); dialog.showModal(); } else if (!dialog?.showModal) searchRef.current?.focus(); };
+  const openCommand = () => { const dialog = commandRef.current; if (dialog?.showModal && !dialog.open) { setCommandQuery(''); dialog.showModal(); dialog.querySelector('input')?.focus(); } else if (!dialog?.showModal) searchRef.current?.focus(); };
   const goCommand = href => { commandRef.current?.close(); setOpen(false); navigate(href); };
   const displayName = profile?.name || profile?.roleName || profile?.role || profile?.email || 'Admin';
   const secondary = profile?.roleName || profile?.role || profile?.email || 'FareTransit';
