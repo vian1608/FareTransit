@@ -87,12 +87,21 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
   if(issues.length)return fail(res,422,issues.join(' '));
  }
  if(req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized delivery to the selected recipient addresses.');
- const key=hash({ticket:t.id,document:{...d,verified:undefined}});
+ // Internal evidence changes alone must not enqueue a duplicate customer document.
+ const publicPayment={...d.payment,merchants:d.payment.merchants.map(({externalReference,externalVerified,...merchant})=>merchant)};
+ const publicDocument={...d,payment:publicPayment};
+ const key=hash({ticket:t.id,document:{...publicDocument,verified:undefined}});
  const requested=req.body.additionalRecipients??[];
  if(requested.length&&req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized all additional recipients.');
  let entries;
  try{entries=recipientEntries(d.customer.email,requested,key,{includePrimary:true});}catch(e){return fail(res,422,e.message);}
- const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(d),html:renderTicket(d),text:ticketText(d),snapshot:d,reference:t.reference};
+ const externalPaymentVerification=t.source_booking_id&&d.payment.show&&d.payment.merchants.some(m=>m.status==='charged')?{
+  method:'owner_verified_external_receipts',
+  verified_by:req.user.email||'owner',
+  verified_at:new Date().toISOString(),
+  merchants:d.payment.merchants.filter(m=>m.status==='charged').map(m=>({merchant:m.merchant,amount:m.amount,currency:m.currency,reference:m.externalReference}))
+ }:null;
+ const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(publicDocument),html:renderTicket(publicDocument),text:ticketText(publicDocument),snapshot:d,reference:t.reference,...(externalPaymentVerification?{external_payment_verification:externalPaymentVerification}:{})};
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:t.id,p_revision:t.revision,p_source:null,p_payload:payload,p_entries:entries,p_actor:req.user.email||'owner'}));
  if(!result)return fail(res,409,'Draft changed before send; reload and retry.');
  // Preserve the original response shape for older CRM tabs on single-recipient sends.
