@@ -58,7 +58,7 @@ export function normalizeSource(row,type,now=Date.now()){
   source_status:sourceStatus,status:cancelled?'cancelled':!positive?'pending':issue?'needs_review':depart<=now?'completed':'active',issue};
  return {record:result,weak,linkedBooking:row.source_booking_id||null};
 }
-export function departureIdentity(j){return j.departure_at||j.departure_date||'unknown';}
+export function departureIdentity(j){return Number.isFinite(epoch(j.departure_at))?iso(epoch(j.departure_at)):j.departure_date||'unknown';}
 export function localDue(j,days,sendTime='09:00'){
  if(!validDate(j.departure_date)||!j.departure_timezone)return null;
  const localDate=new Date(Date.parse(j.departure_date+'T00:00:00Z')-days*D).toISOString().slice(0,10);
