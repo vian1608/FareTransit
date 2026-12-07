@@ -58,7 +58,7 @@ DECLARE
 BEGIN
   t := CASE p_service_type WHEN 'FLIGHT' THEN 'bookings'
     WHEN 'CAR' THEN 'reservations' WHEN 'HOTEL' THEN 'hotel_bookings' END;
-  IF t IS NULL OR p_action NOT IN ('TRASH','RESTORE') OR p_actor IS NULL OR p_actor = '' THEN
+  IF t IS NULL OR p_action IS NULL OR p_action NOT IN ('TRASH','RESTORE') OR p_actor IS NULL OR p_actor = '' THEN
     RETURN jsonb_build_object('code','INVALID_REQUEST');
   END IF;
   EXECUTE format('SELECT to_jsonb(b) FROM public.%I b WHERE b.id = $1 FOR UPDATE', t)
