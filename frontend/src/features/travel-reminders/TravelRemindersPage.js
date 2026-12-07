@@ -17,7 +17,7 @@ export function ReminderStages({journey:j}){
 function countdown(j){return j.days_left===null||j.days_left===undefined?'Date unavailable':j.days_left<0?'Travel date passed':j.days_left===0?'Travel today':j.days_left===1?'Tomorrow':j.days_left+' days left';}
 function PreviewDialog({journey:j,archived,onClose,onSent,canSend,resendOf}){
  const [stage,setStage]=useState('auto'),[reason,setReason]=useState(resendOf?'Requested by passenger':''),[confirmed,setConfirmed]=useState(false),[content,setContent]=useState(archived||null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [requestId]=useState(()=>globalThis.crypto.randomUUID());
+ const [requestId]=useState(()=>window.crypto.randomUUID());
  const render=async()=>{setBusy(true);setError('');setConfirmed(false);try{setContent(await request('post','/journeys/'+j.id+'/preview',{stage}));}catch(e){setError(getApiErrorMessage(e));}finally{setBusy(false);}};
  useEffect(()=>{if(!archived)render();/* initial preview only */ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
