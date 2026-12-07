@@ -28,9 +28,9 @@ app.use('/webhooks/whop', express.raw({ type: 'application/json' }));
 
 // Public activity endpoints must receive the raw signed body before the JSON parser.
 mountTicketActivity(app);
-mountTravelReminderCron(app);
 
 app.use(express.json({ limit: '10mb' }));
+mountTravelReminderCron(app);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Mount central routing registry at both /api and / to support Vercel serverless function rewrites
