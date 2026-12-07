@@ -415,7 +415,7 @@ COMMENT ON VIEW public.canonical_reservations IS
 CREATE OR REPLACE FUNCTION public.purge_expired_booking_trash(p_limit integer DEFAULT 25)
 RETURNS TABLE(service_type text, booking_id uuid, result text)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = ''
-AS $
+AS $$
 DECLARE
   kind text; t text; r jsonb; target_id uuid; parent_oid oid;
   ref text; reason text; fk record; link record; found_link boolean;
@@ -523,7 +523,7 @@ BEGIN
     END LOOP;
   END LOOP;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.purge_expired_booking_trash(integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.purge_expired_booking_trash(integer) TO service_role;
 
