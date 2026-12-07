@@ -73,6 +73,25 @@ export function TicketCard({ticket:t,index,busy,onOpen,onDownload}){
   </div>
  </details>;
 }
+function TicketColumnHead(){
+ return <div className="ith-column-head" aria-hidden="true"><span>#</span><span>Passenger</span><span>Journey</span><span>Email activity</span><span>Created</span><span/></div>;
+}
+export function RecentTickets({refresh,busy,onOpen,onDownload,onViewAll}){
+ const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{
+  let active=true;
+  setLoading(true);setError('');
+  api.get(root+'/tickets',{params:{offset:0,limit:10,status:'all',trip:'all'}})
+   .then(r=>{if(active)setRows(Array.isArray(r.data?.data)?r.data.data.slice(0,5):[]);})
+   .catch(e=>{if(active){setRows([]);setError(getApiErrorMessage(e)||'Unable to load recent tickets.');}})
+   .finally(()=>{if(active)setLoading(false);});
+  return()=>{active=false;};
+ },[refresh,reload]);
+ return <section className="it-card it-history ith-dashboard ith-recent" aria-labelledby="ith-recent-heading">
+  <header><div><h2 id="ith-recent-heading">Recent e-tickets</h2><p className="it-muted">Most recently updated tickets</p></div><button type="button" className="ith-view-all" disabled={busy} onClick={onViewAll}>View all tickets <span aria-hidden="true">→</span></button></header>
+  {loading?<p role="status" className="it-muted ith-recent-message">Loading recent tickets…</p>:error?<div className="ith-recent-message"><p role="alert" className="it-error">{error}</p><button type="button" onClick={()=>setReload(v=>v+1)}>Retry</button></div>:rows.length?<><TicketColumnHead/><div className="it-history-list ith-list">{rows.map((t,i)=><TicketCard key={t.id} ticket={t} index={i+1} busy={busy} onOpen={onOpen} onDownload={onDownload}/>)}</div></>:<div className="ith-empty"><HistoryIcon name="ticket"/><strong>No saved tickets yet</strong><small>Create a ticket to get started.</small></div>}
+ </section>;
+}
 export default function TicketHistory({refresh,busy,onOpen,onDownload}){
  const [email,setEmail]=useState(''),[size,setSize]=useState(25),[search,setSearch]=useState(''),[status,setStatus]=useState('all'),[airline,setAirline]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[trip,setTrip]=useState('all'),[offset,setOffset]=useState(0),[reload,setReload]=useState(0),[filters,setFilters]=useState(false);
  const top=useRef(null);
@@ -97,7 +116,7 @@ export default function TicketHistory({refresh,busy,onOpen,onDownload}){
   <div className="ith-tabs" aria-label="Quick status filters">{[['all','All tickets'],['opened','Open detected'],['no_open','No open detected']].map(([k,v])=><button type="button" key={k} aria-pressed={status===k} className={status===k?'ith-tab-active':''} onClick={()=>chooseStatus(k)}>{v}</button>)}</div>
   <div className="ith-list-heading"><strong>{count(total,'ticket')}</strong><span>{loading?'Refreshing…':updated?'Updated '+updated.toLocaleTimeString():'Loading…'} · Recently updated</span></div>
   {error&&<p role="alert" className="it-error">{error} {result?'Showing last loaded results.':''}</p>}
-  {rows.length>0&&<div className="ith-column-head" aria-hidden="true"><span>#</span><span>Passenger</span><span>Journey</span><span>Email activity</span><span>Created</span><span/></div>}
+  {rows.length>0&&<TicketColumnHead/>}
   <div className="it-history-list ith-list" aria-busy={loading}>{rows.map((t,i)=><TicketCard key={t.id} ticket={t} index={offset+i+1} busy={busy} onOpen={onOpen} onDownload={onDownload}/>)}</div>
   {!rows.length&&!loading&&!error&&<div className="ith-empty"><HistoryIcon name="ticket"/><strong>No matching tickets</strong><button type="button" onClick={reset}>Clear search and filters</button></div>}
   <HistoryPagination total={total} offset={offset} size={size} loading={loading} onOffset={navigateOffset} onSize={n=>{setSize(n);setOffset(0);}}/>

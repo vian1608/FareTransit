@@ -6,7 +6,7 @@ import IndependentTicketPage from './IndependentTicketPage';
 import {HistoryPagination,lastOffset} from './HistoryPagination';
 jest.mock('../../shared/api/api',()=>({__esModule:true,default:{get:jest.fn(),post:jest.fn(),patch:jest.fn()},getApiErrorMessage:()=>''}));
 jest.mock('../../shared/components/AirlineLogo',()=>()=>null);
-jest.mock('./TicketHistory',()=>({__esModule:true,default:()=>null,TicketActivity:()=>null}));
+jest.mock('./TicketHistory',()=>({__esModule:true,default:()=>null,TicketActivity:()=>null,RecentTickets:({onViewAll})=><section data-testid="recent-tickets"><button onClick={onViewAll}>View all tickets</button></section>}));
 let host,root;
 beforeEach(()=>{global.IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);act(()=>root.render(<IndependentTicketPage/>));});
 afterEach(()=>{act(()=>root.unmount());host.remove();delete global.IS_REACT_ACT_ENVIRONMENT;});
@@ -138,4 +138,39 @@ test('dense history rows show one passenger count, compact route and expandable 
  expect(host.querySelector('.it-history-expanded').textContent).toContain('TEST-REF-1');
  expect(host.querySelector('.it-history-expanded').textContent).toContain('ASHLEY KOCH');
  expect(ticket.passengers[0]).toBe('ASHLEY KOCH');
+});
+
+test('recent tickets appear only on the idle landing page and open full history',()=>{
+ const previous=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
+ process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED='true';
+ try {
+  act(()=>root.render(<IndependentTicketPage/>));
+  expect(host.querySelector('[data-testid="recent-tickets"]')).not.toBeNull();
+  click('View all tickets');
+  expect(host.querySelector('h1').textContent).toBe('Ticket History');
+  expect(host.querySelector('[data-testid="recent-tickets"]')).toBeNull();
+  click('← Back to ticket');
+  expect(host.querySelector('[data-testid="recent-tickets"]')).not.toBeNull();
+  click('+ New ticket');
+  expect(host.querySelector('[data-testid="recent-tickets"]')).toBeNull();
+  expect(host.querySelector('.it-editor')).not.toBeNull();
+ } finally {
+  if(previous===undefined)delete process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
+  else process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED=previous;
+ }
+});
+test('recent tickets fetch the first history page and display at most five rows',async()=>{
+ const {RecentTickets}=jest.requireActual('./TicketHistory');
+ const api=jest.requireMock('../../shared/api/api').default;
+ const records=Array.from({length:7},(_,i)=>({id:'sample-'+i,reference:'REF-'+i,passengers:['Sample '+i],journey:{route:'JFK → SAN',type:'oneway',label:'One way',outboundStops:0},delivery_count:0}));
+ api.get.mockResolvedValueOnce({data:{data:records,total:7}});
+ const viewAll=jest.fn();
+ await act(async()=>{root.render(<RecentTickets refresh={0} busy={false} onViewAll={viewAll} onOpen={jest.fn()} onDownload={jest.fn()}/>);});
+ expect(api.get).toHaveBeenCalledWith('/admin/independent-tickets/v1/tickets',{params:{offset:0,limit:10,status:'all',trip:'all'}});
+ expect(host.querySelectorAll('.ith-ticket')).toHaveLength(5);
+ expect(host.querySelector('.ith-list').textContent).toContain('Sample 4');
+ expect(host.querySelector('.ith-list').textContent).not.toContain('Sample 5');
+ const viewButton=host.querySelector('.ith-view-all');
+ act(()=>viewButton.click());
+ expect(viewAll).toHaveBeenCalledTimes(1);
 });
