@@ -2,7 +2,7 @@ import express from 'express';
 import { randomUUID,createHash } from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import adminService from '../admin/admin.service.mjs';
-import validator from '../bookings/booking-validator.service.mjs';
+import {validateLinkedBooking} from './ticket.source-validation.mjs';
 import {normalizeTicket,mapBooking,validateTicket} from './ticket.model.mjs';
 import {renderTicket,ticketText} from './ticket.renderer.mjs';
 import {recipientEntries} from './ticket.recipients.mjs';
@@ -15,6 +15,11 @@ const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){next(e);}};
 const check=({data,error})=>{if(error)throw new Error('Independent ticket storage operation failed.');return data;};
 const one=async id=>check(await supabase.from(table).select('*').eq('id',id).maybeSingle());
 const hash=o=>createHash('sha256').update(JSON.stringify(o)).digest('hex');
+const sourceErrors=async(sourceId,draft)=>{
+ if(!sourceId)return [];
+ const booking=await adminService.getBookingDetails(sourceId);
+ return validateLinkedBooking(booking?.id?mapBooking(booking):null,draft);
+};
 router.use((req,res,next)=>{
  if(process.env.INDEPENDENT_TICKETS_ENABLED!=='true')return fail(res,503,'Independent tickets are disabled.');
  if(req.user?.role!=='admin')return fail(res,403,'Owner access required during initial rollout.');
@@ -66,7 +71,8 @@ router.patch('/tickets/:id',wrap(async(req,res)=>{
 }));
 router.post('/preview',wrap(async(req,res)=>{
  const d=normalizeTicket(req.body.data);
- res.json({success:true,html:renderTicket(d,{draft:true}),errors:validateTicket(d)});
+ const errors=[...validateTicket(d),...await sourceErrors(req.body.sourceBookingId,d)];
+ res.json({success:true,html:renderTicket(d,{draft:true}),errors});
 }));
 router.post('/tickets/:id/send',wrap(async(req,res)=>{
  if(process.env.INDEPENDENT_TICKET_EMAIL_ENABLED!=='true'||process.env.INDEPENDENT_TICKET_WORKER_ENABLED!=='true'||!process.env.RESEND_API_KEY)return fail(res,503,'Independent email delivery is disabled or unconfigured.');
@@ -77,14 +83,10 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
  const errors=validateTicket(d,{sending:true});
  if(errors.length)return fail(res,422,errors.join(' '));
  if(t.source_booking_id){
-  const v=await validator.validateBookingIntegrity(t.source_booking_id,{requireItinerary:true,requirePassengers:true,requirePnr:true,requireTicket:d.documentType==='ticket',requireAuthorization:true});
-  if(!v.valid)return fail(res,422,'Existing booking integrity or authorization checks failed.');
-  const current=mapBooking(await adminService.getBookingDetails(t.source_booking_id));
-  // Keep registered booking flight facts, recipient and passenger identities tied to the authorized source.
-  const passengerFacts=rows=>rows.map(({name,ticketNumber})=>({name,ticketNumber}));
-  for(const k of ['customer','passengers','references','segments'])if(hash(k==='passengers'?passengerFacts(current[k]):current[k])!==hash(k==='passengers'?passengerFacts(d[k]):d[k]))return fail(res,409,'Registered booking facts changed or were edited. Correct the original booking and import again before sending.');
-  if(d.payment.show&&d.payment.merchants.some(m=>m.status==='charged'))return fail(res,422,'Booking allocations alone do not prove captured merchant charges. Use pending/authorized or omit payment details until verified.');
+  const issues=await sourceErrors(t.source_booking_id,d);
+  if(issues.length)return fail(res,422,issues.join(' '));
  }
+ if(req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized delivery to the selected recipient addresses.');
  const key=hash({ticket:t.id,document:{...d,verified:undefined}});
  const requested=req.body.additionalRecipients??[];
  if(requested.length&&req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized all additional recipients.');
