@@ -22,7 +22,7 @@ const shortTime=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d
 export function displayPassengerName(value){
  const name=String(value||'').trim();
  if(name!==name.toUpperCase()&&name!==name.toLowerCase())return name;
- return name.toLowerCase().replace(/(^|[\s\-’'])(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toUpperCase());
+ return name.toLowerCase().replace(/(^|[\s’'-])(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toUpperCase());
 }
 export function historyAirlines(t){
  return [...new Set([...(t.journey?.legs||[]).map(l=>l.carrier),...(t.airlines||[])].map(c=>String(c||'').trim().toUpperCase()).filter(c=>/^[A-Z0-9]{2,3}$/.test(c)))];
