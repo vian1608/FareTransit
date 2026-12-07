@@ -64,14 +64,30 @@ export function validateTicket(d,{sending=false}={}){
     else if(number&&!/^\d{13}$/.test(number))errors.push('Passenger '+(i+1)+': ticket number has '+number.replace(/\D/g,'').length+' digits; expected exactly 13 digits. Check the original airline receipt.');
   });
   errors.push(...seatErrors(d));
-  if(d.payment.show){
-    if(!d.payment.merchants.length)errors.push('Add merchant charges or hide the payment section.');
-    d.payment.merchants.forEach((m,i)=>{
-      if(!m.merchant||cents(m.amount)===null||m.currency!=='USD'||(m.status==='charged'&&!m.cardLast4))errors.push('Valid USD amount, merchant and last four digits for charged merchant '+(i+1)+' are required.');
-    });
-  }
-  if(sending&&!d.verified)errors.push('Verify the reservation, recipient and payment information against the actual supplier records.');
+  if(sending&&!d.verified)errors.push('Verify the reservation, recipient and any payment information included on the document against genuine records.');
   return errors;
+}
+// Optional payment details must never block the reservation delivery.
+// Use exactly this projection for preview, email, PDF and delivery deduplication.
+export function prepareCustomerDocument(d){
+  const warnings=[];
+  if(!d.payment.show)return {document:{...d,payment:{show:false,merchants:[]}},warnings};
+  const merchants=[];
+  d.payment.merchants.forEach((m,i)=>{
+    if(!m.merchant||cents(m.amount)===null||m.currency!=='USD'){
+      warnings.push('Merchant '+(i+1)+': omitted from this ticket because a merchant name or valid USD amount is missing.');
+      return;
+    }
+    const {externalReference,externalVerified,...publicMerchant}=m;
+    merchants.push(publicMerchant);
+  });
+  // Avoid a misleading partial total when an entered row is incomplete.
+  if(warnings.length&&merchants.length){
+    warnings.push('The entire payment section is hidden to avoid showing an incomplete payment total.');
+    return {document:{...d,payment:{show:false,merchants:[]}},warnings};
+  }
+  if(!merchants.length&&!warnings.length)warnings.push('No merchant details entered; the optional payment section is hidden.');
+  return {document:{...d,payment:{show:merchants.length>0,merchants}},warnings};
 }
 export const carrierName=code=>resolveAirlineName(code)||code;
 // Legacy itinerary rows can encode explicit local calendar-day offsets in
