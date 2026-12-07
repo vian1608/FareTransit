@@ -149,6 +149,20 @@ function BookingExpandedDetails({row,canReminders}){
  </>;
 }
 
+// Keep the detail row mounted briefly during collapse so its height can animate.
+function BookingDisclosure({row,open,canReminders,panelId}){
+ const [retained,setRetained]=useState(open);
+ useEffect(()=>{
+  if(open){setRetained(true);return;}
+  if(!retained)return;
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const timer=window.setTimeout(()=>setRetained(false),reduced?0:240);
+  return()=>window.clearTimeout(timer);
+ },[open,retained]);
+ if(!open&&!retained)return null;
+ return <tr className={'tr-booking-expanded '+(open?'is-open':'is-closing')} id={panelId} aria-hidden={!open} inert={open?undefined:''}><td colSpan={7}><div className="tr-booking-reveal"><div className="tr-booking-clip"><div className="tr-booking-panel"><BookingExpandedDetails row={row} canReminders={canReminders}/></div></div></div></td></tr>;
+}
+
 export function UnifiedBookingsPage() {
   const data = useAllBookings();
   const { profile, hasPermission } = useBackOfficeAuth();
@@ -179,7 +193,7 @@ export function UnifiedBookingsPage() {
     <ErrorCard message={trashError} />
     <div className="ops-tabs" role="tablist" aria-label="Booking type">{['all','flight','hotel','car'].map(item => <button key={item} className={type === item ? 'active' : ''} onClick={() => setFilter('type', item)}>{item === 'all' ? 'All' : `${item.charAt(0).toUpperCase()}${item.slice(1)}s`}</button>)}</div>
     <div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input value={query} onChange={e => setFilter('q', e.target.value)} placeholder="Search reference, customer or email" /></label><select value={status} onChange={e => setFilter('status', e.target.value)}><option value="">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select><select aria-label="Travel window" value={travel} onChange={e=>setFilter('travel',e.target.value)}><option value="">All travel dates</option><option value="upcoming">Upcoming travel</option><option value="soon">Within 7 days</option><option value="today">Travel today</option></select>{(query || status || travel) && <button className="ops-clear" onClick={() => { const next = new URLSearchParams(); if (type !== 'all') next.set('type', type); setParams(next); }}>Clear filters</button>}</div>
-    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>{rows.map(row => {const key=row.type+'-'+row.id,open=expanded===key;return <React.Fragment key={key}><tr><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}{Number.isInteger(bookingCountdown(row))&&<small>{bookingCountdownLabel(bookingCountdown(row))}</small>}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td><div className="tr-booking-actions"><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /><button type="button" className="tr-booking-toggle" aria-expanded={open} aria-label={(open?'Collapse':'Expand')+' booking '+row.reference} onClick={()=>setExpanded(open?null:key)}>{open?'⌃':'⌄'}</button></div></td></tr>{open&&<tr className="tr-booking-expanded"><td colSpan={7}><BookingExpandedDetails row={row} canReminders={canReminders}/></td></tr>}</React.Fragment>;})}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
+    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>{rows.map(row => {const key=row.type+'-'+row.id,open=expanded===key,panelId='booking-detail-'+key;return <React.Fragment key={key}><tr className={'tr-booking-summary'+(open?' is-open':'')}><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}{Number.isInteger(bookingCountdown(row))&&<small>{bookingCountdownLabel(bookingCountdown(row))}</small>}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td><div className="tr-booking-actions"><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /><button type="button" className="tr-booking-toggle" aria-expanded={open} aria-controls={open?panelId:undefined} aria-label={(open?'Collapse':'Expand')+' booking '+row.reference} onClick={()=>setExpanded(open?null:key)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></td></tr><BookingDisclosure row={row} open={open} canReminders={canReminders} panelId={panelId}/></React.Fragment>;})}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
   </>;
 }
 
