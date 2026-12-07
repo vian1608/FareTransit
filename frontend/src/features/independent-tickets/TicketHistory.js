@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {HistoryPagination,lastOffset} from './HistoryPagination';
 import api,{getApiErrorMessage} from '../../shared/api/api';
+import AirlineLogo from '../../shared/components/AirlineLogo';
 const root='/admin/independent-tickets/v1';
 const labels={all:'All statuses',draft:'Draft',queued:'Queued',processing:'Processing',sent:'Accepted by provider',delivered:'Delivered',opened:'Open detected',no_open:'No open detected',delivery_delayed:'Delayed',bounced:'Bounced',failed:'Failed',suppressed:'Suppressed',complained:'Spam complaint',uncertain:'Uncertain',pixel_open:'Open detected'};
 const label=k=>labels[k]||k;
@@ -15,7 +16,17 @@ export function TicketActivity({delivery:d,compact=false}){
  {!compact&&d.last_error&&<p role="status">{d.last_error}</p>}
  </div>;
 }
-const shortDate=v=>v?new Date(v).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable';
+const shortDate=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleDateString(undefined,{month:'short',day:'numeric',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})}):'Date unavailable';};
+const shortTime=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';};
+// Display only: preserve deliberately mixed capitalization and the stored passenger name.
+export function displayPassengerName(value){
+ const name=String(value||'').trim();
+ if(name!==name.toUpperCase()&&name!==name.toLowerCase())return name;
+ return name.toLowerCase().replace(/(^|[\s’'-])(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toUpperCase());
+}
+export function historyAirlines(t){
+ return [...new Set([...(t.journey?.legs||[]).map(l=>l.carrier),...(t.airlines||[])].map(c=>String(c||'').trim().toUpperCase()).filter(c=>/^[A-Z0-9]{2,3}$/.test(c)))];
+}
 const count=(n,word)=>n+' '+word+(n===1?'':'s');
 function stopLabel(j){
  const o=j?.outboundStops,i=j?.inboundStops;
@@ -41,19 +52,22 @@ function HistoryMetrics({result}){
  const m=result?.metrics||{};
  return <div className="ith-metrics">{[['Matching tickets',result?.total,'ticket'],['Emails accepted',m.sent,'mail'],['Deliveries with opens',m.opened,'open'],['Delivery issues',m.failed,'alert']].map(([k,v,icon])=><div className="ith-metric" key={k}><span><small>{k}</small><HistoryIcon name={icon}/></span><strong>{result?(v??0):'—'}</strong></div>)}{result?.providerWebhookConfigured&&<div className="ith-metric"><span><small>Delivered</small><HistoryIcon name="mail"/></span><strong>{m.delivered??0}</strong></div>}</div>;
 }
-function TicketCard({ticket:t,busy,onOpen,onDownload}){
- const names=(t.passengers||[]).filter(Boolean),j=t.journey||{},badge=deliveryBadge(t),stops=stopLabel(j);
+export function TicketCard({ticket:t,index,busy,onOpen,onDownload}){
+ const names=(t.passengers||[]).filter(Boolean),j=t.journey||{},badge=deliveryBadge(t),stops=stopLabel(j),airlines=historyAirlines(t);
+ const sent=Number(t.sent_count)||0,opened=Number(t.opened_count)||0;
  return <details className="it-history-entry ith-ticket">
   <summary>
-   <span className="ith-person"><strong>{names[0]||t.summary?.passenger||'Draft'}</strong><small>{names.length>1?'+'+(names.length-1)+' more · ':''}{names.length?count(names.length,'passenger'):'No passenger entered'}</small><small className="ith-reference">{t.reference}</small></span>
-   <span className="ith-journey"><strong>{j.route||'Route unavailable'}</strong><small>{[j.label,stops].filter(Boolean).join(' · ')}</small></span>
-   <span className="ith-delivery"><span className={'it-status it-'+badge[1]}>{badge[0]}</span><small>{Number(t.sent_count)||0} accepted · {Number(t.opened_count)||0} with opens</small><small>{shortDate(t.created_at)}</small></span>
+   <span className="ith-number">{index}</span>
+   <span className="ith-person"><strong title={names[0]||t.summary?.passenger||'Draft'}>{displayPassengerName(names[0]||t.summary?.passenger||'Draft')}</strong><small>{names.length?count(names.length,'passenger'):'No passenger entered'}</small></span>
+   <span className="ith-journey"><span className="ith-route-line">{airlines.length>0&&<span className="ith-airlines" title={airlines.join(', ')}>{airlines.slice(0,2).map(code=><AirlineLogo key={code} carrierCode={code} size={22}/>)}{airlines.length>2&&<small>+{airlines.length-2}</small>}</span>}<strong>{j.route||'Route unavailable'}</strong></span><small>{[j.label,stops].filter(Boolean).join(' · ')}</small></span>
+   <span className="ith-delivery"><span className={'ith-email-status ith-email-'+badge[1]}><HistoryIcon name={badge[1]==='bad'?'alert':opened?'open':'mail'}/>{badge[0]}</span><small>{count(sent,'email')} accepted{opened>0?' · '+opened+' with detected opens':''}</small></span>
+   <span className="ith-date" title={date(t.created_at)}><strong>{shortDate(t.created_at)}</strong><small>{shortTime(t.created_at)}</small></span>
    <span className="it-history-arrow" aria-hidden="true">⌄</span>
   </summary>
   <div className="it-history-expanded">
    <div className="ith-details-grid"><div><h3>Passengers</h3>{names.length?<ol>{names.map((name,i)=><li key={i}>{name}</li>)}</ol>:<p>No passenger entered.</p>}<p className="it-muted">{t.summary?.email||'No primary recipient'}</p></div>
    <div><h3>Flight segments</h3>{j.legs?.length?<ol className="ith-legs">{j.legs.map((leg,i)=><li key={i}><strong>{leg.from||'?'} → {leg.to||'?'}</strong><small>{[leg.carrier,leg.flight,leg.departureDate].filter(Boolean).join(' · ')}</small></li>)}</ol>:<p>No segments entered.</p>}</div></div>
-   <div className="it-row ith-ticket-actions"><div className="it-history-meta"><span>{t.source_booking_id?'Registered booking':'Manual entry'}</span><span>Revision {t.revision}</span>{t.airlines?.length>0&&<span>{t.airlines.join(', ')}</span>}{t.references?.filter(r=>r.pnr).map((r,i)=><span key={i}>{r.carrier} PNR: {r.pnr}</span>)}</div><button disabled={busy} type="button" onClick={()=>onOpen(t.id)}>Open / recover ticket</button></div>
+   <div className="it-row ith-ticket-actions"><div className="it-history-meta"><span className="ith-reference">{t.reference}</span><span>{t.source_booking_id?'Registered booking':'Manual entry'}</span><span>Revision {t.revision}</span>{t.airlines?.length>0&&<span>{t.airlines.join(', ')}</span>}{t.references?.filter(r=>r.pnr).map((r,i)=><span key={i}>{r.carrier} PNR: {r.pnr}</span>)}</div><button disabled={busy} type="button" onClick={()=>onOpen(t.id)}>Open / recover ticket</button></div>
    <h3>Email activity · {count(Number(t.delivery_count)||0,'delivery').replace('deliverys','deliveries')}</h3>
    {t.delivery_count>0?<>{(t.deliveries||[]).map(d=><details className="it-recipient-activity" key={d.id}><summary>{d.recipient||'Recipient unavailable'} · {label(d.provider_status||d.status)} · Rev. {d.revision}</summary>{d.source_delivery_id&&<small>Original archived version</small>}<TicketActivity delivery={d} compact/>{d.pdf_path&&<button disabled={busy} type="button" onClick={()=>onDownload({...d,ticket_reference:t.reference})}>Download original PDF</button>}</details>)}{t.delivery_count>(t.deliveries||[]).length&&<p className="it-muted">Showing newest {(t.deliveries||[]).length} delivery records.</p>}</>:<p className="it-muted">Draft · no email deliveries</p>}
   </div>
@@ -83,7 +97,8 @@ export default function TicketHistory({refresh,busy,onOpen,onDownload}){
   <div className="ith-tabs" aria-label="Quick status filters">{[['all','All tickets'],['opened','Open detected'],['no_open','No open detected']].map(([k,v])=><button type="button" key={k} aria-pressed={status===k} className={status===k?'ith-tab-active':''} onClick={()=>chooseStatus(k)}>{v}</button>)}</div>
   <div className="ith-list-heading"><strong>{count(total,'ticket')}</strong><span>{loading?'Refreshing…':updated?'Updated '+updated.toLocaleTimeString():'Loading…'} · Recently updated</span></div>
   {error&&<p role="alert" className="it-error">{error} {result?'Showing last loaded results.':''}</p>}
-  <div className="it-history-list ith-list" aria-busy={loading}>{rows.map(t=><TicketCard key={t.id} ticket={t} busy={busy} onOpen={onOpen} onDownload={onDownload}/>)}</div>
+  {rows.length>0&&<div className="ith-column-head" aria-hidden="true"><span>#</span><span>Passenger</span><span>Journey</span><span>Email activity</span><span>Created</span><span/></div>}
+  <div className="it-history-list ith-list" aria-busy={loading}>{rows.map((t,i)=><TicketCard key={t.id} ticket={t} index={offset+i+1} busy={busy} onOpen={onOpen} onDownload={onDownload}/>)}</div>
   {!rows.length&&!loading&&!error&&<div className="ith-empty"><HistoryIcon name="ticket"/><strong>No matching tickets</strong><button type="button" onClick={reset}>Clear search and filters</button></div>}
   <HistoryPagination total={total} offset={offset} size={size} loading={loading} onOffset={navigateOffset} onSize={n=>{setSize(n);setOffset(0);}}/>
   <details className="ith-tracking-note"><summary>About email tracking</summary><p className="it-muted">History refreshes every 30 seconds while visible. Open detections are image requests, not verified reads or PDF views. {result&&!result.providerWebhookConfigured?'Provider delivery and bounce events require the Resend webhook connection.':''}</p></details>

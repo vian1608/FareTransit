@@ -117,3 +117,25 @@ test('ticket history is a separate header-accessible view that preserves the cur
   else process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED=previous;
  }
 });
+
+test('dense history rows show one passenger count, compact route and expandable reference',()=>{
+ const {TicketCard,displayPassengerName,historyAirlines}=jest.requireActual('./TicketHistory');
+ const ticket={id:'sample',reference:'TEST-REF-1',passengers:['ASHLEY KOCH','JANE DOE'],summary:{email:'example@example.test'},airlines:['DL','WN'],journey:{route:'ORF ↔ CID',label:'Round trip',type:'round',outboundStops:1,inboundStops:1,legs:[{from:'ORF',to:'ATL',carrier:'DL'},{from:'ATL',to:'CID',carrier:'DL'},{from:'CID',to:'ORF',carrier:'WN'}]},sent_count:2,opened_count:1,delivery_count:2,tracked_count:2,issue_count:0,deliveries:[],created_at:'2026-12-07T10:00:00Z'};
+ expect(displayPassengerName("ANNE-MARIE O'NEIL")).toBe("Anne-Marie O'Neil");
+ expect(displayPassengerName('Mary McDonald')).toBe('Mary McDonald');
+ expect(displayPassengerName('JOSÉ ÁLVAREZ')).toBe('José Álvarez');
+ expect(historyAirlines(ticket)).toEqual(['DL','WN']);
+ act(()=>root.render(<TicketCard ticket={ticket} index={26} busy={false} onOpen={jest.fn()} onDownload={jest.fn()}/>));
+ const summary=host.querySelector('details > summary');
+ expect(summary.textContent).toContain('26');
+ expect(summary.textContent).toContain('Ashley Koch');
+ expect(summary.textContent).toContain('2 passengers');
+ expect(summary.textContent).not.toContain('+1 more');
+ expect(summary.textContent).toContain('ORF ↔ CID');
+ expect(summary.textContent).not.toContain('ATL');
+ expect(summary.textContent).not.toContain('TEST-REF-1');
+ expect(summary.textContent).toContain('Open detected');
+ expect(host.querySelector('.it-history-expanded').textContent).toContain('TEST-REF-1');
+ expect(host.querySelector('.it-history-expanded').textContent).toContain('ASHLEY KOCH');
+ expect(ticket.passengers[0]).toBe('ASHLEY KOCH');
+});
