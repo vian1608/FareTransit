@@ -75,7 +75,10 @@ async function safeResult(promise, fallback) {
 async function loadCore(identifier) {
   const raw = String(identifier || '').trim();
   if (!raw) return null;
-  const applyIdentifier = query => UUID_RE.test(raw) ? query.eq('id', raw) : query.eq('confirmation_code', raw);
+  const applyIdentifier = query => {
+    if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
+    return UUID_RE.test(raw) ? query.eq('id', raw) : query.eq('confirmation_code', raw);
+  };
 
   let result = await applyIdentifier(supabase.from('bookings').select(BOOKING_DETAIL_COLUMNS)).maybeSingle();
   if (result.error && isSchemaDrift(result.error)) {
@@ -147,6 +150,7 @@ function buildListQuery(filters, page, pageSize, columns, includeFlights) {
     .order('created_at', { ascending: false })
     .range(from, to);
 
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
   if (filters.reference) query = query.ilike('confirmation_code', `%${String(filters.reference).trim()}%`);
   if (filters.name) query = query.ilike('passenger_name', `%${String(filters.name).trim()}%`);
   if (filters.email) query = query.ilike('email', `%${String(filters.email).trim()}%`);
