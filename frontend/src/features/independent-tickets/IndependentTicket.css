@@ -37,3 +37,26 @@
 .ith-details-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px}.ith-details-grid>div{border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff;min-width:0}.ith-dashboard h3{font-size:13px;color:#26364d;margin:0 0 9px}.ith-details-grid ol{margin:0;padding-left:20px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}.ith-legs li small{display:block;color:#64748b;font-size:11px}.ith-ticket-actions{justify-content:space-between;margin:8px 0 14px}.ith-empty{display:grid;justify-items:center;gap:12px;padding:32px 12px;color:#64748b}.ith-tracking-note{margin-top:18px;border-top:1px solid #e2e8f0;padding-top:9px}.ith-dashboard .ith-tracking-note summary{font-size:11px;color:#64748b}
 @media(max-width:740px){.ith-dashboard .ith-ticket>summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 16px;gap:10px;padding:12px}.ith-journey{grid-column:1/3;grid-row:2}.ith-delivery{grid-column:2;grid-row:1}.ith-dashboard .it-history-arrow{grid-column:3;grid-row:1}.ith-person{grid-column:1;grid-row:1}.ith-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:400px){.ith-dashboard .ith-ticket>summary{padding:10px;gap:7px}.ith-search-row{flex-wrap:wrap}.ith-search-row .ith-search{flex-basis:100%}.ith-metric{padding:10px}.ith-person>strong{font-size:13px}.ith-journey>strong{font-size:16px}}
+
+/* Dense ticket history rows: aligned columns, no decorative route block. */
+.ith-dashboard .ith-list{gap:4px;margin:4px 0 12px}
+.ith-dashboard .ith-ticket>summary,.ith-column-head{display:grid;grid-template-columns:26px minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,1fr) minmax(78px,.46fr) 16px;gap:12px;align-items:center;padding:9px 12px;box-sizing:border-box}
+.ith-dashboard .ith-ticket>summary{min-height:66px}
+.ith-column-head{font-size:11px;font-weight:600;color:#64748b;padding-top:12px;padding-bottom:6px}
+.ith-number{font-size:12px;color:#64748b;font-weight:500;font-variant-numeric:tabular-nums;text-align:center}
+.ith-dashboard .ith-person,.ith-dashboard .ith-journey,.ith-dashboard .ith-delivery,.ith-date{display:grid;gap:3px;min-width:0;line-height:1.35}
+.ith-dashboard .ith-person>strong{font-size:14px;line-height:1.35}
+.ith-dashboard .ith-journey{padding:0;background:none;border-radius:0}
+.ith-route-line{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
+.ith-route-line>strong{font-size:16px;font-weight:700;color:#26364d;letter-spacing:.01em;overflow-wrap:anywhere}
+.ith-airlines{display:inline-flex;align-items:center;gap:3px;flex-shrink:0}
+.ith-airlines img,.ith-airlines .airline-logo-fallback{flex:none;display:inline-flex;align-items:center;justify-content:center;object-fit:contain}
+.ith-dashboard .ith-delivery{text-align:left;justify-items:start}
+.ith-email-status{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;line-height:1.3;color:#475569}
+.ith-email-status svg{flex-shrink:0;width:14px;height:14px}
+.ith-email-good{color:#22623d}.ith-email-bad{color:#9b1826}.ith-email-warn{color:#895b15}
+.ith-date{font-variant-numeric:tabular-nums;text-align:left}.ith-date strong{font-size:12px;font-weight:600;color:#334155}.ith-date small{font-size:11px;color:#64748b;font-weight:400}
+.ith-dashboard .ith-ticket>summary>.it-history-arrow{grid-column:auto;grid-row:auto;justify-self:center}
+@media(max-width:900px){.ith-dashboard .ith-ticket>summary,.ith-column-head{grid-template-columns:20px minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 72px 12px;gap:8px;padding-left:9px;padding-right:9px}.ith-route-line{gap:5px}.ith-route-line>strong{font-size:15px}}
+@media(max-width:740px){.ith-column-head{display:none}.ith-dashboard .ith-ticket>summary{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 14px;gap:7px 9px;padding:10px}.ith-number{grid-column:1;grid-row:1;align-self:start}.ith-dashboard .ith-person{grid-column:2;grid-row:1}.ith-dashboard .ith-journey{grid-column:3;grid-row:1}.ith-dashboard .ith-delivery{grid-column:2;grid-row:2}.ith-date{grid-column:3;grid-row:2}.ith-dashboard .ith-ticket>summary>.it-history-arrow{grid-column:4;grid-row:1}.ith-route-line>strong{font-size:14px}}
+@media(max-width:390px){.ith-dashboard .ith-ticket>summary{grid-template-columns:16px minmax(0,1fr) 13px}.ith-dashboard .ith-person{grid-column:2;grid-row:1}.ith-dashboard .ith-journey{grid-column:2;grid-row:2}.ith-dashboard .ith-delivery{grid-column:2;grid-row:3}.ith-date{grid-column:2;grid-row:4;display:flex;gap:6px;align-items:baseline}.ith-dashboard .ith-ticket>summary>.it-history-arrow{grid-column:3;grid-row:1}}
