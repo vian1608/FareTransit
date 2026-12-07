@@ -5,6 +5,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const BOOKING_DETAIL_COLUMNS = [
   'id','confirmation_code','status','payment_status','total_amount','customer_price','supplier_price',
+  'transaction_reference','provider_payment_id','payment_provider',
   'discount_percent','discount_amount','currency','passenger_name','email','phone','internal_notes',
   'original_api_price','created_at','updated_at','version','authorization_token','authorization_status',
   'authorized_amount','airline_code','airline_name','airline_logo_url','airline_confirmation_number',
@@ -18,10 +19,14 @@ const BOOKING_DETAIL_COLUMNS = [
 
 const BOOKING_CORE_COLUMNS = [
   'id','confirmation_code','status','payment_status','total_amount','customer_price','supplier_price',
+  'transaction_reference','provider_payment_id','payment_provider',
   'discount_percent','discount_amount','currency','passenger_name','email','phone','internal_notes',
   'original_api_price','created_at','updated_at','voucher_id','voucher_code','voucher_discount',
   'price_before_voucher','minimum_payable_floor'
 ].join(',');
+
+// Preserve the legacy reduced projection for installations before migration 127.
+const LEGACY_BOOKING_CORE_COLUMNS = BOOKING_CORE_COLUMNS.replace(',transaction_reference,provider_payment_id,payment_provider','');
 
 const LIST_COLUMNS = [
   'id','confirmation_code','status','payment_status','customer_price','total_amount','currency',
@@ -83,6 +88,9 @@ async function loadCore(identifier) {
   let result = await applyIdentifier(supabase.from('bookings').select(BOOKING_DETAIL_COLUMNS)).maybeSingle();
   if (result.error && isSchemaDrift(result.error)) {
     result = await applyIdentifier(supabase.from('bookings').select(BOOKING_CORE_COLUMNS)).maybeSingle();
+    if (result.error && isSchemaDrift(result.error)) {
+      result = await applyIdentifier(supabase.from('bookings').select(LEGACY_BOOKING_CORE_COLUMNS)).maybeSingle();
+    }
   }
   if (result.error) throw new Error(result.error.message);
   return result.data || null;
