@@ -17,6 +17,7 @@ import voucherController from '../vouchers/voucher.controller.mjs';
 import '../bookings/booking.repository.runtime-repair.mjs';
 import '../bookings/booking.repository.egress-hardening.mjs';
 import independentTicketRoutes from '../independent-tickets/ticket.routes.mjs';
+import travelReminderRoutes from '../travel-reminders/reminder.routes.mjs';
 import authenticate from '../../middleware/authenticate.mjs';
 import authorize from '../../middleware/authorize.mjs';
 import rateLimit from '../../middleware/rate-limit.mjs';
@@ -133,6 +134,7 @@ router.get('/analytics', adminReadRateLimiter, authenticate, authorize(['admin']
 router.get('/abandoned-bookings', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getAbandonedBookings);
 
 router.use('/independent-tickets/v1', adminReadRateLimiter, authenticate, independentTicketRoutes);
+router.use('/travel-reminders', adminReadRateLimiter, authenticate, travelReminderRoutes);
 
 export default router;
 export { router as adminRouter };

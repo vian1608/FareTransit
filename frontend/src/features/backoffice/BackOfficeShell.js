@@ -24,6 +24,7 @@ const navItems = [
   { label: 'Customers', href: '/admin/customers', icon: 'customers', permissions: ['crm.customers.view'] },
   { label: 'Customer Service', href: '/admin/customer-service', icon: 'service', permissions: ['*'], children: [
     ...(process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED === 'true' ? [{ title: 'E-Ticket Generator', href: '/admin/customer-service/e-ticket', icon: 'ticket' }] : []),
+    { title: 'Travel Reminders', href: '/admin/customer-service/travel-reminders', icon: 'mail' },
     { title: 'Feedback Email', href: '/admin/customer-service/feedback-email', icon: 'mail' },
     { title: 'Refund Email', href: '/admin/customer-service/refund-email', icon: 'refund' }
   ] },
