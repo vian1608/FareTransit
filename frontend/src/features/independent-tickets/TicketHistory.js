@@ -15,32 +15,77 @@ export function TicketActivity({delivery:d,compact=false}){
  {!compact&&d.last_error&&<p role="status">{d.last_error}</p>}
  </div>;
 }
+const shortDate=v=>v?new Date(v).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable';
+const count=(n,word)=>n+' '+word+(n===1?'':'s');
+function stopLabel(j){
+ const o=j?.outboundStops,i=j?.inboundStops;
+ if(!Number.isInteger(o))return '';
+ if(j.type==='round'&&Number.isInteger(i)){
+  if(o===i)return o===0?'Nonstop':count(o,'stop')+' each way';
+  return (o===0?'Nonstop':count(o,'stop'))+' out / '+(i===0?'nonstop':count(i,'stop'))+' back';
+ }
+ return o===0?'Nonstop':count(o,'stop');
+}
+function deliveryBadge(t){
+ if(Number(t.issue_count)>0)return ['Issues detected','bad'];
+ if(Number(t.opened_count)>0)return ['Open detected','good'];
+ if(!Number(t.delivery_count))return ['Draft','neutral'];
+ if(Number(t.sent_count)>0)return Number(t.tracked_count)>0?['No open detected','neutral']:['Accepted by provider','neutral'];
+ return ['Awaiting delivery','warn'];
+}
+function HistoryIcon({name}){
+ const paths={ticket:'M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 0 0-4V4H4z M12 4v2m0 3v2m0 3v2',mail:'M3 5h18v14H3z M3 5l9 7 9-7',open:'M3 10l9-7 9 7v10H3z M3 10l9 6 9-6',alert:'M12 3l10 18H2z M12 9v5m0 3v1',search:'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M16 16l5 5',filter:'M4 6h16M7 12h10m-7 6h4',refresh:'M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 14-3l1 1M19 15a8 8 0 0 1-14 3l-1-1'};
+ return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]||paths.ticket}/></svg>;
+}
+function HistoryMetrics({result}){
+ const m=result?.metrics||{};
+ return <div className="ith-metrics">{[['Matching tickets',result?.total,'ticket'],['Emails submitted',m.recipients,'mail'],['Open detected',m.opened,'open'],['Delivery issues',m.failed,'alert']].map(([k,v,icon])=><div className="ith-metric" key={k}><span><small>{k}</small><HistoryIcon name={icon}/></span><strong>{result?(v??0):'—'}</strong></div>)}{result?.providerWebhookConfigured&&<div className="ith-metric"><span><small>Delivered</small><HistoryIcon name="mail"/></span><strong>{m.delivered??0}</strong></div>}</div>;
+}
+function TicketCard({ticket:t,busy,onOpen,onDownload}){
+ const names=(t.passengers||[]).filter(Boolean),j=t.journey||{},badge=deliveryBadge(t),stops=stopLabel(j);
+ return <details className="it-history-entry ith-ticket">
+  <summary>
+   <span className="ith-person"><strong>{names[0]||t.summary?.passenger||'Draft'}</strong><small>{names.length>1?'+'+(names.length-1)+' more · ':''}{names.length?count(names.length,'passenger'):'No passenger entered'}</small><small className="ith-reference">{t.reference}</small></span>
+   <span className="ith-journey"><strong>{j.route||'Route unavailable'}</strong><small>{[j.label,stops].filter(Boolean).join(' · ')}</small></span>
+   <span className="ith-delivery"><span className={'it-status it-'+badge[1]}>{badge[0]}</span><small>{Number(t.sent_count)||0} accepted · {Number(t.opened_count)||0} opens</small><small>{shortDate(t.created_at)}</small></span>
+   <span className="it-history-arrow" aria-hidden="true">⌄</span>
+  </summary>
+  <div className="it-history-expanded">
+   <div className="ith-details-grid"><div><h3>Passengers</h3>{names.length?<ol>{names.map((name,i)=><li key={i}>{name}</li>)}</ol>:<p>No passenger entered.</p>}<p className="it-muted">{t.summary?.email||'No primary recipient'}</p></div>
+   <div><h3>Flight segments</h3>{j.legs?.length?<ol className="ith-legs">{j.legs.map((leg,i)=><li key={i}><strong>{leg.from||'?'} → {leg.to||'?'}</strong><small>{[leg.carrier,leg.flight,leg.departureDate].filter(Boolean).join(' · ')}</small></li>)}</ol>:<p>No segments entered.</p>}</div></div>
+   <div className="it-row ith-ticket-actions"><div className="it-history-meta"><span>{t.source_booking_id?'Registered booking':'Manual entry'}</span><span>Revision {t.revision}</span>{t.airlines?.length>0&&<span>{t.airlines.join(', ')}</span>}{t.references?.filter(r=>r.pnr).map((r,i)=><span key={i}>{r.carrier} PNR: {r.pnr}</span>)}</div><button disabled={busy} type="button" onClick={()=>onOpen(t.id)}>Open / recover ticket</button></div>
+   <h3>Email activity · {count(Number(t.delivery_count)||0,'delivery').replace('deliverys','deliveries')}</h3>
+   {t.delivery_count>0?<>{(t.deliveries||[]).map(d=><details className="it-recipient-activity" key={d.id}><summary>{d.recipient||'Recipient unavailable'} · {label(d.provider_status||d.status)} · Rev. {d.revision}</summary>{d.source_delivery_id&&<small>Original archived version</small>}<TicketActivity delivery={d} compact/>{d.pdf_path&&<button disabled={busy} type="button" onClick={()=>onDownload({...d,ticket_reference:t.reference})}>Download original PDF</button>}</details>)}{t.delivery_count>(t.deliveries||[]).length&&<p className="it-muted">Showing newest {(t.deliveries||[]).length} delivery records.</p>}</>:<p className="it-muted">Draft · no email deliveries</p>}
+  </div>
+ </details>;
+}
 export default function TicketHistory({refresh,busy,onOpen,onDownload}){
- const [email,setEmail]=useState(''),[size,setSize]=useState(25),[search,setSearch]=useState(''),[status,setStatus]=useState('all'),[airline,setAirline]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[offset,setOffset]=useState(0),[reload,setReload]=useState(0);
+ const [email,setEmail]=useState(''),[size,setSize]=useState(25),[search,setSearch]=useState(''),[status,setStatus]=useState('all'),[airline,setAirline]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[trip,setTrip]=useState('all'),[offset,setOffset]=useState(0),[reload,setReload]=useState(0),[filters,setFilters]=useState(false);
  const top=useRef(null);
- const navigateOffset=value=>{setOffset(value);top.current?.scrollIntoView({block:'start'});};
+ const navigateOffset=value=>{setOffset(value);top.current?.scrollIntoView?.({block:'start'});};
  const [result,setResult]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[updated,setUpdated]=useState(null);
  useEffect(()=>{
-  let active=true,inFlight=false;const load=async()=>{if(inFlight||document.hidden)return;inFlight=true;try{const r=await api.get(root+'/tickets',{params:{offset,limit:size,email,search,status,airline,from:from||undefined,to:to||undefined}});if(active){if(offset>lastOffset(r.data.total||0,size)){setOffset(lastOffset(r.data.total||0,size));return;}setResult(r.data);setUpdated(new Date());setError('');}}catch(e){if(active)setError(getApiErrorMessage(e));}finally{inFlight=false;if(active)setLoading(false);}};
+  let active=true,inFlight=false;const load=async()=>{if(inFlight||document.hidden)return;inFlight=true;try{const r=await api.get(root+'/tickets',{params:{offset,limit:size,email,search,status,airline,trip,from:from||undefined,to:to||undefined}});if(active){if(offset>lastOffset(r.data.total||0,size)){setOffset(lastOffset(r.data.total||0,size));return;}setResult(r.data);setUpdated(new Date());setError('');}}catch(e){if(active)setError(getApiErrorMessage(e));}finally{inFlight=false;if(active)setLoading(false);}};
   setLoading(true);const timer=setTimeout(load,250),interval=setInterval(load,30000);
   const visible=()=>{if(!document.hidden)load();};document.addEventListener('visibilitychange',visible);
   return()=>{active=false;clearTimeout(timer);clearInterval(interval);document.removeEventListener('visibilitychange',visible);};
- },[offset,size,email,search,status,airline,from,to,reload,refresh]);
+ },[offset,size,email,search,status,airline,trip,from,to,reload,refresh]);
  const change=setter=>e=>{setter(e.target.value);setOffset(0);};
- const rows=result?.data||[],m=result?.metrics||{},total=result?.total||0;
- return <section className="it-card it-history" id="ticket-history" ref={top}>
- <header><div><h2>Ticket history</h2><p className="it-muted">Delivery & email activity · recipient-level tracking</p></div><button type="button" disabled={loading} onClick={()=>setReload(v=>v+1)}>Refresh history</button></header>
- <div className="it-history-metrics">{[['Matching tickets',total],['Email deliveries',m.recipients],['Delivered',m.delivered],['Open detected',m.opened],['Issues',m.failed]].map(([k,v])=><div key={k}><small>{k}</small><strong>{result?(v??0):'—'}</strong></div>)}</div>
- <div className="it-history-filters"><label>Search by recipient email<input type="search" value={email} onChange={change(setEmail)} placeholder="Email address or domain" maxLength={254}/></label><label>Search all tickets<input value={search} onChange={change(setSearch)} placeholder="Passenger, PNR, email, ticket ID, route" maxLength={200}/></label><label>Delivery / open status<select value={status} onChange={change(setStatus)}>{Object.entries(labels).filter(([k])=>k!=='pixel_open').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Airline code<input value={airline} onChange={change(setAirline)} maxLength={3} placeholder="UA, AA..."/></label><label>Created from (UTC)<input type="date" value={from} onChange={change(setFrom)}/></label><label>Created through (UTC)<input type="date" value={to} onChange={change(setTo)}/></label></div>
- <p className="it-muted">{loading?'Refreshing…':updated?'Updated '+updated.toLocaleTimeString()+' · refreshes every 30 seconds while visible':'Loading history…'} · Opens are image requests, not verified reads or PDF views.</p>
- {result&&!result.providerWebhookConfigured&&<p className="it-history-note">FareTransit open detection is available for new e-ticket emails. Provider delivery and bounce events require the Resend webhook connection.</p>}
- {error&&<p role="alert" className="it-error">{error} {result?'Showing last loaded results.':''}</p>}
- <div className="it-history-list" aria-busy={loading}>
- {rows.map((t,i)=><details className="it-history-entry" key={t.id}><summary><span className="it-history-serial">{offset+i+1}</span><span className="it-history-main"><strong>{t.passengers?.filter(Boolean).join(' · ')||t.summary?.passenger||'Draft'}</strong><small>{t.reference} · {t.summary?.route||'No route entered'}</small><small>{t.summary?.email||t.deliveries?.[0]?.recipient||'No recipient yet'}</small></span><span className="it-history-summary-meta"><strong>{t.delivery_count} deliver{t.delivery_count===1?'y':'ies'}</strong><small>{t.deliveries?.filter(d=>Number(d.open_count)>0).length||0} recipients with detected opens</small><small>{date(t.created_at)}</small></span><span className="it-history-arrow" aria-hidden="true">⌄</span></summary><div className="it-history-expanded">
- <div className="it-row" style={{justifyContent:'space-between'}}><div className="it-history-meta"><span>{t.source_booking_id?'Registered booking':'Manual entry'}</span><span>Revision {t.revision}</span>{t.airlines?.length>0&&<span>{t.airlines.join(', ')}</span>}{t.references?.filter(r=>r.pnr).map((r,j)=><span key={j}>{r.carrier} PNR: {r.pnr}</span>)}</div><button disabled={busy} type="button" onClick={()=>onOpen(t.id)}>Open / recover</button></div>
- {t.delivery_count>0?<>{(t.deliveries||[]).map(d=><details className="it-recipient-activity" key={d.id}><summary>{d.recipient||'Recipient unavailable'} · {label(d.provider_status||d.status)} · Rev. {d.revision}</summary>{d.source_delivery_id&&<small>Original archived version</small>}<TicketActivity delivery={d} compact/>{d.pdf_path&&<button disabled={busy} type="button" onClick={()=>onDownload({...d,ticket_reference:t.reference})}>Download original PDF</button>}</details>)}{t.delivery_count>(t.deliveries||[]).length&&<p className="it-muted">Showing newest {(t.deliveries||[]).length} delivery records.</p>}</>:<p className="it-muted">Draft · no email deliveries</p>}</div></details>)}
- </div>
- {!rows.length&&!loading&&!error&&<p>No matching tickets.</p>}
- <HistoryPagination total={total} offset={offset} size={size} loading={loading} onOffset={navigateOffset} onSize={n=>{setSize(n);setOffset(0);}}/>
+ const chooseStatus=v=>{setStatus(v);setOffset(0);};
+ const reset=()=>{setEmail('');setSearch('');setStatus('all');setAirline('');setTrip('all');setFrom('');setTo('');setOffset(0);};
+ const activeCount=[email,airline,from,to,trip!=='all'?'trip':'',!['all','opened','no_open'].includes(status)?'status':''].filter(Boolean).length;
+ const rows=result?.data||[],total=result?.total||0;
+ return <section className="it-card it-history ith-dashboard" id="ticket-history" ref={top}>
+  <header><div><h2>Saved tickets</h2><p className="it-muted">Manage itineraries and email activity</p></div><button type="button" className="ith-icon-button" disabled={loading} onClick={()=>setReload(v=>v+1)}><HistoryIcon name="refresh"/> Refresh</button></header>
+  <HistoryMetrics result={result}/>
+  <div className="ith-search-row"><label className="ith-search"><HistoryIcon name="search"/><input aria-label="Search tickets" type="search" value={search} onChange={change(setSearch)} placeholder="Search passenger, email, PNR, route or ticket ID" maxLength={200}/></label><button className="ith-icon-button" type="button" aria-expanded={filters} aria-controls="ith-advanced" onClick={()=>setFilters(v=>!v)}><HistoryIcon name="filter"/> Filters{activeCount>0?' ('+activeCount+')':''}</button></div>
+  <div id="ith-advanced" className="ith-advanced" hidden={!filters}><div className="ith-filter-grid"><label>Recipient email<input type="search" value={email} onChange={change(setEmail)} placeholder="Email or domain" maxLength={254}/></label><label>Journey type<select value={trip} onChange={change(setTrip)}>{[['all','All journeys'],['round','Round trip'],['oneway','One way'],['multi','Multi-city / open jaw'],['unknown','Route unavailable']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Delivery status<select value={status} onChange={change(setStatus)}>{Object.entries(labels).filter(([k])=>k!=='pixel_open').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Airline code<input value={airline} onChange={change(setAirline)} maxLength={3} placeholder="WN, AA…"/></label><label>Created from (UTC)<input type="date" value={from} onChange={change(setFrom)}/></label><label>Created through (UTC)<input type="date" value={to} onChange={change(setTo)}/></label></div><button type="button" onClick={reset}>Clear filters</button></div>
+  <div className="ith-tabs" aria-label="Quick status filters">{[['all','All tickets'],['opened','Open detected'],['no_open','No open detected']].map(([k,v])=><button type="button" key={k} aria-pressed={status===k} className={status===k?'ith-tab-active':''} onClick={()=>chooseStatus(k)}>{v}</button>)}</div>
+  <div className="ith-list-heading"><strong>{count(total,'ticket')}</strong><span>{loading?'Refreshing…':updated?'Updated '+updated.toLocaleTimeString():'Loading…'} · Recently updated</span></div>
+  {error&&<p role="alert" className="it-error">{error} {result?'Showing last loaded results.':''}</p>}
+  <div className="it-history-list ith-list" aria-busy={loading}>{rows.map(t=><TicketCard key={t.id} ticket={t} busy={busy} onOpen={onOpen} onDownload={onDownload}/>)}</div>
+  {!rows.length&&!loading&&!error&&<div className="ith-empty"><HistoryIcon name="ticket"/><strong>No matching tickets</strong><button type="button" onClick={reset}>Clear search and filters</button></div>}
+  <HistoryPagination total={total} offset={offset} size={size} loading={loading} onOffset={navigateOffset} onSize={n=>{setSize(n);setOffset(0);}}/>
+  <details className="ith-tracking-note"><summary>About email tracking</summary><p className="it-muted">History refreshes every 30 seconds while visible. Open detections are image requests, not verified reads or PDF views. {result&&!result.providerWebhookConfigured?'Provider delivery and bounce events require the Resend webhook connection.':''}</p></details>
  </section>;
 }
