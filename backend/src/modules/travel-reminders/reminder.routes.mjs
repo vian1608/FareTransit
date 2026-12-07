@@ -1,6 +1,5 @@
 import express from 'express';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
-import {timingSafeEqual} from 'node:crypto';
 import {listJourneys,journeyDetail,settings,updateSettings,setPreference,preview,manualSend,syncJourneys,metrics,runWorker,sendConfigured,validId} from './reminder.service.mjs';
 const router=express.Router();
 const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({success:false,error:{message:String(e.message||'Travel reminder request failed').slice(0,250)}});}};
@@ -30,14 +29,22 @@ router.get('/attempts/:id/preview',wrap(async(req,res)=>{
  if(r.error||!r.data)throw Error('Archived email unavailable');send(res,r.data);
 }));
 export function mountTravelReminderCron(app){
- // Supabase Cron calls the protected endpoint; credentials never appear in URLs.
  app.post('/api/internal/travel-reminders/run',async(req,res)=>{
-  const secret=process.env.TRAVEL_REMINDER_CRON_SECRET,provided=String(req.headers.authorization||'');
-  if(!secret)return res.status(503).json({success:false});
-  const actual=Buffer.from(provided),expected=Buffer.from('Bearer '+secret);
-  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(401).json({success:false});
   res.set('Cache-Control','no-store');
-  try{return res.json({success:true,data:await runWorker({max:3})});}catch{return res.status(503).json({success:false,error:{message:'Reminder worker needs attention'}});}
+  const token=req.body?.tick;
+  if(typeof token!=='string'||! /^[0-9a-f]{64}$/.test(token))return res.status(401).json({success:false});
+  const claim=await supabase.rpc('ft_claim_travel_reminder_tick',{p_token:token});
+  if(claim.error)return res.status(503).json({success:false});
+  if(!claim.data)return res.status(401).json({success:false});
+  const finish=async(status,summary)=>supabase.from('travel_reminder_worker_runs').update({status,summary,completed_at:new Date().toISOString()}).eq('id',claim.data);
+  try{
+   const summary=await runWorker({max:3});
+   const done=await finish('completed',summary);if(done.error)throw Error('Worker status unavailable');
+   return res.json({success:true});
+  }catch{
+   await finish('failed',{error:'Reminder worker needs attention'});
+   return res.status(503).json({success:false});
+  }
  });
 }
 export default router;
