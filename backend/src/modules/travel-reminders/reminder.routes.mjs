@@ -30,9 +30,9 @@ router.get('/attempts/:id/preview',wrap(async(req,res)=>{
  if(r.error||!r.data)throw Error('Archived email unavailable');send(res,r.data);
 }));
 export function mountTravelReminderCron(app){
- // Vercel Cron sends Authorization: Bearer CRON_SECRET. No credentials in URLs.
- app.get('/api/internal/travel-reminders/run',async(req,res)=>{
-  const secret=process.env.CRON_SECRET,provided=String(req.headers.authorization||'');
+ // Supabase Cron calls the protected endpoint; credentials never appear in URLs.
+ app.post('/api/internal/travel-reminders/run',async(req,res)=>{
+  const secret=process.env.TRAVEL_REMINDER_CRON_SECRET,provided=String(req.headers.authorization||'');
   if(!secret)return res.status(503).json({success:false});
   const actual=Buffer.from(provided),expected=Buffer.from('Bearer '+secret);
   if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(401).json({success:false});
