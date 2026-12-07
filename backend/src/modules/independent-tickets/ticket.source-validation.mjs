@@ -34,6 +34,6 @@ export function validateLinkedBooking(source, draft) {
   // from genuine supplier records in the independent draft. validateTicket checks
   // their format and requires all issued ticket numbers and PNRs for a receipt.
   // No payment status or customer card authorization is inferred from these edits.
-  if(draft.payment.show&&draft.payment.merchants.some(m=>m.status==='charged')) errors.push('Booking allocations alone do not prove captured merchant charges. Use pending/authorized or omit payment details until verified.');
+  if(draft.payment.show&&draft.payment.merchants.some(m=>m.status==='charged')) errors.push('Booking allocations alone do not prove captured merchant charges. Hide the optional merchant payment section to send the itinerary, or reconcile the charges through the payment workflow before issuing a payment receipt.');
   return errors;
 }
