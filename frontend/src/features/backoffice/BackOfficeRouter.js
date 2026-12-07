@@ -73,6 +73,7 @@ export default function BackOfficeRouter() {
     <Route path="/admin/settings" element={<Page permissions={SETTINGS_VIEW}><SettingsHomePage /></Page>} />
 
     <Route path="/admin/customer-service" element={<Navigate to="/admin/customer-service/feedback-email" replace />} />
+    <Route path="/admin/customer-service/travel-reminders" element={<Page permission="*"><TravelRemindersPage /></Page>} />
     <Route path="/admin/customer-service/feedback-email" element={<Page permission="*"><FeedbackEmailPage /></Page>} />
     <Route path="/admin/customer-service/refund-email" element={<Page permission="*"><RefundEmailPage /></Page>} />
     {process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED === "true" && <><Route path="/admin/customer-service/e-ticket" element={<Page permission="*"><IndependentTicketPage /></Page>} /><Route path="/admin/bookings/independent-tickets" element={<Navigate to="/admin/customer-service/e-ticket" replace />} /></>}
