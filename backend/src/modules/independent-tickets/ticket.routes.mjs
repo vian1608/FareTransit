@@ -42,7 +42,8 @@ router.get('/tickets',wrap(async(req,res)=>{
  const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
  const from=date(req.query.from),to=date(req.query.to);
  if((req.query.from&&!from)||(req.query.to&&!to)||(from&&to&&from>to))return fail(res,400,'Invalid date range.');
- const result=check(await supabase.rpc('ft_independent_ticket_history_v2',{p_search:search,p_status:status,p_airline:airline,p_from:from,p_to:to,p_offset:offset,p_limit:limit,p_email:email}));
+ const trip=['all','round','oneway','multi','unknown'].includes(req.query.trip)?req.query.trip:'all';
+ const result=check(await supabase.rpc('ft_independent_ticket_history_v3',{p_search:search,p_status:status,p_airline:airline,p_from:from,p_to:to,p_offset:offset,p_limit:limit,p_email:email,p_trip:trip}));
  res.set('Cache-Control','no-store');
  res.json({success:true,...result,providerWebhookConfigured:Boolean(process.env.RESEND_INDEPENDENT_TICKET_WEBHOOK_SECRET)});
 }));
