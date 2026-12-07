@@ -13,6 +13,7 @@ import BookingTrashPage from './BookingTrash';
 import IndependentTicketPage from '../independent-tickets/IndependentTicketPage';
 import FeedbackEmailPage from '../independent-tickets/FeedbackEmailButton';
 import RefundEmailPage from '../independent-tickets/RefundEmailPage';
+import TravelRemindersPage from '../travel-reminders/TravelRemindersPage';
 import {
   AuditLogsPage, CommissionsPage, DisputesPage, FinancePage, HotelsPage,
   IntegrationsPage, LeadDetailPage, LeadsPage, PaymentsPage, PlaceholderPage,
