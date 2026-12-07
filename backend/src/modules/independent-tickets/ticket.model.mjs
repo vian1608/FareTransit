@@ -23,7 +23,7 @@ export function normalizeTicket(raw={}) {
     references:rows(raw.references).map(r=>({carrier:upper(r.carrier,3),pnr:upper(r.pnr,12)})).filter(r=>r.carrier||r.pnr),
     segments:rows(raw.segments,60).map(s=>({direction:s.direction==='inbound'?'inbound':'outbound',carrier:upper(s.carrier,3),flight:upper(s.flight,8),from:upper(s.from,3),to:upper(s.to,3),departureDate:date(s.departureDate),arrivalDate:date(s.arrivalDate),departureTime:time(s.departureTime),arrivalTime:time(s.arrivalTime),cabin:str(s.cabin,60),operatingCarrier:upper(s.operatingCarrier,3),baggage:str(s.baggage,100)})),
     gds:{outbound:str(raw.gds?.outbound,10000),inbound:str(raw.gds?.inbound,10000)},
-    payment:{show:raw.payment?.show===true,merchants:rows(raw.payment?.merchants).map(m=>({merchant:str(m.merchant),amount:str(m.amount,16),currency:upper(m.currency,3)||'USD',cardBrand:str(m.cardBrand,40),cardLast4:digits(m.cardLast4),status:['charged','authorized','pending'].includes(m.status)?m.status:'pending'}))},
+    payment:{show:raw.payment?.show===true,merchants:rows(raw.payment?.merchants).map(m=>({merchant:str(m.merchant),amount:str(m.amount,16),currency:upper(m.currency,3)||'USD',cardBrand:str(m.cardBrand,40),cardLast4:digits(m.cardLast4),status:['charged','authorized','pending'].includes(m.status)?m.status:'pending',...(m.status==='charged'&&(m.externalReference||m.externalVerified===true)?{externalReference:str(m.externalReference,100),externalVerified:m.externalVerified===true}:{})}))},
     notes:str(raw.notes,4000),
     verified:raw.verified===true,
     documentType:raw.documentType==='ticket'?'ticket':'itinerary'
