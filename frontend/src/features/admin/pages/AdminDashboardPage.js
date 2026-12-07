@@ -1,3 +1,4 @@
+import { scrollAdminContent } from '../../../shared/utils/scrollAdminContent';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI } from '../../../shared/api/api';
@@ -152,7 +153,7 @@ export default function AdminDashboardPage() {
     if (!globalFailure) return undefined;
 
     const frame = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollAdminContent({ top: 0, behavior: 'smooth' });
     });
     const autoDismiss = window.setTimeout(() => {
       setGlobalFailure(null);

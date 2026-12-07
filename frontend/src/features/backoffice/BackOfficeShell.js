@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useBackOfficeAuth } from './BackOfficeAuthContext';
 import './BackOfficeShell.css';
@@ -35,6 +35,10 @@ export default function BackOfficeShell({ children }) {
   const { profile, hasPermission, logout } = useBackOfficeAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const contentScroller = useRef(null);
+  useLayoutEffect(() => {
+    if (contentScroller.current) contentScroller.current.scrollTop = 0;
+  }, [location.pathname]);
   const [serviceExpanded, setServiceExpanded] = useState(true);
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -47,6 +51,7 @@ export default function BackOfficeShell({ children }) {
   const submitSearch = event => {
     event.preventDefault();
     const q = search.trim();
+    if (contentScroller.current) contentScroller.current.scrollTop = 0;
     navigate(q ? `/admin/bookings?q=${encodeURIComponent(q)}` : '/admin/bookings');
     setOpen(false);
   };
@@ -86,7 +91,7 @@ export default function BackOfficeShell({ children }) {
           </div>}
         </div>
       </header>
-      <div className="backoffice-content">{children}</div>
+      <div className="backoffice-scroll" ref={contentScroller} role="region" aria-label="Admin page content" tabIndex={0}><div className="backoffice-content">{children}</div></div>
     </section>
   </div>;
 }
