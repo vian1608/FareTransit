@@ -6,6 +6,25 @@ const validNumber=value=>/^\d{13}$/.test(ticketDigits(value));
 const validReference=r=>/^[A-Z0-9]{2,3}$/.test(r.carrier)&&/^[A-Z0-9]{6}$/.test(r.pnr);
 const segmentKeys=['direction','carrier','flight','from','to','departureDate','arrivalDate','departureTime','arrivalTime','cabin','operatingCarrier'];
 const identityKeys=['direction','carrier','flight','from','to','departureDate'];
+// Internal evidence reference only, not a full card number, security code or bank details.
+export function validExternalPaymentReference(value){
+  const ref=String(value??'').trim();
+  return /^[A-Za-z0-9][A-Za-z0-9 ._:/#-]{2,99}$/.test(ref)&&!/^\d{13,19}$/.test(ref.replace(/[ -]/g,''));
+}
+export function externalPaymentErrors(draft){
+  if(!draft.payment.show)return [];
+  const errors=[],seen=new Set();
+  draft.payment.merchants.forEach((m,i)=>{
+    if(m.status!=='charged')return;
+    const prefix='Merchant '+(i+1)+': ';
+    if(!validExternalPaymentReference(m.externalReference)) errors.push(prefix+'enter an external transaction or receipt reference (never a full card number).');
+    if(m.externalVerified!==true) errors.push(prefix+'confirm the actual captured charge against the external merchant receipt or processor record.');
+    const key=String(m.merchant||'').trim().toLowerCase()+'|'+String(m.externalReference||'').trim().toLowerCase();
+    if(validExternalPaymentReference(m.externalReference)&&seen.has(key)) errors.push(prefix+'this external reference is already used for this merchant.');
+    seen.add(key);
+  });
+  return errors;
+}
 export function validateLinkedBooking(source, draft) {
   if(!source) return ['Original booking is unavailable. Restore it from Trash if applicable, then fetch it again.'];
   const errors=[];
@@ -34,6 +53,6 @@ export function validateLinkedBooking(source, draft) {
   // from genuine supplier records in the independent draft. validateTicket checks
   // their format and requires all issued ticket numbers and PNRs for a receipt.
   // No payment status or customer card authorization is inferred from these edits.
-  if(draft.payment.show&&draft.payment.merchants.some(m=>m.status==='charged')) errors.push('Booking allocations alone do not prove captured merchant charges. Hide the optional merchant payment section to send the itinerary, or reconcile the charges through the payment workflow before issuing a payment receipt.');
+  errors.push(...externalPaymentErrors(draft));
   return errors;
 }
