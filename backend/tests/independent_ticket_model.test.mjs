@@ -238,7 +238,7 @@ test('linked booking accepts verified missing PNR and ticket numbers without car
  assert.ok(validateLinkedBooking(source,{...draft,segments:[{...draft.segments[0],to:'LAX'}]}).some(e=>e.includes('Segment 1')));
  assert.ok(validateLinkedBooking(draft,{...draft,references:[{carrier:'UA',pnr:'XYZ789'}]}).some(e=>e.includes('airline confirmation')));
  assert.ok(validateLinkedBooking(draft,{...draft,passengers:[{...draft.passengers[0],ticketNumber:'0160000000002'},draft.passengers[1]]}).some(e=>e.includes('issued ticket number')));
- assert.ok(validateLinkedBooking(source,{...draft,payment:{show:true,merchants:[{status:'charged'}]}}).some(e=>e.includes('captured merchant charges')));
+ assert.ok(validateLinkedBooking(source,{...draft,payment:{show:true,merchants:[{status:'charged'}]}}).some(e=>e.includes('captured charge')));
  assert.ok(validateTicket({...draft,references:[]},{sending:true}).some(e=>e.includes('PNR')));
  assert.ok(validateTicket({...draft,passengers:[{name:'Sample Traveler'},draft.passengers[1]]},{sending:true}).some(e=>e.includes('ticket number')));
 });
@@ -261,4 +261,28 @@ test('linked booking import normalizes explicit overnight clock offsets without 
  assert.equal(withArrival('','01:35+1').arrivalDate,'2026-12-22');
  assert.equal(withArrival('','01:35').arrivalDate,'');
  assert.equal(withArrival('2026-12-24','0135+1').arrivalDate,'2026-12-24');
+});
+
+test('linked tickets accept separately verified external merchant charges and preserve internal evidence',async()=>{
+ const {validateLinkedBooking,externalPaymentErrors,validExternalPaymentReference}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const source=normalizeTicket({customer:{name:'Sample Traveler',email:'sample@example.test'},passengers:[{name:'Sample Traveler'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}]});
+ const first={merchant:'Sample airline',amount:'100.00',currency:'USD',cardBrand:'Visa',cardLast4:'1234',status:'charged',externalReference:'RECEIPT-TEST-1',externalVerified:true};
+ const second={...first,merchant:'Sample agency',amount:'25.00',externalReference:'RECEIPT-TEST-2'};
+ const draft=normalizeTicket({...source,verified:true,payment:{show:true,merchants:[first,second]}});
+ assert.deepEqual(validateTicket(draft,{sending:true}),[]);
+ assert.deepEqual(validateLinkedBooking(source,draft),[]);
+ assert.equal(draft.payment.merchants[0].externalReference,first.externalReference);
+ assert.equal(draft.payment.merchants[0].externalVerified,true);
+ const withMerchants=merchants=>normalizeTicket({...draft,payment:{show:true,merchants}});
+ assert.ok(externalPaymentErrors(withMerchants([{...first,externalVerified:false},second])).some(e=>e.includes('Merchant 1')));
+ assert.ok(externalPaymentErrors(withMerchants([first,{...second,externalReference:''}])).some(e=>e.includes('Merchant 2')));
+ assert.ok(externalPaymentErrors(withMerchants([first,first])).some(e=>e.includes('already used')));
+ assert.equal(validExternalPaymentReference('4111 1111 1111 1111'),false);
+ assert.equal(validExternalPaymentReference(''),false);
+ assert.equal(validExternalPaymentReference('RECEIPT-TEST-1'),true);
+ assert.deepEqual(externalPaymentErrors(withMerchants([{...first,status:'pending'}])),[]);
+ assert.deepEqual(externalPaymentErrors({...draft,payment:{...draft.payment,show:false}}),[]);
+ assert.doesNotMatch(renderTicket(draft),/RECEIPT-TEST-/);
+ const {ticketText}=await import('../src/modules/independent-tickets/ticket.renderer.mjs');
+ assert.doesNotMatch(ticketText(draft),/RECEIPT-TEST-/);
 });
