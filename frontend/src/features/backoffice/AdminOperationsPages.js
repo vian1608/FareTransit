@@ -3,12 +3,16 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { boGet } from './backofficeApi';
 import { useBackOfficeAuth } from './BackOfficeAuthContext';
 import { BookingActions } from './BookingTrash';
+import api,{getApiErrorMessage} from '../../shared/api/api';
+import {ReminderStages} from '../travel-reminders/TravelRemindersPage';
+import AirlineLogo from '../../shared/components/AirlineLogo';
+import '../travel-reminders/TravelReminders.css';
 
 const money = (value, currency = 'USD') => {
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).format(Number(value || 0)); }
   catch { return `$${Number(value || 0).toFixed(2)}`; }
 };
-const date = value => value ? new Date(value).toLocaleDateString() : '—';
+const date = value => value ? (/^\d{4}-\d{2}-\d{2}$/.test(String(value))?new Date(value+'T12:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC'}):new Date(value).toLocaleDateString()) : '—';
 const safeArray = value => Array.isArray(value) ? value : Array.isArray(value?.rows) ? value.rows : Array.isArray(value?.data) ? value.data : [];
 const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '') ?? '';
 
@@ -118,30 +122,64 @@ export function AdminHomePage() {
   </>;
 }
 
+
+function bookingCountdown(row){
+ const summary=row.raw.travel_summary||{};
+ if(Number.isInteger(summary.days_left))return summary.days_left;
+ const value=String(row.travelDate||'');
+ if(!/^\d{4}-\d{2}-\d{2}/.test(value)||!Number.isFinite(Date.parse(value)))return null;
+ const now=new Date(),local=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+ return Math.round((Date.parse(value.slice(0,10))-local)/86400000);
+}
+function bookingCountdownLabel(n){return n===null?'Date unavailable':n<0?'Travel date passed':n===0?'Travel today':n===1?'Tomorrow':n+' days left';}
+function BookingExpandedDetails({row,canReminders}){
+ const [journey,setJourney]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const t=row.raw.travel_summary||{};
+ useEffect(()=>{
+  if(!canReminders||row.type!=='flight')return;
+  let active=true;setLoading(true);
+  api.get('/admin/travel-reminders/sources/booking/'+encodeURIComponent(row.id)).then(r=>{if(active)setJourney(r.data.data);}).catch(e=>{if(active)setError(getApiErrorMessage(e));}).finally(()=>{if(active)setLoading(false);});
+  return()=>{active=false;};
+ },[row.id,row.type,canReminders]);
+ const n=bookingCountdown(row),raw=row.raw;
+ const route=t.route||[raw.origin,raw.destination].filter(Boolean).join(' → ')||raw.property_name||raw.vehicle_name||'Not available';
+ const facts=[['Journey / service',route],['Airline / provider',t.airline||raw.airline_name||raw.rental_company_name||raw.property_name],['Departure / start',t.departure_date||row.travelDate],['Local departure time',t.departure_time],['Return / end',t.return_date||raw.check_out||raw.dropoff_at],['Passengers',t.passenger_count],['Phone',raw.phone||raw.customer_phone],['PNR / supplier confirmation',t.pnr||raw.supplier_confirmation],['Payment',row.payment||'Unavailable']];
+ return <><div className="tr-booking-top"><div><small>Upcoming travel</small><strong className={'tr-countdown '+(n!==null&&n>=0&&n<=7?'soon':'')}>{bookingCountdownLabel(n)}</strong></div>{/^[A-Z0-9]{2,3}$/.test(String(t.airline||''))&&<AirlineLogo carrierCode={t.airline} size={26}/>}</div><div className="tr-facts">{facts.map(([k,v])=><div key={k}><small>{k}</small><strong>{v||'Unavailable'}</strong></div>)}</div>
+ {canReminders&&row.type==='flight'&&<><h3>Travel reminders</h3>{loading?<p className="bo-muted">Loading reminder history…</p>:error?<p className="bo-muted">{error}</p>:journey?<><ReminderStages journey={journey}/>{journey.excluded&&<p className="bo-muted">Excluded from automatic reminders</p>}{journey.issue&&<p className="bo-muted">{journey.issue}</p>}</>:<p className="bo-muted">Journey not imported yet. Refresh journeys in Travel Reminders.</p>}<div className="tr-actions"><Link className="bo-button secondary" to={'/admin/customer-service/travel-reminders?q='+encodeURIComponent(row.reference)}>Manage reminders</Link><Link className="bo-button secondary" to={bookingHref(row)}>View booking</Link></div></>}
+ </>;
+}
+
 export function UnifiedBookingsPage() {
   const data = useAllBookings();
-  const { profile } = useBackOfficeAuth();
+  const { profile, hasPermission } = useBackOfficeAuth();
   const canTrash = profile?.canManageBookingTrash === true;
+  const canReminders=hasPermission('*');
+  const [expanded,setExpanded]=useState(null);
   const [trashError, setTrashError] = useState('');
   const [params, setParams] = useSearchParams();
   const type = params.get('type') || 'all';
   const query = params.get('q') || '';
   const status = params.get('status') || '';
+  const travel = params.get('travel') || '';
   const setFilter = (key, value) => { const next = new URLSearchParams(params); if (!value || value === 'all') next.delete(key); else next.set(key, value); setParams(next); };
   const statuses = useMemo(() => [...new Set(data.rows.map(row => row.status).filter(Boolean))].sort(), [data.rows]);
   const rows = useMemo(() => data.rows.filter(row => {
     if (type !== 'all' && row.type !== type) return false;
     if (status && row.status !== status) return false;
+    const n=bookingCountdown(row);
+    if(travel==='upcoming'&&(n===null||n<0))return false;
+    if(travel==='soon'&&(n===null||n<0||n>7))return false;
+    if(travel==='today'&&n!==0)return false;
     const haystack = `${row.reference} ${row.customer} ${row.email} ${row.type}`.toLowerCase();
     return !query || haystack.includes(query.toLowerCase());
-  }).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [data.rows, type, status, query]);
+  }).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [data.rows, type, status, query, travel]);
 
   return <>
     <PageTitle eyebrow="Operations" title="Bookings" subtitle="One workspace for every FareTransit reservation." actions={<>{canTrash && <Link className="bo-button secondary" to="/admin/bookings/trash">Trash</Link>}<Link className="bo-button" to="/admin/bookings/new">+ New Booking</Link></>} />
     <ErrorCard message={trashError} />
     <div className="ops-tabs" role="tablist" aria-label="Booking type">{['all','flight','hotel','car'].map(item => <button key={item} className={type === item ? 'active' : ''} onClick={() => setFilter('type', item)}>{item === 'all' ? 'All' : `${item.charAt(0).toUpperCase()}${item.slice(1)}s`}</button>)}</div>
-    <div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input value={query} onChange={e => setFilter('q', e.target.value)} placeholder="Search reference, customer or email" /></label><select value={status} onChange={e => setFilter('status', e.target.value)}><option value="">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select>{(query || status) && <button className="ops-clear" onClick={() => { const next = new URLSearchParams(); if (type !== 'all') next.set('type', type); setParams(next); }}>Clear filters</button>}</div>
-    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>{rows.map(row => <tr key={`${row.type}-${row.id}`}><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /></td></tr>)}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
+    <div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input value={query} onChange={e => setFilter('q', e.target.value)} placeholder="Search reference, customer or email" /></label><select value={status} onChange={e => setFilter('status', e.target.value)}><option value="">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select><select aria-label="Travel window" value={travel} onChange={e=>setFilter('travel',e.target.value)}><option value="">All travel dates</option><option value="upcoming">Upcoming travel</option><option value="soon">Within 7 days</option><option value="today">Travel today</option></select>{(query || status || travel) && <button className="ops-clear" onClick={() => { const next = new URLSearchParams(); if (type !== 'all') next.set('type', type); setParams(next); }}>Clear filters</button>}</div>
+    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>{rows.map(row => {const key=row.type+'-'+row.id,open=expanded===key;return <React.Fragment key={key}><tr><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}{Number.isInteger(bookingCountdown(row))&&<small>{bookingCountdownLabel(bookingCountdown(row))}</small>}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td><div className="tr-booking-actions"><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /><button type="button" className="tr-booking-toggle" aria-expanded={open} aria-label={(open?'Collapse':'Expand')+' booking '+row.reference} onClick={()=>setExpanded(open?null:key)}>{open?'⌃':'⌄'}</button></div></td></tr>{open&&<tr className="tr-booking-expanded"><td colSpan={7}><BookingExpandedDetails row={row} canReminders={canReminders}/></td></tr>}</React.Fragment>;})}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
   </>;
 }
 
