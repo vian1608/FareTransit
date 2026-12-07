@@ -2,7 +2,8 @@
 -- Existing flight deleted_at/deleted_by/delete_reason columns are reused.
 BEGIN;
 
-ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS trash_purge_at timestamptz;
+ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS trash_purge_at timestamptz,
+  ADD COLUMN IF NOT EXISTS delete_reason text;
 ALTER TABLE public.reservations
   ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
   ADD COLUMN IF NOT EXISTS deleted_by text,
