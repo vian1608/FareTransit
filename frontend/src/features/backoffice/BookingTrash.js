@@ -75,7 +75,7 @@ export default function BookingTrashPage() {
         <tbody>{rows.map(row => {
           const key = row.service_type + ':' + row.id;
           const restorable = row.restorable && Date.parse(row.purge_at) > now;
-          return <tr key={key}><td>{row.reference}</td><td>{row.customer_name || 'Customer'}</td><td>{row.service_type}</td><td>{row.status}</td><td>{row.deleted_by || 'Owner'}</td><td>{displayDate(row.deleted_at)}</td><td>{displayDate(row.purge_at)}</td><td>{restorable ? remaining(row.purge_at, now) : 'Expired'}</td><td><button type="button" className="booking-trash-restore" disabled={!restorable || !!busy} onClick={() => restore(row)}>{busy === key ? 'Restoring…' : 'Restore'}</button></td></tr>;
+          return <tr key={key}><td>{row.reference}</td><td>{row.customer_name || 'Customer'}</td><td>{row.service_type}</td><td>{row.status}</td><td>{row.deleted_by || 'Owner'}</td><td>{displayDate(row.deleted_at)}</td><td>{displayDate(row.purge_at)}</td><td>{restorable ? remaining(row.purge_at, now) : (row.hold_reason || 'Expired')}</td><td><button type="button" className="booking-trash-restore" disabled={!restorable || !!busy} onClick={() => restore(row)}>{busy === key ? 'Restoring…' : 'Restore'}</button></td></tr>;
         })}</tbody>
       </table>{!rows.length && !error && <div className="ops-empty">Trash is empty on this page.</div>}</div>
       <div className="booking-trash-pagination"><button type="button" disabled={offset === 0 || !!busy} onClick={() => setOffset(v => Math.max(0, v - 100))}>Previous</button><span>Page {Math.floor(offset / 100) + 1}</span><button type="button" disabled={rows.length < 100 || !!busy} onClick={() => setOffset(v => v + 100)}>Next</button></div></div>}
