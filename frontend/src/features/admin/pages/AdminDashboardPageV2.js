@@ -243,7 +243,7 @@ function AdminDashboardPageV2() {
     setAuthForm({ authorizedAmount: authorized.toFixed(2), currency: booking.currency || 'USD' });
     setPaymentForm({
       paymentStatus: normalizeStatus(booking.payment_status || booking.payment?.status || 'PENDING'),
-      referenceId: booking.transaction_reference || booking.transactionReference || booking.payment_reference_id || booking.payment?.referenceId || ''
+      referenceId: booking.transaction_reference || booking.transactionReference || booking.payment_reference_id || booking.payment?.transactionReference || booking.payment?.referenceId || booking.provider_payment_id || ''
     });
     setPaymentSplits((booking.payment_splits || booking.paymentSplits || []).map((split, index) => ({
       _key: split.id || `split-${Date.now()}-${index}`,
