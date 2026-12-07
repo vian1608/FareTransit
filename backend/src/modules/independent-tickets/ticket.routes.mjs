@@ -2,8 +2,8 @@ import express from 'express';
 import { randomUUID,createHash } from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import adminService from '../admin/admin.service.mjs';
-import {validateLinkedBooking} from './ticket.source-validation.mjs';
-import {normalizeTicket,mapBooking,validateTicket} from './ticket.model.mjs';
+import {validateLinkedBooking,validExternalPaymentReference} from './ticket.source-validation.mjs';
+import {normalizeTicket,mapBooking,validateTicket,prepareCustomerDocument} from './ticket.model.mjs';
 import {renderTicket,ticketText} from './ticket.renderer.mjs';
 import {recipientEntries} from './ticket.recipients.mjs';
 import {ticketSubject} from './ticket.subject.mjs';
@@ -72,7 +72,8 @@ router.patch('/tickets/:id',wrap(async(req,res)=>{
 router.post('/preview',wrap(async(req,res)=>{
  const d=normalizeTicket(req.body.data);
  const errors=[...validateTicket(d),...await sourceErrors(req.body.sourceBookingId,d)];
- res.json({success:true,html:renderTicket(d,{draft:true}),errors});
+ const {document,warnings}=prepareCustomerDocument(d);
+ res.json({success:true,html:renderTicket(document,{draft:true}),errors,warnings});
 }));
 router.post('/tickets/:id/send',wrap(async(req,res)=>{
  if(process.env.INDEPENDENT_TICKET_EMAIL_ENABLED!=='true'||process.env.INDEPENDENT_TICKET_WORKER_ENABLED!=='true'||!process.env.RESEND_API_KEY)return fail(res,503,'Independent email delivery is disabled or unconfigured.');
@@ -88,20 +89,25 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
  }
  if(req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized delivery to the selected recipient addresses.');
  // Internal evidence changes alone must not enqueue a duplicate customer document.
- const publicPayment={...d.payment,merchants:d.payment.merchants.map(({externalReference,externalVerified,...merchant})=>merchant)};
- const publicDocument={...d,payment:publicPayment};
+ const {document:publicDocument}=prepareCustomerDocument(d);
  const key=hash({ticket:t.id,document:{...publicDocument,verified:undefined}});
  const requested=req.body.additionalRecipients??[];
  if(requested.length&&req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized all additional recipients.');
  let entries;
  try{entries=recipientEntries(d.customer.email,requested,key,{includePrimary:true});}catch(e){return fail(res,422,e.message);}
- const externalPaymentVerification=t.source_booking_id&&d.payment.show&&d.payment.merchants.some(m=>m.status==='charged')?{
-  method:'owner_verified_external_receipts',
-  verified_by:req.user.email||'owner',
-  verified_at:new Date().toISOString(),
-  merchants:d.payment.merchants.filter(m=>m.status==='charged').map(m=>({merchant:m.merchant,amount:m.amount,currency:m.currency,reference:m.externalReference}))
+ // Do not imply gateway verification. The owner has confirmed the document;
+ // optional individual receipt evidence is recorded only if actually supplied.
+ const declaredPayment=publicDocument.payment.show&&publicDocument.payment.merchants.some(m=>m.status==='charged')?{
+  method:'owner_declared_payment_details',
+  declared_by:req.user.email||'owner',
+  declared_at:new Date().toISOString(),
+  merchants:d.payment.merchants.filter(m=>m.status==='charged').map(m=>({
+   merchant:m.merchant,amount:m.amount,currency:m.currency,
+   ...(validExternalPaymentReference(m.externalReference)?{reference:m.externalReference}:{}),
+   receipt_confirmed:validExternalPaymentReference(m.externalReference)&&m.externalVerified===true
+  }))
  }:null;
- const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(publicDocument),html:renderTicket(publicDocument),text:ticketText(publicDocument),snapshot:d,reference:t.reference,...(externalPaymentVerification?{external_payment_verification:externalPaymentVerification}:{})};
+ const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(publicDocument),html:renderTicket(publicDocument),text:ticketText(publicDocument),snapshot:publicDocument,reference:t.reference,...(declaredPayment?{external_payment_verification:declaredPayment}:{})};
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:t.id,p_revision:t.revision,p_source:null,p_payload:payload,p_entries:entries,p_actor:req.user.email||'owner'}));
  if(!result)return fail(res,409,'Draft changed before send; reload and retry.');
  // Preserve the original response shape for older CRM tabs on single-recipient sends.
