@@ -1,5 +1,6 @@
 import employeeWorkspaceRouter from './employee-workspace.routes.mjs';
 import express from 'express';
+import bookingTrashRouter, { bookingTrashEnabled, canManageBookingTrash } from './booking-trash.routes.mjs';
 import authenticate from '../../middleware/authenticate.mjs';
 import { loadBackOfficeProfile, requirePermission } from './backoffice.middleware.mjs';
 import backofficeRepository from './backoffice.repository.mjs';
@@ -17,7 +18,8 @@ import { securePaymentAdminRouter } from './secure-payment-admin.routes.mjs';
 
 const router = express.Router();
 router.use(authenticate, loadBackOfficeProfile);
-router.get('/me', (req,res)=>res.json({success:true,data:req.staff}));
+router.get('/me', (req,res)=>res.json({success:true,data:{...req.staff,bookingTrashEnabled:bookingTrashEnabled(),canManageBookingTrash:canManageBookingTrash(req.staff)}}));
+router.use('/', bookingTrashRouter);
 router.use('/employee-workspace', employeeWorkspaceRouter);
 
 // Canonical multi-service operations must be registered before the historical
