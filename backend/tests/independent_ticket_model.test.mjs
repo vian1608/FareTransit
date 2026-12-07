@@ -224,3 +224,21 @@ test('Resend webhook authenticates raw bytes, rejects replay and supports exact 
  assert.throws(()=>verifyResendEvent(Buffer.concat([raw,Buffer.from(' ')]),headers,secret,Number(stamp)*1000));
  assert.throws(()=>verifyResendEvent(raw,headers,secret,(Number(stamp)+301)*1000));
 });
+
+test('linked booking accepts verified missing PNR and ticket numbers without card authorization',async()=>{
+ const {validateLinkedBooking}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const source=normalizeTicket({customer:{name:'Sample Traveler',email:'sample@example.test'},passengers:[{name:'Sample Traveler'},{name:'Second Traveler'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}]});
+ const draft=normalizeTicket({...source,documentType:'ticket',verified:true,references:[{carrier:'UA',pnr:'ABC123'}],passengers:[{name:'Sample Traveler',ticketNumber:'0160000000000'},{name:'Second Traveler',ticketNumber:'0160000000001'}]});
+ assert.deepEqual(validateTicket(draft,{sending:true}),[]);
+ assert.deepEqual(validateLinkedBooking(source,draft),[]);
+ assert.deepEqual(validateLinkedBooking(source,source),[]);
+ assert.ok(validateLinkedBooking(null,draft).length);
+ assert.ok(validateLinkedBooking(source,{...draft,customer:{...draft.customer,email:'different@example.test'}}).some(e=>e.includes('recipient')));
+ assert.ok(validateLinkedBooking(source,{...draft,passengers:[{...draft.passengers[0],name:'Changed'},draft.passengers[1]]}).some(e=>e.includes('Passenger names')));
+ assert.ok(validateLinkedBooking(source,{...draft,segments:[{...draft.segments[0],to:'LAX'}]}).some(e=>e.includes('Segment 1')));
+ assert.ok(validateLinkedBooking(draft,{...draft,references:[{carrier:'UA',pnr:'XYZ789'}]}).some(e=>e.includes('airline confirmation')));
+ assert.ok(validateLinkedBooking(draft,{...draft,passengers:[{...draft.passengers[0],ticketNumber:'0160000000002'},draft.passengers[1]]}).some(e=>e.includes('issued ticket number')));
+ assert.ok(validateLinkedBooking(source,{...draft,payment:{show:true,merchants:[{status:'charged'}]}}).some(e=>e.includes('captured merchant charges')));
+ assert.ok(validateTicket({...draft,references:[]},{sending:true}).some(e=>e.includes('PNR')));
+ assert.ok(validateTicket({...draft,passengers:[{name:'Sample Traveler'},draft.passengers[1]]},{sending:true}).some(e=>e.includes('ticket number')));
+});
