@@ -29,7 +29,7 @@ router.get('/attempts/:id/preview',wrap(async(req,res)=>{
  if(r.error||!r.data)throw Error('Archived email unavailable');send(res,r.data);
 }));
 export function mountTravelReminderCron(app){
- app.post('/api/internal/travel-reminders/run',async(req,res)=>{
+ app.post(['/api/internal/travel-reminders/run','/internal/travel-reminders/run'],async(req,res)=>{
   res.set('Cache-Control','no-store');
   const token=req.body?.tick;
   if(typeof token!=='string'||! /^[0-9a-f]{64}$/.test(token))return res.status(401).json({success:false});
