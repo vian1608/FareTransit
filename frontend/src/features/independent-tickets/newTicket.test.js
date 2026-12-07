@@ -89,3 +89,31 @@ test('history pagination supports 105 records, page size selection, direct page 
  const size=host.querySelector('select');act(()=>{size.value='25';Simulate.change(size);});expect(onSize).toHaveBeenCalledWith(25);
  expect(lastOffset(0,100)).toBe(0);expect(lastOffset(100,100)).toBe(0);expect(lastOffset(105,100)).toBe(100);
 });
+
+test('ticket history is a separate header-accessible view that preserves the current draft',()=>{
+ const previous=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
+ process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED='true';
+ try {
+  act(()=>root.render(<IndependentTicketPage/>));
+  expect(host.querySelector('.it-page-actions').contains(button('Ticket History'))).toBe(true);
+  expect(host.querySelector('#it-history-view').hidden).toBe(true);
+  click('+ New ticket');
+  const input=host.querySelector('.it-editor input:not([type=checkbox])');
+  act(()=>{input.value='Keep current draft';Simulate.change(input);});
+  click('Ticket History');
+  expect(host.querySelector('h1').textContent).toBe('Ticket History');
+  expect(host.querySelector('.it-editor-view').hidden).toBe(true);
+  expect(host.querySelector('#it-history-view').hidden).toBe(false);
+  click('← Back to ticket');
+  expect(host.querySelector('h1').textContent).toBe('E-Ticket Generator');
+  expect(host.querySelector('.it-editor-view').hidden).toBe(false);
+  expect(input.value).toBe('Keep current draft');
+  click('Ticket History');
+  click('+ New ticket');
+  expect(host.querySelector('.it-editor-view').hidden).toBe(false);
+  expect(host.querySelector('.it-editor input:not([type=checkbox])').value).toBe('');
+ } finally {
+  if(previous===undefined)delete process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
+  else process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED=previous;
+ }
+});
