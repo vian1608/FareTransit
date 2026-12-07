@@ -116,7 +116,7 @@ test('admin booking detail reload preserves persisted payment reference', () => 
     assert.match(block, /'provider_payment_id'/);
   }
   for (const [editor, variable] of [[management,'next'],[dashboard,'booking']]) {
-    const expression=editor.match(/referenceId: ([^\n]+)\n/)?.[1];
+    const expression=editor.match(/^\s+referenceId: ((?:next|booking)\.transaction_reference[^\n]*)$/m)?.[1];
     assert.ok(expression);
     const resolve=new Function(variable,'return '+expression);
     assert.equal(resolve({transaction_reference:'TEST-REF-123'}),'TEST-REF-123');
