@@ -9,6 +9,7 @@ import BaggageAdminPage from '../admin/pages/BaggageAdminPage';
 import FlexAdminPage from '../admin/pages/FlexAdminPage';
 import { BackOfficeAuthProvider, useBackOfficeAuth } from './BackOfficeAuthContext';
 import BackOfficeShell from './BackOfficeShell';
+import BookingTrashPage from './BookingTrash';
 import IndependentTicketPage from '../independent-tickets/IndependentTicketPage';
 import FeedbackEmailPage from '../independent-tickets/FeedbackEmailButton';
 import RefundEmailPage from '../independent-tickets/RefundEmailPage';
@@ -64,6 +65,7 @@ export default function BackOfficeRouter() {
     {/* Six primary admin destinations */}
     <Route path="/admin" element={<Page permission="dashboard.view"><AdminHomePage /></Page>} />
     <Route path="/admin/bookings" element={<Page permissions={BOOKING_VIEW}><UnifiedBookingsPage /></Page>} />
+    <Route path="/admin/bookings/trash" element={<Page><BookingTrashPage /></Page>} />
     <Route path="/admin/bookings/new" element={<Page permissions={['bookings.flights.create','bookings.hotels.create','bookings.cars.create']}><NewBookingPage /></Page>} />
     <Route path="/admin/customers" element={<Page permission="crm.customers.view"><CustomersHubPage /></Page>} />
     <Route path="/admin/customers/:id" element={<Page permission="crm.customers.view"><CustomerDetailPage /></Page>} />
