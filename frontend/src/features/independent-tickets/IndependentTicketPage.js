@@ -138,6 +138,15 @@ export default function IndependentTicketPage(){
   await processBatch(r.data.deliveries,record.id);
  });
  const openTicket=id=>run(async()=>{const r=await api.get(root+'/tickets/'+id);const t=r.data.data;setHistoryOpen(false);resetRecipients();setService('flight');setMode(t.source_booking_id?'booking':'manual');setRecord(t);setSource(t.source_booking_id);setSourceRef('');setBid(t.source_booking_id||'');resetLayout();setDraft(t.draft);setDeliveries(r.data.deliveries||[]);setPreview(null);setConfirm(false);setNotice('Ticket recovered. Previous delivery snapshots remain unchanged.');});
+ const recoveredFromLink=useRef(false);
+ useEffect(()=>{
+  if(recoveredFromLink.current||!persistenceEnabled)return;
+  const id=new URLSearchParams(window.location.search).get('ticket');
+  if(!id||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return;
+  recoveredFromLink.current=true;openTicket(id);
+  // Initial deep link only; never overwrite an in-progress editor.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[persistenceEnabled]);
  const retry=id=>run(async()=>{await api.post(root+'/deliveries/'+id+'/retry');setNotice('Retry queued.');await processDelivery(id,record.id);});
  const processQueued=id=>run(async()=>{setNotice('Checking and processing queued delivery…');await processDelivery(id,record.id);});
  const recoverVersion=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id);if(r.data.data.ticket_id!==record.id)throw Error('Delivery does not belong to this ticket.');resetRecipients();resetLayout();setDraft({...r.data.data.snapshot,verified:false});setConfirm(false);setPreview(null);setNotice('Historical snapshot restored to the editor. Save to create a new draft revision.');});
