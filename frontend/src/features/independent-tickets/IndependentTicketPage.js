@@ -8,8 +8,6 @@ import api,{getApiErrorMessage} from '../../shared/api/api';
 import {parseGdsLine} from '../../shared/utils/gdsItineraryHelper';
 import './IndependentTicket.css';
 const root='/admin/independent-tickets/v1';
-const persistenceEnabled=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true';
-const sendingEnabled=persistenceEnabled&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
 const blank=()=>({customer:{name:'',email:'',phone:''},passengers:[{name:'',ticketNumber:''}],references:[],segments:[],gds:{outbound:'',inbound:''},payment:{show:false,merchants:[]},notes:'',verified:false,documentType:'itinerary'});
 const newSegment=direction=>({direction,carrier:'',flight:'',from:'',to:'',departureDate:'',arrivalDate:'',departureTime:'',arrivalTime:'',cabin:'',operatingCarrier:'',baggage:''});
 const newMerchant=()=>({merchant:'',amount:'',currency:'USD',cardBrand:'',cardLast4:'',status:'pending'});
@@ -76,6 +74,8 @@ function RecipientFields({values,onChange,max=5,label='Additional email addresse
 }
 const validAddress=v=>typeof v==='string'&&v.length<=254&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v.trim());
 export default function IndependentTicketPage(){
+ const persistenceEnabled=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true';
+ const sendingEnabled=persistenceEnabled&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
  const [service,setService]=useState(''),[mode,setMode]=useState(''),[bid,setBid]=useState(''),[source,setSource]=useState(null),[sourceRef,setSourceRef]=useState(''),[draft,setDraft]=useState(blank),[record,setRecord]=useState(null),[deliveries,setDeliveries]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null),[showGds,setShowGds]=useState(false),[confirm,setConfirm]=useState(false);
  const [extraEmails,setExtraEmails]=useState([]),[forward,setForward]=useState(null),[forwardEmails,setForwardEmails]=useState(['']),[forwardVerified,setForwardVerified]=useState(false);
  const changeExtras=v=>{setExtraEmails(v);setConfirm(false);};
@@ -86,7 +86,7 @@ export default function IndependentTicketPage(){
  const editorHeading=useRef(null);
  const historyButton=useRef(null);
  const showEditor=()=>{setHistoryOpen(false);requestAnimationFrame(()=>historyButton.current?.focus());};
- const showHistory=()=>{setHistoryOpen(true);requestAnimationFrame(()=>editorHeading.current?.scrollIntoView({block:'start'}));};
+ const showHistory=()=>{setHistoryOpen(true);requestAnimationFrame(()=>editorHeading.current?.scrollIntoView?.({block:'start'}));};
  const [editorEpoch,setEditorEpoch]=useState(0);
  const resetLayout=()=>setEditorEpoch(v=>v+1);
  const loadHistory=()=>setHistoryRefresh(v=>v+1);
@@ -94,7 +94,7 @@ export default function IndependentTicketPage(){
   if(!persistenceEnabled||!record?.id)return undefined;
   let active=true,inFlight=false;const refresh=async()=>{if(document.hidden||inFlight)return;inFlight=true;try{const r=await api.get(root+'/tickets/'+record.id);if(active)setDeliveries(r.data.deliveries||[]);}catch{/* Retain prior delivery details; never reset the editor. */}finally{inFlight=false;}};
   const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);};
- },[record?.id]);
+ },[record?.id,persistenceEnabled]);
  const run=async(fn)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.response?.data?.error?.message||e.userMessage||e.message);}finally{lock.current=false;setBusy(false);}};
  const update=fn=>{setDraft(d=>({...reconcileSeats(fn(d)),verified:false}));setPreview(null);setConfirm(false);};
  const patch=(key,value)=>update(d=>({...d,[key]:value}));
@@ -142,7 +142,7 @@ export default function IndependentTicketPage(){
  const processQueued=id=>run(async()=>{setNotice('Checking and processing queued delivery…');await processDelivery(id,record.id);});
  const recoverVersion=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id);if(r.data.data.ticket_id!==record.id)throw Error('Delivery does not belong to this ticket.');resetRecipients();resetLayout();setDraft({...r.data.data.snapshot,verified:false});setConfirm(false);setPreview(null);setNotice('Historical snapshot restored to the editor. Save to create a new draft revision.');});
  const download=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id+'/pdf',{responseType:'blob'});const url=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=url;a.download=(delivery.ticket_reference||record?.reference||'FareTransit-ticket')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- return <main className="it-page"><header ref={editorHeading}><div><p>FareTransit / Customer Service</p><h1>{historyOpen?'Ticket History':'E-Ticket Generator'}</h1><p>Create an independent agency itinerary or receipt from a genuine reservation.</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><div className="it-page-actions">{persistenceEnabled&&<button ref={historyButton} type="button" className={historyOpen?'it-primary':''} aria-pressed={historyOpen} aria-controls="it-history-view" disabled={busy} onClick={historyOpen?showEditor:showHistory}>{historyOpen?'← Back to ticket':'Ticket History'}</button>}<button type="button" onClick={clear} disabled={busy}>+ New ticket</button></div></header>
+ return <main className="it-page"><header ref={editorHeading}><div><p>FareTransit / Customer Service</p><h1>{historyOpen?'Ticket History':'E-Ticket Generator'}</h1><p>{historyOpen?'Search saved tickets and review email delivery activity.':'Create an independent agency itinerary or receipt from a genuine reservation.'}</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><div className="it-page-actions">{persistenceEnabled&&<button ref={historyButton} type="button" className={historyOpen?'it-primary':''} aria-pressed={historyOpen} aria-controls="it-history-view" disabled={busy} onClick={historyOpen?showEditor:showHistory}>{historyOpen?'← Back to ticket':'Ticket History'}</button>}<button type="button" onClick={clear} disabled={busy}>+ New ticket</button></div></header>
  {error&&<p role="alert" className="it-error">{error}</p>}{notice&&<p role="status" className="it-notice">{notice}</p>}
  <div className="it-editor-view" hidden={historyOpen}>
  <section className="it-card"><h2>1. Select service</h2><div className="it-row">{[['flight','Flights'],['hotel','Hotels — Under process'],['car','Cars — Under process']].map(([v,l])=><button key={v} type="button" disabled={v!=='flight'||busy} className={service===v?'it-primary':''} onClick={()=>setService(v)}>{l}</button>)}</div>
