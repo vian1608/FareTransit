@@ -57,7 +57,7 @@ export async function syncJourneys(now=Date.now()){
  // Explicit linkage remains visible and is not used to create another schedule.
  for(const d of directRows.filter(x=>x.linkedBooking)){
   const jid=ids.get('booking:'+d.linkedBooking);
-  if(jid)check(await supabase.from('travel_journey_sources').upsert({source_type:'direct',source_id:d.record.source_id,journey_id:jid,source_revision:d.record.source_revision},{onConflict:'source_type,source_id'}));
+  if(jid&&!previous.has('direct:'+d.record.source_id))check(await supabase.from('travel_journey_sources').upsert({source_type:'direct',source_id:d.record.source_id,journey_id:jid,source_revision:d.record.source_revision},{onConflict:'source_type,source_id'}));
  }
  // Do not delete historical journeys; a disappearing source (including permanent
  // deletion, lost verification or newly linked ticket) must suppress pending jobs.
