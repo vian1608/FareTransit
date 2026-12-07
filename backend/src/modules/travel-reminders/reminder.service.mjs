@@ -84,6 +84,12 @@ export async function listJourneys({source='',status='',search='',offset=0,limit
  if(status==='excluded')q=q.eq('excluded',true);
  else if(status==='active')q=q.eq('status','active').eq('excluded',false);
  else if(status==='upcoming')q=q.eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+7*24*H).toISOString());
+ else if(status==='issues'){
+  const issues=await supabase.from('travel_reminder_attempts').select('journey_id').or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)').limit(1000);
+  const ids=[...new Set(check(issues).map(x=>x.journey_id))];
+  if(!ids.length)return {data:[],total:0,settings:await settings()};
+  q=q.in('id',ids);
+ }
  else if(['needs_review','completed','pending','cancelled'].includes(status))q=q.eq('status',status);
  const term=String(search).trim().replace(/[%_,()\\]/g,' ').slice(0,100);
  if(term)q=q.or(['reference','customer_name','customer_email','customer_phone','route'].map(c=>c+'.ilike.%'+term+'%').join(','));
@@ -99,7 +105,7 @@ export async function metrics(){
  for(const r of counts)check(r);
  const excluded=await supabase.from('travel_journeys').select('id',{count:'exact',head:true}).eq('excluded',true);
  const accepted=await supabase.from('travel_reminder_attempts').select('id',{count:'exact',head:true}).eq('status','accepted');
- const issues=await supabase.from('travel_reminder_attempts').select('id',{count:'exact',head:true}).in('status',['failed','uncertain']);
+ const issues=await supabase.from('travel_reminder_attempts').select('id',{count:'exact',head:true}).or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)');
  const scheduled=await supabase.from('travel_reminders').select('id',{count:'exact',head:true}).in('status',['scheduled','queued']);
  const upcoming=await supabase.from('travel_journeys').select('id',{count:'exact',head:true}).eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+168*H).toISOString());
  for(const r of [excluded,accepted,issues,scheduled,upcoming])check(r);
