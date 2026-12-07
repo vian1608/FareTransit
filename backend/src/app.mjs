@@ -9,6 +9,7 @@ import requestMetricsContext from './observability/request-metrics.mjs';
 import { autoWriteNoStore } from './middleware/cache-control.middleware.mjs';
 
 import {mountTicketActivity} from './modules/independent-tickets/ticket.activity.routes.mjs';
+import {mountTravelReminderCron} from './modules/travel-reminders/reminder.routes.mjs';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/webhooks/whop', express.raw({ type: 'application/json' }));
 
 // Public activity endpoints must receive the raw signed body before the JSON parser.
 mountTicketActivity(app);
+mountTravelReminderCron(app);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
