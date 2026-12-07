@@ -74,6 +74,31 @@ export function validateTicket(d,{sending=false}={}){
   return errors;
 }
 export const carrierName=code=>resolveAirlineName(code)||code;
+// Legacy itinerary rows can encode explicit local calendar-day offsets in
+// compact clock strings (e.g. 0135+1). Normalize before ticket comparison.
+// Never infer a day offset from clock chronology or timezone differences.
+function importedFlightClocks(s){
+  const departureDate=date(s.departure_date||s.departureDate);
+  const storedArrivalDate=date(s.arrival_date||s.arrivalDate);
+  const parseClock=value=>{
+    const raw=String(value??'').trim();
+    const match=raw.match(/^([01]\d|2[0-3]):?([0-5]\d)(?::[0-5]\d)?(?:\s*([+-]\d{1,2}))?$/);
+    return match?{clock:match[1]+':'+match[2],offset:match[3]===undefined?null:Number(match[3])}:{clock:raw,offset:null};
+  };
+  const departure=parseClock(s.departure_time||s.departure_time_str||s.departureTime);
+  const arrival=parseClock(s.arrival_time||s.arrival_time_str||s.arrivalTime);
+  let arrivalDate=storedArrivalDate;
+  if(arrival.offset!==null&&calendar(departureDate)){
+    const expected=new Date(departureDate+'T00:00:00Z');
+    expected.setUTCDate(expected.getUTCDate()+arrival.offset);
+    const offsetDate=expected.toISOString().slice(0,10);
+    // The legacy stored date may be the departure date or already corrected.
+    // A different explicit stored date is not silently replaced.
+    if(!storedArrivalDate||storedArrivalDate===departureDate||storedArrivalDate===offsetDate)arrivalDate=offsetDate;
+    else return {departureDate,arrivalDate:storedArrivalDate,departureTime:departure.clock,arrivalTime:arrival.clock};
+  }
+  return {departureDate,arrivalDate,departureTime:departure.clock,arrivalTime:arrival.clock};
+}
 export function mapBooking(b){
   const pp=rows(b.travellers||b.passengers);
   const seg=rows(b.itinerary_segments||b.flights,60);
@@ -84,7 +109,7 @@ export function mapBooking(b){
     customer:{name:b.passenger_name,email:b.email||b.contacts?.[0]?.email,phone:b.phone},
     passengers:pp.length?pp.map((p,i)=>({name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||(pp.length===1?b.ticket_number:'')})):[{name:b.passenger_name,ticketNumber:b.ticket_number}],
     references:sourcePnr?[{carrier:first.carrier_code||first.marketing_carrier_code||b.airline_code,pnr:sourcePnr}]:[],
-    segments:seg.map(s=>({direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,departureDate:s.departure_date||s.departureDate,arrivalDate:s.arrival_date||s.arrivalDate,departureTime:s.departure_time||s.departure_time_str||s.departureTime,arrivalTime:s.arrival_time||s.arrival_time_str||s.arrivalTime,cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
+    segments:seg.map(s=>({direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
     payment:{show:Boolean(b.payment_splits?.length),merchants:rows(b.payment_splits).map(s=>({merchant:s.merchant_name||s.merchantName,amount:s.amount,currency:s.currency||b.currency,cardBrand:pm.card_brand,cardLast4:pm.card_last4,status:'pending'}))},
     documentType:'itinerary'
   });
