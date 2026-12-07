@@ -45,6 +45,9 @@ export default function BackOfficeShell({ children }) {
   const location = useLocation();
   const contentScroller = useRef(null);
   const searchRef = useRef(null);
+  const commandRef = useRef(null);
+  const [commandQuery, setCommandQuery] = useState('');
+  const [ambient, setAmbient] = useState(() => readAppearance('ft-admin-ambient', 'true') !== 'false');
   const [theme, setTheme] = useState(() => {
     const value = readAppearance('ft-admin-theme', 'light');
     return ['light','dark','system'].includes(value) ? value : 'light';
@@ -52,10 +55,13 @@ export default function BackOfficeShell({ children }) {
   const [collapsed, setCollapsed] = useState(() => readAppearance('ft-admin-collapsed', 'false') === 'true');
   useEffect(() => { saveAppearance('ft-admin-theme', theme); }, [theme]);
   useEffect(() => { saveAppearance('ft-admin-collapsed', String(collapsed)); }, [collapsed]);
+  useEffect(() => { saveAppearance('ft-admin-ambient', String(ambient)); }, [ambient]);
   useEffect(() => {
     const shortcut = event => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && searchRef.current && searchRef.current.offsetParent !== null) {
-        event.preventDefault(); searchRef.current.focus();
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        const dialog = commandRef.current;
+        if (dialog?.showModal) { event.preventDefault(); if (!dialog.open) { setCommandQuery(''); dialog.showModal(); } }
+        else if (searchRef.current && searchRef.current.offsetParent !== null) { event.preventDefault(); searchRef.current.focus(); }
       }
       if (event.key === 'Escape') { setOpen(false); setAccountOpen(false); }
     };
@@ -77,6 +83,16 @@ export default function BackOfficeShell({ children }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [search, setSearch] = useState('');
   const visibleItems = useMemo(() => navItems.filter(item => !profile?.employeePilot && item.permissions.some(hasPermission)), [hasPermission,profile?.employeePilot]);
+  const coreTheme = ['/admin','/admin/bookings/new','/admin/customers','/admin/settings'].includes(location.pathname.replace(/\/$/, ''));
+  const commands = [
+    ...(profile?.employeeWorkspaceEnabled && hasPermission('employee.workspace') ? [{ label:'Employee Workspace', href:'/admin/employee-workspace', icon:'bookings' }] : []),
+    ...visibleItems.flatMap(item => item.children ? item.children.map(child => ({ label:child.title, href:child.href, icon:child.icon })) : [item]),
+    ...(!profile?.employeePilot && ['bookings.flights.create','bookings.hotels.create','bookings.cars.create'].some(hasPermission) ? [{ label:'New booking', href:'/admin/bookings/new', icon:'bookings' }] : [])
+  ];
+  const canSearch = !profile?.employeePilot && ['bookings.flights.view','bookings.hotels.view','bookings.cars.view'].some(hasPermission);
+  const matchingCommands = commands.filter(item => item.label.toLowerCase().includes(commandQuery.trim().toLowerCase()));
+  const openCommand = () => { const dialog = commandRef.current; if (dialog?.showModal && !dialog.open) { setCommandQuery(''); dialog.showModal(); } else if (!dialog?.showModal) searchRef.current?.focus(); };
+  const goCommand = href => { commandRef.current?.close(); setOpen(false); navigate(href); };
   const displayName = profile?.name || profile?.roleName || profile?.role || profile?.email || 'Admin';
   const secondary = profile?.roleName || profile?.role || profile?.email || 'FareTransit';
   const initials = String(displayName).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'FT';
@@ -89,7 +105,7 @@ export default function BackOfficeShell({ children }) {
     setOpen(false);
   };
 
-  return <div className={`backoffice-shell${collapsed ? ' signature-collapsed' : ''}`} data-signature-theme={theme}>
+  return <div className={`backoffice-shell${collapsed ? ' signature-collapsed' : ''}`} data-signature-theme={theme} data-signature-ambient={ambient ? "on" : "off"}>
     {open && <button className="backoffice-overlay" aria-label="Close navigation" onClick={() => setOpen(false)} />}
     <aside className={`backoffice-sidebar ${open ? 'is-open' : ''}`}>
       <NavLink to="/admin" end className="backoffice-brand" onClick={() => setOpen(false)} aria-label="FareTransit Admin Home">
@@ -113,6 +129,7 @@ export default function BackOfficeShell({ children }) {
       <header className="backoffice-topbar">
         <button className="backoffice-menu" type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-label="Toggle admin navigation"><span></span><span></span><span></span></button>
         <button type="button" className="signature-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed} onClick={() => setCollapsed(v => !v)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+        <button type="button" className="signature-command-trigger" aria-label="Open command palette" title="Quick navigation (Ctrl / Cmd + K)" onClick={openCommand}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
         {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input ref={searchRef} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
         {!profile?.employeePilot && <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>}
         <label className="signature-theme-control" title="Appearance"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg><select aria-label="CRM appearance" value={theme} onChange={event => setTheme(event.target.value)}><option value="light">Ivory</option><option value="dark">Midnight</option><option value="system">System</option></select></label>
@@ -122,11 +139,26 @@ export default function BackOfficeShell({ children }) {
             <div className="backoffice-account-meta"><strong>{displayName}</strong><span>{secondary}</span></div>
             <a href="/" target="_blank" rel="noreferrer">View Website <span>↗</span></a>
             {!profile?.employeePilot && <button type="button" onClick={() => { setAccountOpen(false); navigate('/admin/settings'); }}>Settings</button>}
+            <button type="button" aria-pressed={ambient} onClick={() => setAmbient(v => !v)}>Ambient lighting <span>{ambient ? "On" : "Off"}</span></button>
             <button type="button" className="danger" onClick={logout}>Logout</button>
           </div>}
         </div>
       </header>
-      <div className="backoffice-scroll" ref={contentScroller} role="region" aria-label="Admin page content" tabIndex={0}><div className="backoffice-content">{children}</div></div>
+      <div className="backoffice-scroll" ref={contentScroller} role="region" aria-label="Admin page content" tabIndex={0}><div className={`backoffice-content${coreTheme ? "" : " signature-legacy-content"}`}>{children}</div></div>
     </section>
+    <dialog ref={commandRef} className="signature-command" aria-labelledby="signature-command-title" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <div className="signature-command-body">
+        <div className="signature-command-heading"><h2 id="signature-command-title">Quick navigation</h2><button type="button" className="signature-command-close" aria-label="Close quick navigation" onClick={() => commandRef.current?.close()}>×</button></div>
+        <form onSubmit={event => { event.preventDefault(); if (matchingCommands.length) goCommand(matchingCommands[0].href); else if (canSearch && commandQuery.trim()) goCommand('/admin/bookings?q='+encodeURIComponent(commandQuery.trim())); }}>
+          <input type="search" value={commandQuery} onChange={event => setCommandQuery(event.target.value)} placeholder="Find a page or booking reference…" aria-label="Search quick navigation" />
+        </form>
+        <div className="signature-command-list">
+          {matchingCommands.map(item => <button type="button" key={item.href} onClick={() => goCommand(item.href)}><Icon type={item.icon}/><span>{item.label}</span><span aria-hidden="true">↗</span></button>)}
+          {canSearch && commandQuery.trim() && <button type="button" onClick={() => goCommand('/admin/bookings?q='+encodeURIComponent(commandQuery.trim()))}><Icon type="bookings"/><span>Search bookings for “{commandQuery.trim()}”</span><span aria-hidden="true">↗</span></button>}
+          {!matchingCommands.length && (!canSearch || !commandQuery.trim()) && <p>No matching destinations.</p>}
+        </div>
+        <p className="signature-command-hint">Enter to open the first result · Esc to close</p>
+      </div>
+    </dialog>
   </div>;
 }

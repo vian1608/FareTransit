@@ -137,7 +137,7 @@
 .backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):hover:not(:disabled):not([aria-disabled="true"]) {background:var(--sig-metal);background-size:180% 100%;background-position:0 0;color:#19263a;transform:translateY(-1px);box-shadow:0 5px 15px #a5824340;}
 .backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn,.signature-collapse) {background:var(--sig-surface);color:var(--admin-text);border:1px solid var(--sig-border);border-radius:8px;transition:background .2s,border-color .2s,transform .16s;}
 .backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn,.signature-collapse):hover:not(:disabled) {background:var(--sig-subtle);border-color:#b89a64;color:var(--admin-text);}
-.backoffice-shell :is(button,.bo-button,.ops-choice,.ops-setting-card):active:not(:disabled):not([aria-disabled="true"]) {transform:scale(.985);}
+.backoffice-shell :is(.backoffice-create,.bo-button,.ops-choice,.ops-setting-card,.adv2-button,.admin-primary-btn,.admin-secondary-btn,.it-primary,.signature-collapse):active:not(:disabled):not([aria-disabled="true"]) {transform:scale(.985);}
 .backoffice-shell :is(button,.bo-button)[aria-disabled="true"],.backoffice-shell button:disabled {opacity:.55;cursor:not-allowed;transform:none;}
 .backoffice-shell :is(button,a,input,select,textarea,[tabindex]):focus-visible {outline:2px solid #b58b4b;outline-offset:3px;}
 .backoffice-shell .backoffice-sidebar :is(a,button):focus-visible {outline:2px solid #efd29b;outline-offset:-2px;}
@@ -172,3 +172,56 @@
   .backoffice-shell .backoffice-content :is(.ops-card,.bo-card,.ops-kpi,.adv2-card,.it-card,.carws-card) {background:#fff;color:#111;box-shadow:none;}
   .backoffice-shell * {animation:none!important;transition:none!important;}
 }
+
+/* Release hardening: operational and legacy documents retain proven readable
+   surfaces until individual dark-theme audits are complete. The shared navigation
+   and appearance controls remain dark when Midnight is selected. */
+.backoffice-shell .signature-legacy-content {
+  --admin-navy:#17283e; --admin-blue:#805d29; --admin-blue-dark:#69491e;
+  --admin-bg:#f6f3ed; --admin-card:#fffefa; --admin-text:#1c2839;
+  --admin-muted:#596579; --admin-border:#e3ddd2;
+  --sig-surface:#fffefa; --sig-subtle:#f3efe7; --sig-border:#e3ddd2;
+  --sig-muted:#596579; --sig-link:#805d29; --sig-shadow:0 4px 16px #2633480b;
+  color:#1c2839; color-scheme:light; background:#f6f3ed; min-height:100%;
+}
+.backoffice-shell:has(.signature-legacy-content) .backoffice-scroll {background:#f6f3ed;}
+.backoffice-shell[data-signature-ambient="off"] .backoffice-sidebar:before {animation:none;transform:none;}
+.backoffice-shell .backoffice-sidebar:after {
+  background:linear-gradient(150deg,#ffffff08,transparent 42%,#0003),
+    repeating-linear-gradient(125deg,transparent 0 95px,#ffffff04 96px,transparent 97px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.055' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.backoffice-shell .signature-command-trigger {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border:1px solid var(--sig-border);border-radius:8px;background:var(--sig-surface);color:var(--admin-text);cursor:pointer;}
+.backoffice-shell .signature-command-trigger:hover {border-color:var(--sig-gold);color:var(--sig-link);}
+.backoffice-shell .signature-command {position:fixed;inset:0;margin:auto;width:min(520px,calc(100% - 28px));max-height:80dvh;padding:0;border:1px solid var(--sig-border);border-radius:14px;background:var(--sig-surface);color:var(--admin-text);box-shadow:0 22px 75px #0005;overflow:auto;}
+.backoffice-shell .signature-command[open] {animation:signature-modal-in .24s var(--sig-ease);}
+.backoffice-shell .signature-command::backdrop {background:#0b1423a0;backdrop-filter:blur(4px);}
+.backoffice-shell .signature-command-body {padding:18px;}
+.backoffice-shell .signature-command-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px;}
+.backoffice-shell .signature-command-heading h2 {font:500 24px Georgia,serif;color:var(--admin-text);margin:0;}
+.backoffice-shell .signature-command-close {background:transparent;color:var(--admin-text);border:1px solid var(--sig-border);border-radius:7px;width:32px;height:32px;cursor:pointer;font-size:20px;}
+.backoffice-shell .signature-command input {box-sizing:border-box;width:100%;min-height:44px;background:var(--sig-subtle);color:var(--admin-text);border:1px solid var(--sig-border);border-radius:8px;padding:8px 12px;font:inherit;}
+.backoffice-shell .signature-command-list {display:grid;gap:4px;max-height:46dvh;overflow:auto;margin-top:12px;}
+.backoffice-shell .signature-command-list button {display:flex;align-items:center;gap:10px;min-height:40px;padding:9px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--admin-text);font:inherit;text-align:left;cursor:pointer;}
+.backoffice-shell .signature-command-list button>span:nth-child(2) {flex:1;overflow-wrap:anywhere;}
+.backoffice-shell .signature-command-list button:hover,.backoffice-shell .signature-command-list button:focus-visible {background:var(--sig-subtle);border-color:var(--sig-gold);}
+.backoffice-shell .signature-command-list button>svg,.backoffice-shell .signature-command-list button>span:last-child {color:var(--sig-link);}
+.backoffice-shell .signature-command-hint {font-size:11px;color:var(--sig-muted);margin:12px 0 0;}
+.backoffice-shell .signature-command-list p {color:var(--sig-muted);padding:8px;margin:0;}
+.backoffice-shell .ops-table {--booking-active:#eee5d7;--booking-detail:#f5f0e6;--booking-line:#ded5c5;--booking-accent:#805d29;}
+.backoffice-shell .ops-table .tr-booking-summary>td {background:var(--sig-surface);}
+.backoffice-shell .ops-table .tr-booking-summary.is-open>td,.backoffice-shell .ops-table .tr-booking-expanded>td {background:var(--sig-subtle);}
+.backoffice-shell .ops-kpi-grid>.ops-kpi {animation:signature-modal-in .36s var(--sig-ease) both;}
+.backoffice-shell .ops-kpi-grid>.ops-kpi:nth-child(2) {animation-delay:.035s;}
+.backoffice-shell .ops-kpi-grid>.ops-kpi:nth-child(3) {animation-delay:.07s;}
+.backoffice-shell .ops-kpi-grid>.ops-kpi:nth-child(4) {animation-delay:.105s;}
+.backoffice-shell .ft-booking-stepper {background:var(--sig-surface);border-color:var(--sig-border);}
+.backoffice-shell .ft-booking-step.is-current {background:#17283e;color:#efd39a;}
+.backoffice-shell .ft-booking-step.is-current .ft-step-number {background:#dfc18a;color:#17283e;}
+.backoffice-shell .ft-booking-step.is-previous .ft-step-number {background:#efe3cd;color:#805d29;}
+.backoffice-shell .ft-passenger-card,.backoffice-shell .ft-passenger-header {border-color:var(--sig-border);}
+.backoffice-shell .ft-passenger-header {background:var(--sig-subtle);}
+.backoffice-shell .it-page :is(h1,h2),.backoffice-shell .it-passenger-seats>strong {color:var(--admin-navy);}
+.backoffice-shell .employee-workspace button:not(.ew-booking):not(:disabled) {background:#17283e;color:#efd39a;}
+@media(max-width:560px) {.backoffice-shell .signature-command-trigger {flex-basis:34px;width:34px;height:36px;}}
+@media print {.backoffice-shell .signature-legacy-content {background:white;color:#111;}.backoffice-shell .signature-command {display:none!important;}}
