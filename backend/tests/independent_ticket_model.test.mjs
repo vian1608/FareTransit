@@ -242,3 +242,23 @@ test('linked booking accepts verified missing PNR and ticket numbers without car
  assert.ok(validateTicket({...draft,references:[]},{sending:true}).some(e=>e.includes('PNR')));
  assert.ok(validateTicket({...draft,passengers:[{name:'Sample Traveler'},draft.passengers[1]]},{sending:true}).some(e=>e.includes('ticket number')));
 });
+
+test('linked booking import normalizes explicit overnight clock offsets without guessing dates',async()=>{
+ const {mapBooking}=await import('../src/modules/independent-tickets/ticket.model.mjs');
+ const {validateLinkedBooking}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const base={passenger_name:'Sample Traveler',email:'sample@example.test',itinerary_segments:[{journey_direction:'return',carrier_code:'WN',flight_number:'123',origin_airport:'LAS',destination_airport:'HOU',departure_date:'2026-12-21',departure_time:'2040',arrival_date:'2026-12-21',arrival_time:'0135+1'}]};
+ const source=mapBooking(base);
+ assert.equal(source.segments[0].departureTime,'20:40');
+ assert.equal(source.segments[0].arrivalTime,'01:35');
+ assert.equal(source.segments[0].arrivalDate,'2026-12-22');
+ const draft=normalizeTicket({...source,verified:true});
+ assert.deepEqual(validateTicket(draft,{sending:true}),[]);
+ assert.deepEqual(validateLinkedBooking(source,draft),[]);
+ assert.ok(validateLinkedBooking(source,{...draft,segments:[{...draft.segments[0],arrivalDate:'2026-12-21'}]}).length);
+ const withArrival=(arrival_date,arrival_time)=>mapBooking({...base,itinerary_segments:[{...base.itinerary_segments[0],arrival_date,arrival_time}]}).segments[0];
+ assert.equal(withArrival('2026-12-22','0135+1').arrivalDate,'2026-12-22');
+ assert.equal(withArrival('2026-12-21','0135').arrivalDate,'2026-12-21');
+ assert.equal(withArrival('','01:35+1').arrivalDate,'2026-12-22');
+ assert.equal(withArrival('','01:35').arrivalDate,'');
+ assert.equal(withArrival('2026-12-24','0135+1').arrivalDate,'2026-12-24');
+});
