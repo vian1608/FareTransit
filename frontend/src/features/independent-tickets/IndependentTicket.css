@@ -62,3 +62,6 @@
 @media(max-width:390px){.ith-dashboard .ith-ticket>summary{grid-template-columns:16px minmax(0,1fr) 13px}.ith-dashboard .ith-person{grid-column:2;grid-row:1}.ith-dashboard .ith-journey{grid-column:2;grid-row:2}.ith-dashboard .ith-delivery{grid-column:2;grid-row:3}.ith-date{grid-column:2;grid-row:4;display:flex;gap:6px;align-items:baseline}.ith-dashboard .ith-ticket>summary>.it-history-arrow{grid-column:3;grid-row:1}}
 
 .ith-person-line{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;min-width:0}.ith-person-line>strong{font-size:14px;line-height:1.35;color:#26364d;overflow-wrap:anywhere}.ith-contact-phone{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.35;color:#53647a;font-weight:500;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}.ith-contact-phone svg{flex:none}
+
+/* Recent ticket preview uses the same compact history rows. */
+.it-page .ith-recent{margin-top:18px}.ith-recent>header{align-items:center;gap:10px;flex-wrap:wrap}.ith-recent .ith-view-all{display:inline-flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}.ith-recent .ith-view-all span{font-size:15px;color:#8b1236}.ith-recent .ith-recent-message{padding:14px 0}.ith-recent .ith-list{margin-bottom:0}.ith-recent .ith-empty{padding:24px 12px}
