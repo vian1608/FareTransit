@@ -39,7 +39,7 @@ function HistoryIcon({name}){
 }
 function HistoryMetrics({result}){
  const m=result?.metrics||{};
- return <div className="ith-metrics">{[['Matching tickets',result?.total,'ticket'],['Emails submitted',m.recipients,'mail'],['Open detected',m.opened,'open'],['Delivery issues',m.failed,'alert']].map(([k,v,icon])=><div className="ith-metric" key={k}><span><small>{k}</small><HistoryIcon name={icon}/></span><strong>{result?(v??0):'—'}</strong></div>)}{result?.providerWebhookConfigured&&<div className="ith-metric"><span><small>Delivered</small><HistoryIcon name="mail"/></span><strong>{m.delivered??0}</strong></div>}</div>;
+ return <div className="ith-metrics">{[['Matching tickets',result?.total,'ticket'],['Emails accepted',m.sent,'mail'],['Deliveries with opens',m.opened,'open'],['Delivery issues',m.failed,'alert']].map(([k,v,icon])=><div className="ith-metric" key={k}><span><small>{k}</small><HistoryIcon name={icon}/></span><strong>{result?(v??0):'—'}</strong></div>)}{result?.providerWebhookConfigured&&<div className="ith-metric"><span><small>Delivered</small><HistoryIcon name="mail"/></span><strong>{m.delivered??0}</strong></div>}</div>;
 }
 function TicketCard({ticket:t,busy,onOpen,onDownload}){
  const names=(t.passengers||[]).filter(Boolean),j=t.journey||{},badge=deliveryBadge(t),stops=stopLabel(j);
@@ -47,7 +47,7 @@ function TicketCard({ticket:t,busy,onOpen,onDownload}){
   <summary>
    <span className="ith-person"><strong>{names[0]||t.summary?.passenger||'Draft'}</strong><small>{names.length>1?'+'+(names.length-1)+' more · ':''}{names.length?count(names.length,'passenger'):'No passenger entered'}</small><small className="ith-reference">{t.reference}</small></span>
    <span className="ith-journey"><strong>{j.route||'Route unavailable'}</strong><small>{[j.label,stops].filter(Boolean).join(' · ')}</small></span>
-   <span className="ith-delivery"><span className={'it-status it-'+badge[1]}>{badge[0]}</span><small>{Number(t.sent_count)||0} accepted · {Number(t.opened_count)||0} opens</small><small>{shortDate(t.created_at)}</small></span>
+   <span className="ith-delivery"><span className={'it-status it-'+badge[1]}>{badge[0]}</span><small>{Number(t.sent_count)||0} accepted · {Number(t.opened_count)||0} with opens</small><small>{shortDate(t.created_at)}</small></span>
    <span className="it-history-arrow" aria-hidden="true">⌄</span>
   </summary>
   <div className="it-history-expanded">
