@@ -47,7 +47,7 @@ function PageTitle({ eyebrow, title, subtitle, actions }) {
   return <div className="ops-page-title"><div>{eyebrow && <div className="ops-eyebrow">{eyebrow}</div>}<h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{actions && <div className="ops-title-actions">{actions}</div>}</div>;
 }
 
-function LoadingCard({ text = 'Loading…' }) { return <div className="ops-card ops-empty">{text}</div>; }
+function LoadingCard({ text = 'Loading…' }) { return <div className="ops-card ops-empty signature-loading" role="status">{text}</div>; }
 function ErrorCard({ message }) { return message ? <div className="ops-card ops-error">{message}</div> : null; }
 
 function useAllBookings() {
@@ -101,23 +101,23 @@ export function AdminHomePage() {
   const displayName = first(profile?.name, profile?.roleName, profile?.role, 'Owner');
 
   return <>
-    <PageTitle title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${displayName}`} subtitle="Here is what needs your attention across FareTransit today." actions={<Link className="bo-button" to="/admin/bookings/new">+ New Booking</Link>} />
+    <PageTitle eyebrow="Operations overview" title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${displayName}`} subtitle="Here is what needs your attention across FareTransit today." />
     <ErrorCard message={summaryError || bookings.errors[0]} />
     <div className="ops-kpi-grid">
       <div className="ops-kpi"><span>Bookings</span><strong>{bookings.loading ? '—' : bookings.rows.length}</strong><small>Across flights, hotels and cars</small></div>
       <div className="ops-kpi"><span>Need action</span><strong>{bookings.loading ? '—' : needsAttention.length}</strong><small>Open operational work</small></div>
-      <div className="ops-kpi"><span>Recorded revenue</span><strong>{money(recordedRevenue || fallbackRevenue)}</strong><small>Paid/summary data available now</small></div>
+      <div className="ops-kpi signature-revenue"><span>Recorded revenue</span><strong>{money(recordedRevenue || fallbackRevenue)}</strong><small>Paid/summary data available now</small></div>
       <div className="ops-kpi"><span>Authorization pending</span><strong>{bookings.loading ? '—' : pendingAuth}</strong><small>Customer approval workflow</small></div>
     </div>
 
     <section className="ops-card">
       <div className="ops-card-heading"><div><span className="ops-eyebrow">Priority queue</span><h2>Needs attention</h2></div><Link to="/admin/bookings">View all bookings</Link></div>
-      {bookings.loading ? <div className="ops-empty">Loading booking activity…</div> : needsAttention.length ? <div className="ops-list">{needsAttention.map(row => <Link className="ops-attention-row" key={`${row.type}-${row.id}`} to={bookingHref(row)}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.customer} · {row.type.charAt(0).toUpperCase() + row.type.slice(1)}</span></div><StatusBadge value={row.status} /><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">Nothing urgent right now.</div>}
+      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading booking activity…</div> : needsAttention.length ? <div className="ops-list">{needsAttention.map(row => <Link className="ops-attention-row" key={`${row.type}-${row.id}`} to={bookingHref(row)}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.customer} · {row.type.charAt(0).toUpperCase() + row.type.slice(1)}</span></div><StatusBadge value={row.status} /><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">Nothing urgent right now.</div>}
     </section>
 
     <section className="ops-card">
       <div className="ops-card-heading"><div><span className="ops-eyebrow">Latest activity</span><h2>Recent bookings</h2></div></div>
-      {bookings.loading ? <div className="ops-empty">Loading…</div> : <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Service</th><th>Total</th><th>Status</th><th>Date</th></tr></thead><tbody>{sorted.slice(0, 8).map(row => <tr key={`${row.type}-${row.id}`}><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td>{date(row.createdAt)}</td></tr>)}</tbody></table>{!sorted.length && <div className="ops-empty">No bookings yet.</div>}</div>}
+      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading…</div> : <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Reference</th><th>Customer</th><th>Service</th><th>Total</th><th>Status</th><th>Date</th></tr></thead><tbody>{sorted.slice(0, 8).map(row => <tr key={`${row.type}-${row.id}`}><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{money(row.total, row.currency)}</td><td><StatusBadge value={row.status} /></td><td>{date(row.createdAt)}</td></tr>)}</tbody></table>{!sorted.length && <div className="ops-empty">No bookings yet.</div>}</div>}
     </section>
   </>;
 }

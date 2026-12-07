@@ -157,3 +157,19 @@
     padding: 1.75rem 1.25rem;
   }
 }
+
+/* Signature authentication: scoped to the admin login route. */
+.admin-login-page {
+  min-height:100vh;background:radial-gradient(ellipse at 15% 12%,#365477,transparent 46%),radial-gradient(ellipse at 86% 75%,#25485d,transparent 48%),linear-gradient(145deg,#17283e,#080f1c);
+}
+.admin-login-page .admin-card {background:#fffefa;border:1px solid #c5a36788;border-radius:16px;box-shadow:0 24px 80px #03091455;}
+.admin-login-page .admin-header i {color:#94703a;}
+.admin-login-page .admin-header h1 {font-family:Georgia,serif;font-size:2rem;font-weight:500;letter-spacing:-.045em;color:#17283e;}
+.admin-login-page .form-group input {border-color:#ded7cb;background:#fcfaf6;color:#17283e;}
+.admin-login-page .form-group input:focus {border-color:#aa8649;box-shadow:0 0 0 3px #c5a36729;}
+.admin-login-page .btn-primary,.admin-login-page .btn-primary:hover:not(:disabled) {background:linear-gradient(110deg,#b38b4c,#e8cd97,#c6a064);background-size:180% 100%;color:#19263a;border:1px solid #b38b4c;box-shadow:0 3px 9px #a5824326;transition:background-position .5s,transform .15s;}
+.admin-login-page .btn-primary:hover:not(:disabled) {background-position:100% 0;transform:translateY(-1px);}
+.admin-login-page .btn-demo {background:#fffefa;color:#805d29;border-color:#b89a64;}
+.admin-login-page .btn-demo:hover:not(:disabled) {background:#f3efe7;border-color:#94703a;}
+.admin-login-page :is(button,input):focus-visible {outline:2px solid #9c793e;outline-offset:3px;}
+@media(prefers-reduced-motion:reduce) {.admin-login-page * {animation:none!important;transition:none!important;}}
