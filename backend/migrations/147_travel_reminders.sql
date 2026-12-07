@@ -87,10 +87,11 @@ language sql security invoker set search_path=public as $$
  and r.milestone=any(s.stages) and r.status in ('scheduled','queued') and r.scheduled_at<=now()
  and coalesce(r.next_attempt_at,r.scheduled_at)<=now()
  and j.departure_at>now()+interval '2 hours'
+ and not exists(select 1 from public.travel_reminders x where x.journey_id=j.id and x.status in ('processing','uncertain'))
  and not exists(select 1 from public.travel_reminder_attempts a where a.journey_id=j.id and a.status in ('processing','uncertain'))
  and not exists(select 1 from public.travel_reminder_attempts a where a.journey_id=j.id and a.status='accepted' and a.accepted_at>now()-interval '24 hours')
  and (j.last_communication_at is null or j.last_communication_at<=now()-interval '6 hours')
- order by r.scheduled_at desc,r.id limit 1 for update of r skip locked
+ order by r.scheduled_at desc,r.id limit 1 for update of j,r skip locked
  ) update public.travel_reminders r set status='processing',lease_until=now()+interval '5 minutes',updated_at=now()
  from candidate c where r.id=c.id returning r.*;
 $$;
