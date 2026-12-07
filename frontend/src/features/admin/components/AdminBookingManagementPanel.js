@@ -241,7 +241,7 @@ export default function AdminBookingManagementPanel() {
     setAuthForm({ authorizedAmount: authorized.toFixed(2), currency: next.currency || 'USD' });
     setPaymentForm({
       paymentStatus: normalizeStatus(next.payment_status || next.payment?.status || 'PENDING'),
-      referenceId: next.transaction_reference || next.transactionReference || next.payment_reference_id || next.payment?.referenceId || ''
+      referenceId: next.transaction_reference || next.transactionReference || next.payment_reference_id || next.payment?.transactionReference || next.payment?.referenceId || next.provider_payment_id || ''
     });
     setPaymentSplits((next.payment_splits || next.paymentSplits || []).map((split, index) => ({
       _key: split.id || `split-${Date.now()}-${index}`,
