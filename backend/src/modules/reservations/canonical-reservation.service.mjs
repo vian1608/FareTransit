@@ -87,8 +87,9 @@ function queryMatches(row, query) {
   ].filter(Boolean).some(value => String(value).toLowerCase().includes(q));
 }
 
-export async function listCanonicalReservations({ serviceType = null, status = null, query = null, limit = 500 } = {}) {
-  let db = supabase.from('canonical_reservations').select(VIEW_COLUMNS).order('created_at', { ascending: false }).limit(limitValue(limit));
+export async function listCanonicalReservations({ serviceType = null, status = null, query = null, limit = 500, includeTrashed = false } = {}) {
+  const source = includeTrashed && process.env.BOOKING_TRASH_ENABLED === 'true' ? 'canonical_reservations_financial' : 'canonical_reservations';
+  let db = supabase.from(source).select(VIEW_COLUMNS).order('created_at', { ascending: false }).limit(limitValue(limit));
   if (serviceType) db = db.eq('service_type', upper(serviceType));
   if (status) db = db.eq('status', upper(status));
   const result = await db;

@@ -1,3 +1,4 @@
+import supabase from '../../integrations/supabase/supabase.client.mjs';
 import express from 'express';
 import adminController from './admin.controller.mjs';
 import adminRepairController from './admin.repair.controller.mjs';
@@ -24,6 +25,25 @@ adminRepairController.bulkDeleteBookings = adminBulkDeleteController.bulkDeleteB
 adminRepairController.deleteBooking = adminBulkDeleteController.deleteBooking;
 
 const router = express.Router();
+
+// Block legacy direct booking operations on records managed by the new Trash
+// lifecycle, including the old restore endpoint (which has no expiry check).
+const trashUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function rejectManagedTrash(req, res, next) {
+  if (process.env.BOOKING_TRASH_ENABLED !== 'true') return next();
+  const value = String(req.params.id || req.params.identifier || '').trim();
+  if (!value) return next();
+  try {
+    let q = supabase.from('bookings').select('id,trash_purge_at');
+    q = trashUuid.test(value) ? q.eq('id', value) : q.eq('confirmation_code', value.toUpperCase());
+    const { data, error } = await q.maybeSingle();
+    if (error) throw error;
+    if (data?.trash_purge_at) return res.status(409).json({
+      success: false, error: { code: 'BOOKING_IN_TRASH', message: 'Restore this booking from the Trash page before opening or changing it.' }
+    });
+    return next();
+  } catch (error) { return next(error); }
+}
 
 const loginRateLimiter = rateLimit({ windowMs: 60000, maxRequests: 5, message: 'Too many admin login attempts. Please try again later.' });
 const adminReadRateLimiter = rateLimit({ windowMs: 60000, maxRequests: 120, message: 'Too many admin read requests. Please wait a minute.' });
@@ -60,52 +80,52 @@ router.post('/bookings/operational-flags', adminReadRateLimiter, authenticate, a
 router.get('/bookings', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookings);
 router.get('/bookings/by-request/:clientRequestId', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingByClientRequestId);
 router.post('/bookings', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.createBooking);
-router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.emailPreview);
-router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), adminEmailManualController.markEmailManuallySent);
-router.get('/bookings/:id/service-requests', adminReadRateLimiter, authenticate, authorize(['admin']), adminAssistanceController.getOperationalDetails);
-router.patch('/bookings/:id/service-requests', adminWriteRateLimiter, authenticate, authorize(['admin']), adminAssistanceController.updateAssistance);
-router.get('/bookings/:id', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingDetail);
-router.delete('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), adminRepairController.deleteBooking);
+router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.emailPreview);
+router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminEmailManualController.markEmailManuallySent);
+router.get('/bookings/:id/service-requests', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.getOperationalDetails);
+router.patch('/bookings/:id/service-requests', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.updateAssistance);
+router.get('/bookings/:id', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingDetail);
+router.delete('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminRepairController.deleteBooking);
 
-router.patch('/bookings/:id/status-notes', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updateStatusNotes);
-router.patch('/bookings/:id/status', adminWriteRateLimiter, authenticate, authorize(['admin']), bookingController.updateStatus);
-router.patch('/bookings/:id/passenger-details', adminWriteRateLimiter, authenticate, authorize(['admin']), adminPassengerController.updatePassengerDetails);
-router.patch('/bookings/:id/contact-details', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updateContactDetails);
-router.patch('/bookings/:id/itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), adminRepairController.updateItinerary);
-router.patch('/bookings/:id/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), adminDashboardV2Controller.updatePricing);
-router.patch('/bookings/:id/airline-details', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.saveTicketDetails);
-router.patch('/bookings/:id/authorization', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updateAuthorizationSettings);
-router.patch('/bookings/:id/authorization-settings', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updateAuthorizationSettings);
-router.patch('/bookings/:id/payment', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.updatePaymentAuthorization);
-router.patch('/bookings/:id/payment-authorization', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.updatePaymentAuthorization);
-router.patch('/bookings/:id/billing-reference', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.updateBillingDetails);
-router.patch('/bookings/:id/billing-details', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.updateBillingDetails);
+router.patch('/bookings/:id/status-notes', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateStatusNotes);
+router.patch('/bookings/:id/status', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.updateStatus);
+router.patch('/bookings/:id/passenger-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminPassengerController.updatePassengerDetails);
+router.patch('/bookings/:id/contact-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateContactDetails);
+router.patch('/bookings/:id/itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminRepairController.updateItinerary);
+router.patch('/bookings/:id/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminDashboardV2Controller.updatePricing);
+router.patch('/bookings/:id/airline-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.saveTicketDetails);
+router.patch('/bookings/:id/authorization', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateAuthorizationSettings);
+router.patch('/bookings/:id/authorization-settings', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateAuthorizationSettings);
+router.patch('/bookings/:id/payment', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updatePaymentAuthorization);
+router.patch('/bookings/:id/payment-authorization', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updatePaymentAuthorization);
+router.patch('/bookings/:id/billing-reference', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updateBillingDetails);
+router.patch('/bookings/:id/billing-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updateBillingDetails);
 router.post('/itineraries/parse', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.parseItinerary);
 router.post('/parse-itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.parseItinerary);
-router.post('/bookings/:id/import-itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), bookingController.importItineraryText);
-router.patch('/bookings/:id/ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), bookingController.updateTicket);
-router.patch('/bookings/:id/notes', adminWriteRateLimiter, authenticate, authorize(['admin']), bookingController.updateNotes);
-router.patch('/bookings/:id/restore', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.restoreBooking);
+router.post('/bookings/:id/import-itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.importItineraryText);
+router.patch('/bookings/:id/ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.updateTicket);
+router.patch('/bookings/:id/notes', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.updateNotes);
+router.patch('/bookings/:id/restore', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.restoreBooking);
 
-router.get('/bookings/:id/export', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.exportBooking);
-router.get('/bookings/:id/history', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingHistory);
-router.post('/bookings/:id/restore-snapshot', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.restoreFromSnapshot);
+router.get('/bookings/:id/export', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.exportBooking);
+router.get('/bookings/:id/history', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingHistory);
+router.post('/bookings/:id/restore-snapshot', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.restoreFromSnapshot);
 
-router.put('/bookings/:id/save-all', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.saveAllChanges);
-router.put('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.updateBooking);
-router.put('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updatePaymentSplits);
-router.patch('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.updatePaymentSplits);
-router.put('/bookings/:id/ticket-details', adminWriteRateLimiter, authenticate, authorize(['admin']), adminBookingMutationController.saveTicketDetails);
-router.post('/bookings/:id/send-final-ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.sendFinalTicketEmail);
-router.post('/bookings/:id/resend-admin-email', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.resendAdminAcknowledgement);
-router.get('/bookings/:id/diagnostic', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingDiagnosticData);
-router.post('/bookings/:id/process-authorized', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.processAuthorizedBooking);
+router.put('/bookings/:id/save-all', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.saveAllChanges);
+router.put('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updateBooking);
+router.put('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
+router.patch('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
+router.put('/bookings/:id/ticket-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.saveTicketDetails);
+router.post('/bookings/:id/send-final-ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.sendFinalTicketEmail);
+router.post('/bookings/:id/resend-admin-email', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.resendAdminAcknowledgement);
+router.get('/bookings/:id/diagnostic', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingDiagnosticData);
+router.post('/bookings/:id/process-authorized', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.processAuthorizedBooking);
 
-router.post('/bookings/:id/itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), adminRepairController.updateItinerary);
-router.post('/bookings/:id/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), adminDashboardV2Controller.updatePricing);
-router.post('/bookings/:identifier/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), adminDashboardV2Controller.updatePricing);
-router.patch('/bookings/:identifier/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), adminDashboardV2Controller.updatePricing);
-router.post('/bookings/:id/payment-action', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.handlePaymentAction);
+router.post('/bookings/:id/itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminRepairController.updateItinerary);
+router.post('/bookings/:id/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminDashboardV2Controller.updatePricing);
+router.post('/bookings/:identifier/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminDashboardV2Controller.updatePricing);
+router.patch('/bookings/:identifier/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminDashboardV2Controller.updatePricing);
+router.post('/bookings/:id/payment-action', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.handlePaymentAction);
 router.get('/bookings/:id/authorization-evidence', adminReadRateLimiter, authenticate, authorize(['admin']), passengerAuthorizationController.getEvidenceExport);
 router.get('/bookings/:id/authorization-pdf', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.downloadAuthorizationPdf);
 router.get('/stats', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getStats);

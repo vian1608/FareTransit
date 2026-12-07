@@ -131,7 +131,9 @@ router.get('/dashboard/summary', requirePermission('dashboard.view'), async (req
   try {
     const rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
     const completed = new Set(['DONE', 'COMPLETED', 'TICKETED', 'BOOKED', 'CONFIRMED', 'CANCELLED', 'CANCELED']);
-    const paid = rows.filter(row => String(row.paymentStatus || '').toUpperCase() === 'PAID');
+    const financialRows = process.env.BOOKING_TRASH_ENABLED === 'true'
+      ? visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true })) : rows;
+    const paid = financialRows.filter(row => String(row.paymentStatus || '').toUpperCase() === 'PAID');
     const metrics = {
       bookingsTotal: rows.length,
       flightBookings: rows.filter(row => row.serviceType === 'FLIGHT').length,
@@ -177,7 +179,7 @@ router.get('/crm/customers', requirePermission('crm.customers.view'), async (req
 
 router.get('/payments', requirePermission('payments.view'), async (req, res, next) => {
   try {
-    let rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
+    let rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true }));
     if (req.query.status) rows = rows.filter(row => String(row.paymentStatus || '').toUpperCase() === String(req.query.status).toUpperCase());
     res.json({ success: true, data: rows.map(paymentRow) });
   } catch (error) { next(error); }
@@ -193,7 +195,7 @@ router.get('/payments/refunds', requirePermission('payments.view'), async (req, 
     if (result.error) throw result.error;
     if (req.staff?.legacyOwner) return res.json({ success: true, data: result.data || [] });
 
-    const visible = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
+    const visible = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true }));
     const allowed = new Set(visible.map(row => `${row.serviceType}:${row.id}`));
     const rows = (result.data || []).filter(row => {
       const type = String(row.entity_type || (row.booking_id ? 'FLIGHT' : '')).toUpperCase();

@@ -1,0 +1,7 @@
+.booking-row-actions{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.booking-trash-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:#64748b;cursor:pointer;flex:0 0 32px}
+.booking-trash-icon:hover:not(:disabled){color:#b91c1c;background:#fee2e2}
+.booking-trash-icon:focus-visible,.booking-trash-restore:focus-visible,.booking-trash-pagination button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.booking-trash-icon:disabled,.booking-trash-restore:disabled,.booking-trash-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.booking-trash-restore,.booking-trash-pagination button{border:1px solid #cbd5e1;background:transparent;color:inherit;border-radius:6px;padding:6px 10px;cursor:pointer}
+.booking-trash-pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:12px}
