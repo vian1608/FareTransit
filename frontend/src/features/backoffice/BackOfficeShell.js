@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useBackOfficeAuth } from './BackOfficeAuthContext';
 import './BackOfficeShell.css';
@@ -32,13 +32,45 @@ const navItems = [
   { label: 'Settings', href: '/admin/settings', icon: 'settings', permissions: ['admin.settings','team.view','admin.integrations'] }
 ];
 
+function readAppearance(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+}
+function saveAppearance(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* appearance is optional */ }
+}
+
 export default function BackOfficeShell({ children }) {
   const { profile, hasPermission, logout } = useBackOfficeAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const contentScroller = useRef(null);
+  const searchRef = useRef(null);
+  const [theme, setTheme] = useState(() => {
+    const value = readAppearance('ft-admin-theme', 'light');
+    return ['light','dark','system'].includes(value) ? value : 'light';
+  });
+  const [collapsed, setCollapsed] = useState(() => readAppearance('ft-admin-collapsed', 'false') === 'true');
+  useEffect(() => { saveAppearance('ft-admin-theme', theme); }, [theme]);
+  useEffect(() => { saveAppearance('ft-admin-collapsed', String(collapsed)); }, [collapsed]);
+  useEffect(() => {
+    const shortcut = event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && searchRef.current && searchRef.current.offsetParent !== null) {
+        event.preventDefault(); searchRef.current.focus();
+      }
+      if (event.key === 'Escape') { setOpen(false); setAccountOpen(false); }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
   useLayoutEffect(() => {
-    if (contentScroller.current) contentScroller.current.scrollTop = 0;
+    const scroller = contentScroller.current;
+    if (!scroller) return;
+    scroller.scrollTop = 0;
+    const content = scroller.firstElementChild;
+    if (content?.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const animation = content.animate([{ opacity: .78 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      return () => animation.cancel();
+    }
   }, [location.pathname]);
   const [serviceExpanded, setServiceExpanded] = useState(true);
   const [open, setOpen] = useState(false);
@@ -57,19 +89,19 @@ export default function BackOfficeShell({ children }) {
     setOpen(false);
   };
 
-  return <div className="backoffice-shell">
+  return <div className={`backoffice-shell${collapsed ? ' signature-collapsed' : ''}`} data-signature-theme={theme}>
     {open && <button className="backoffice-overlay" aria-label="Close navigation" onClick={() => setOpen(false)} />}
     <aside className={`backoffice-sidebar ${open ? 'is-open' : ''}`}>
       <NavLink to="/admin" end className="backoffice-brand" onClick={() => setOpen(false)} aria-label="FareTransit Admin Home">
         <span className="backoffice-brand-mark">FT</span>
-        <span className="backoffice-brand-copy"><strong>FareTransit</strong><small>Admin</small></span>
+        <span className="backoffice-brand-copy"><strong>FareTransit</strong><small>Signature · Admin</small></span>
       </NavLink>
       <nav aria-label="Admin navigation">
-        {profile?.employeeWorkspaceEnabled && hasPermission("employee.workspace") && <NavLink to="/admin/employee-workspace" onClick={() => setOpen(false)}><Icon type="bookings"/><span>Employee Workspace</span></NavLink>}
+        {profile?.employeeWorkspaceEnabled && hasPermission("employee.workspace") && <NavLink title="Employee Workspace" to="/admin/employee-workspace" onClick={() => setOpen(false)}><Icon type="bookings"/><span>Employee Workspace</span></NavLink>}
         {visibleItems.map(item => item.children ? <div className="backoffice-nav-group" key={item.href}>
-          <button type="button" className={'backoffice-nav-group-toggle'+(location.pathname.startsWith(item.href+'/')?' current':'')} aria-expanded={serviceExpanded} aria-controls="customer-service-nav" onClick={() => setServiceExpanded(value => !value)}><Icon type={item.icon}/><span>{item.label}</span><span className="backoffice-nav-chevron" aria-hidden="true">{serviceExpanded?'⌄':'›'}</span></button>
-          {serviceExpanded && <div className="backoffice-nav-children" id="customer-service-nav">{item.children.map(child => <NavLink key={child.href} to={child.href} onClick={() => setOpen(false)} className={({isActive})=>isActive?'active':''}><Icon type={child.icon}/><span>{child.title}</span></NavLink>)}</div>}
-        </div> : <NavLink key={item.href} to={item.href} end={item.href === '/admin'} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}><Icon type={item.icon} /><span>{item.label}</span></NavLink>)}
+          <button type="button" className={'backoffice-nav-group-toggle'+(location.pathname.startsWith(item.href+'/')?' current':'')} title={item.label} aria-expanded={serviceExpanded} aria-controls="customer-service-nav" onClick={() => setServiceExpanded(value => !value)}><Icon type={item.icon}/><span>{item.label}</span><span className="backoffice-nav-chevron" aria-hidden="true">{serviceExpanded?'⌄':'›'}</span></button>
+          {serviceExpanded && <div className="backoffice-nav-children" id="customer-service-nav">{item.children.map(child => <NavLink title={child.title} key={child.href} to={child.href} onClick={() => setOpen(false)} className={({isActive})=>isActive?'active':''}><Icon type={child.icon}/><span>{child.title}</span></NavLink>)}</div>}
+        </div> : <NavLink title={item.label} key={item.href} to={item.href} end={item.href === '/admin'} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}><Icon type={item.icon} /><span>{item.label}</span></NavLink>)}
       </nav>
       <div className="backoffice-sidebar-foot">
         <div className="backoffice-mini-avatar">{initials}</div>
@@ -79,9 +111,11 @@ export default function BackOfficeShell({ children }) {
 
     <section className="backoffice-main">
       <header className="backoffice-topbar">
-        <button className="backoffice-menu" type="button" onClick={() => setOpen(value => !value)} aria-label="Toggle admin navigation"><span></span><span></span><span></span></button>
-        {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
+        <button className="backoffice-menu" type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-label="Toggle admin navigation"><span></span><span></span><span></span></button>
+        <button type="button" className="signature-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed} onClick={() => setCollapsed(v => !v)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+        {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input ref={searchRef} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
         {!profile?.employeePilot && <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>}
+        <label className="signature-theme-control" title="Appearance"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg><select aria-label="CRM appearance" value={theme} onChange={event => setTheme(event.target.value)}><option value="light">Ivory</option><option value="dark">Midnight</option><option value="system">System</option></select></label>
         <div className="backoffice-account">
           <button className="backoffice-account-button" type="button" onClick={() => setAccountOpen(value => !value)} aria-expanded={accountOpen} aria-label="Open account menu"><span>{initials}</span><b>{displayName}</b><i>⌄</i></button>
           {accountOpen && <div className="backoffice-account-menu">

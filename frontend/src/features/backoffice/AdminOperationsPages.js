@@ -47,7 +47,7 @@ function PageTitle({ eyebrow, title, subtitle, actions }) {
   return <div className="ops-page-title"><div>{eyebrow && <div className="ops-eyebrow">{eyebrow}</div>}<h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{actions && <div className="ops-title-actions">{actions}</div>}</div>;
 }
 
-function LoadingCard({ text = 'Loading…' }) { return <div className="ops-card ops-empty">{text}</div>; }
+function LoadingCard({ text = 'Loading…' }) { return <div className="ops-card ops-empty signature-loading" role="status">{text}</div>; }
 function ErrorCard({ message }) { return message ? <div className="ops-card ops-error">{message}</div> : null; }
 
 function useAllBookings() {
@@ -101,12 +101,12 @@ export function AdminHomePage() {
   const displayName = first(profile?.name, profile?.roleName, profile?.role, 'Owner');
 
   return <>
-    <PageTitle title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${displayName}`} subtitle="Here is what needs your attention across FareTransit today." actions={<Link className="bo-button" to="/admin/bookings/new">+ New Booking</Link>} />
+    <PageTitle eyebrow="Operations overview" title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${displayName}`} subtitle="Here is what needs your attention across FareTransit today." />
     <ErrorCard message={summaryError || bookings.errors[0]} />
     <div className="ops-kpi-grid">
       <div className="ops-kpi"><span>Bookings</span><strong>{bookings.loading ? '—' : bookings.rows.length}</strong><small>Across flights, hotels and cars</small></div>
       <div className="ops-kpi"><span>Need action</span><strong>{bookings.loading ? '—' : needsAttention.length}</strong><small>Open operational work</small></div>
-      <div className="ops-kpi"><span>Recorded revenue</span><strong>{money(recordedRevenue || fallbackRevenue)}</strong><small>Paid/summary data available now</small></div>
+      <div className="ops-kpi signature-revenue"><span>Recorded revenue</span><strong>{money(recordedRevenue || fallbackRevenue)}</strong><small>Paid/summary data available now</small></div>
       <div className="ops-kpi"><span>Authorization pending</span><strong>{bookings.loading ? '—' : pendingAuth}</strong><small>Customer approval workflow</small></div>
     </div>
 

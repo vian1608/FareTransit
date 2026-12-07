@@ -33,6 +33,7 @@ import {
 } from './AdminOperationsPages';
 import './SecurePaymentAdmin.css';
 import './AdminCreateBookingPolish.css';
+import './SignatureTheme.css';
 
 function LoginHandoff() {
   React.useEffect(() => { window.location.replace(adminLoginUrl(window.location.pathname)); }, []);
