@@ -664,7 +664,7 @@ export const adminController = {
         0
       );
 
-      const paymentSplits = completeBooking.paymentSplits || completeBooking.payment_splits || [];
+      const paymentSplits = await bookingRepository.getPaymentSplitsWithReferences(completeBooking.id);
 
       return res.json({
         success: true,
@@ -675,7 +675,8 @@ export const adminController = {
           customer_price: authorizedAmount,
           total_amount: authorizedAmount,
           authorized_amount: authorizedAmount,
-          payment_splits: paymentSplits
+          payment_splits: paymentSplits,
+          paymentSplits
         },
         paymentAuthorization: {
           authorizedAmount,

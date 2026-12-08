@@ -251,7 +251,8 @@ export default function AdminBookingManagementPanel() {
       logoUrl: split.logo_url || split.logoUrl || '',
       stale: Boolean(split.stale),
       currency: split.currency || next.currency || 'USD',
-      amount: text(split.amount)
+      amount: text(split.amount),
+      transactionReference: text(split.transaction_reference ?? split.transactionReference ?? '')
     })));
 
     const bd = next.billingDetails || next.cardReference || next.paymentMethod || {};
@@ -459,7 +460,8 @@ export default function AdminBookingManagementPanel() {
         merchantType: merchant?.type || normalizeMerchantType(split.merchantType, split.merchantName, split.merchantCode),
         merchantCode: text(merchant?.code || split.merchantCode || inferAirlineCodeFromName(split.merchantName)).trim().toUpperCase() || null,
         currency: pricingForm.currency || 'USD',
-        amount: num(split.amount, NaN)
+        amount: num(split.amount, NaN),
+        transactionReference: String(split.transactionReference || '').trim() || null
       };
     });
     if (splits.some(split => !split.merchantName || !split.merchantType || !Number.isFinite(split.amount) || split.amount <= 0)) {
@@ -472,14 +474,10 @@ export default function AdminBookingManagementPanel() {
       setMessage('payment', 'error', `Payment splits total ${money(splitTotal)} but booking total is ${money(bookingTotal)}.`);
       return;
     }
-    if (paymentForm.paymentStatus === 'PAID' && !paymentForm.referenceId.trim()) {
-      setMessage('payment', 'error', 'Transaction/reference ID is required before marking payment PAID.');
-      return;
-    }
+
     saveAndRefresh('payment', () => adminAPI.patchPaymentAuthorization(booking.id, {
       splits,
       paymentState: paymentForm.paymentStatus,
-      referenceId: paymentForm.referenceId.trim() || null,
       paidAmount: paymentForm.paymentStatus === 'PAID' ? bookingTotal : null,
       bookingVersion: booking.updated_at,
       reason: 'Admin booking detail payment update'
@@ -739,7 +737,7 @@ export default function AdminBookingManagementPanel() {
       </div>
 
       <details id="payment-splits-section" className="abm-section" open>
-        <summary><strong>5. Payment & Splits</strong><span>Payment state, transaction reference and merchant split amounts</span></summary>
+        <summary><strong>5. Payment & Splits</strong><span>Payment status, merchant amounts and optional per-split references</span></summary>
         <div className="abm-toolbar">
           <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits(current => [...current, { _key: `split-${Date.now()}`, merchantName: '', merchantType: '', merchantCode: '', amount: '0.00' }])}>+ Add Payment Split</button>
           {!paymentSplits.length && num(pricingForm.customerTotal, 0) > 0 && <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits([{ _key: `split-${Date.now()}`, merchantName: 'FareTransit LLC', merchantType: 'FARETRANSIT', merchantCode: '', amount: num(pricingForm.customerTotal, 0).toFixed(2) }])}>Use Customer Total as One Split</button>}
@@ -747,9 +745,9 @@ export default function AdminBookingManagementPanel() {
         <div className="abm-body">
           <div className="abm-grid abm-grid--2">
             <label><span>Payment status</span><select value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
-            <label><span>Transaction / reference ID</span><input value={paymentForm.referenceId} onChange={event => setPaymentForm(current => ({ ...current, referenceId: event.target.value }))} /></label>
+            {paymentForm.referenceId && <div className="abm-note">Existing booking-level reference: {paymentForm.referenceId} (retained for historical records)</div>}
           </div>
-          {paymentSplits.map((split, index) => <div className="abm-split-row" key={split._key || index}><PaymentMerchantSelect split={split} options={paymentMerchantOptions} onSelect={merchant => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: merchant?.name || '', merchantType: merchant?.type || '', merchantCode: merchant?.code || '', logoUrl: merchant?.logoUrl || '', stale: Boolean(merchant?.stale) } : item))} onManualChange={merchantName => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName, merchantType: merchantName.trim() ? 'OTHER' : '', merchantCode: '', logoUrl: '', stale: false } : item))} /><label><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label><button className="abm-button abm-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>)}
+          {paymentSplits.map((split, index) => <div className="abm-split-row" key={split._key || index}><PaymentMerchantSelect split={split} options={paymentMerchantOptions} onSelect={merchant => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: merchant?.name || '', merchantType: merchant?.type || '', merchantCode: merchant?.code || '', logoUrl: merchant?.logoUrl || '', stale: Boolean(merchant?.stale) } : item))} onManualChange={merchantName => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName, merchantType: merchantName.trim() ? 'OTHER' : '', merchantCode: '', logoUrl: '', stale: false } : item))} /><label><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label><label className="abm-split-reference"><span>Transaction / reference ID (optional)</span><input type="text" maxLength={100} autoComplete="off" placeholder="Enter transaction reference" value={split.transactionReference || ''} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, transactionReference: event.target.value } : item))} /></label><button className="abm-button abm-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>)}
           <div className="abm-note">Split total: {money(paymentSplits.reduce((sum, split) => sum + num(split.amount, 0), 0), pricingForm.currency)} · Booking total: {money(pricingForm.customerTotal, pricingForm.currency)}</div>
           {stalePaymentSplits.length > 0 && <div className="abm-message abm-message--warning">⚠ The itinerary airlines changed after these payment splits were saved. Review {stalePaymentSplits.map(split => split.merchantName).filter(Boolean).join(', ')} before sending authorization. Existing splits were kept unchanged.</div>}
           <SectionMessage state={messages.payment} />
