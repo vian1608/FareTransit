@@ -131,10 +131,10 @@
 .backoffice-shell .backoffice-content :is(.adv2-detail__header,.adv2-editor-section__header,.adv2-editor-section__footer,.adv2-summary-item,.adv2-segment-card,.carws-snapshot,.ew-booking) {background:var(--sig-subtle);border-color:var(--sig-border);color:var(--admin-text);}
 /* Primary, secondary and destructive controls retain their semantic colors. */
 .backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)) {
-  color:#19263a;background:var(--sig-metal);background-size:180% 100%;background-position:100% 0;border:1px solid #b38b4c;border-radius:8px;
+  color:#19263a!important;-webkit-text-fill-color:#19263a!important;background:var(--sig-metal)!important;background-size:180% 100%!important;background-position:100% 0!important;border:1px solid #b38b4c;border-radius:8px;
   box-shadow:0 3px 9px #a5824326;transition:background-position .55s var(--sig-ease),transform .16s var(--sig-ease),box-shadow .2s,opacity .2s;
 }
-.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):hover:not(:disabled):not([aria-disabled="true"]) {background:var(--sig-metal);background-size:180% 100%;background-position:0 0;color:#19263a;transform:translateY(-1px);box-shadow:0 5px 15px #a5824340;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):hover:not(:disabled):not([aria-disabled="true"]) {background-position:0 0!important;color:#19263a!important;-webkit-text-fill-color:#19263a!important;transform:translateY(-1px);box-shadow:0 5px 15px #a5824340;}
 .backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn,.signature-collapse) {background:var(--sig-surface);color:var(--admin-text);border:1px solid var(--sig-border);border-radius:8px;transition:background .2s,border-color .2s,transform .16s;}
 .backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn,.signature-collapse):hover:not(:disabled) {background:var(--sig-subtle);border-color:#b89a64;color:var(--admin-text);}
 .backoffice-shell :is(.backoffice-create,.bo-button,.ops-choice,.ops-setting-card,.adv2-button,.admin-primary-btn,.admin-secondary-btn,.it-primary,.signature-collapse):active:not(:disabled):not([aria-disabled="true"]) {transform:scale(.985);}
@@ -225,3 +225,32 @@
 .backoffice-shell .employee-workspace button:not(.ew-booking):not(:disabled) {background:#17283e;color:#efd39a;}
 @media(max-width:560px) {.backoffice-shell .signature-command-trigger {flex-basis:34px;width:34px;height:36px;}}
 @media print {.backoffice-shell .signature-legacy-content {background:white;color:#111;}.backoffice-shell .signature-command {display:none!important;}}
+
+/* Contrast ownership: a variant always supplies both its background and foreground.
+   Important is intentional on these named admin controls: legacy page styles and
+   inline backgrounds must never override only one half of the color pair. */
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):is(.signature-button-navy,.signature-button-success,.signature-button-payment) {
+  background:var(--signature-action-bg)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border-color:var(--signature-action-border);
+}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-navy {--signature-action-bg:#203b59;--signature-action-border:#38516c;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-navy:hover:not(:disabled):not([aria-disabled="true"]) {--signature-action-bg:#122b45;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-success {--signature-action-bg:#146647;--signature-action-border:#146647;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-success:hover:not(:disabled):not([aria-disabled="true"]) {--signature-action-bg:#0c5137;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-payment {--signature-action-bg:#831e40;--signature-action-border:#831e40;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)).signature-button-payment:hover:not(:disabled):not([aria-disabled="true"]) {--signature-action-bg:#681431;}
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):is(.signature-button-navy,.signature-button-success,.signature-button-payment):hover:not(:disabled):not([aria-disabled="true"]) {color:#fff!important;-webkit-text-fill-color:#fff!important;}
+.backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn) {
+  background:var(--sig-surface)!important;color:var(--admin-text)!important;-webkit-text-fill-color:var(--admin-text)!important;
+}
+.backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn):hover:not(:disabled):not([aria-disabled="true"]) {background:var(--sig-subtle)!important;}
+/* Use a legible disabled color pair rather than fading text into the surface. */
+.backoffice-shell :is(.backoffice-create,.bo-button:not(.secondary):not(.danger):not(.destructive):not(.success):not(.warning),.adv2-button--primary,.admin-primary-btn,.admin-create-booking-btn,.it-primary,.btn-primary):not(:is(.danger,.destructive,.success,.warning,.btn-danger,.btn-success,.btn-warning)):is(:disabled,[aria-disabled="true"]),
+.backoffice-shell :is(.bo-button.secondary,.adv2-button--secondary,.admin-secondary-btn):is(:disabled,[aria-disabled="true"]) {
+  background:#e6e1d7!important;color:#514b40!important;-webkit-text-fill-color:#514b40!important;
+  opacity:1!important;border-color:#c5beb1!important;box-shadow:none!important;cursor:not-allowed;transform:none!important;
+}
+.backoffice-shell .backoffice-content :is(.bo-button,.admin-primary-btn,.admin-secondary-btn,.adv2-button,.it-primary,.admin-create-booking-btn,.btn-primary)>:is(i,svg,span):not(.spinner):not(.badge) {color:inherit;-webkit-text-fill-color:inherit;}
+.backoffice-shell .ft-text-button:not(:disabled) {color:#805d29;}
+.backoffice-shell .ft-text-button:disabled {color:#645f55;opacity:1;}

@@ -143,5 +143,36 @@ for (const required of [
   if (!interactions.includes(required)) fail(`car-rental interaction coverage is missing ${required}`);
 }
 
+
+/* Admin Signature controls must own foreground/background together. Check the
+   endpoints of the metallic gradient and all explicit action color pairs. */
+const signature = read('frontend/src/features/backoffice/SignatureTheme.css');
+const bookingCreate = read('frontend/src/features/admin/pages/AdminCreateBookingPage.js');
+for (const required of [
+  'color:#19263a!important;-webkit-text-fill-color:#19263a!important;background:var(--sig-metal)!important',
+  'background:var(--signature-action-bg)!important',
+  'color:#fff!important;-webkit-text-fill-color:#fff!important',
+  'background:#e6e1d7!important;color:#514b40!important',
+  'signature-button-navy', 'signature-button-success', 'signature-button-payment',
+]) if (!signature.includes(required)) fail('Signature contrast contract missing: ' + required);
+if (/className="admin-primary-btn[^"]*"\s*style=\{\{\s*background\s*:/.test(bookingCreate)) {
+  fail('Flight creation primary controls must use a paired Signature variant instead of an inline background.');
+}
+function luminance(hex) {
+  const channels = hex.match(/[0-9a-f]{2}/gi).map(value => parseInt(value,16)/255)
+    .map(value => value <= .04045 ? value/12.92 : ((value+.055)/1.055)**2.4);
+  return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+}
+for (const [fg,bg] of [
+  ['19263a','b38b4c'],['19263a','e8cd97'],['19263a','c6a064'],
+  ['ffffff','203b59'],['ffffff','122b45'],['ffffff','146647'],['ffffff','0c5137'],
+  ['ffffff','831e40'],['ffffff','681431'],['514b40','e6e1d7'],
+]) {
+  const a = luminance(fg), b = luminance(bg);
+  const ratio = (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  if (ratio < 4.5) fail('Signature button contrast below 4.5:1: ' + fg + ' / ' + bg);
+}
+console.log('Signature primary, semantic and disabled button contrast checks passed.');
+
 console.log(`UI interaction safety audit passed: scanned ${cssFiles.length} frontend stylesheet(s).`);
 console.log('Verified shared phone CTA contrast, CTA hover/focus coverage, reduced-motion handling, and cross-component color isolation.');
