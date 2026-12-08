@@ -830,7 +830,7 @@ export default function AdminCreateBookingPage() {
             {/* ITINERARY CONTROL TOOLBAR: [ Import Itinerary ] [ Information ⓘ ] [ Clear Itinerary ] */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', border: '1px solid #cbd5e1', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setIsImportModalOpen(true)} className="admin-primary-btn" style={{ background: '#8b1236' }}>
+                <button type="button" onClick={() => setIsImportModalOpen(true)} className="admin-primary-btn signature-button-navy">
                   <i className="fas fa-file-import"></i> Import Itinerary
                 </button>
                 <button type="button" onClick={() => setIsGptHelpOpen(true)} aria-label="Itinerary import help" title="Itinerary import help" style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '50%', width: '32px', height: '32px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#1e3a5f', fontSize: '14px' }}>
@@ -1155,8 +1155,8 @@ export default function AdminCreateBookingPage() {
               type="button"
               onClick={() => handleCreateBooking('create_without_payment')}
               disabled={isSubmitting}
-              className="admin-primary-btn"
-              style={{ background: '#059669', padding: '12px', fontWeight: 700, flex: 1, opacity: (isSubmitting && activeSubmissionAction !== 'create_without_payment' ? 0.5 : 1) }}
+              className="admin-primary-btn signature-button-success"
+              style={{ padding: '12px', fontWeight: 700, flex: 1, opacity: (isSubmitting && activeSubmissionAction !== 'create_without_payment' ? 0.5 : 1) }}
             >
               {activeSubmissionAction === 'create_without_payment' ? (
                 <><i className="fas fa-spinner fa-spin" style={{ marginRight: '6px' }}></i>Creating Booking…</>
@@ -1169,8 +1169,8 @@ export default function AdminCreateBookingPage() {
               type="button"
               onClick={() => handleCreateBooking('create_and_send_auth')}
               disabled={isSubmitting}
-              className="admin-primary-btn"
-              style={{ background: '#1e3a5f', padding: '12px', fontWeight: 700, flex: 1, opacity: (isSubmitting && activeSubmissionAction !== 'create_and_send_auth' ? 0.5 : 1) }}
+              className="admin-primary-btn signature-button-navy"
+              style={{ padding: '12px', fontWeight: 700, flex: 1, opacity: (isSubmitting && activeSubmissionAction !== 'create_and_send_auth' ? 0.5 : 1) }}
             >
               {activeSubmissionAction === 'create_and_send_auth' ? (
                 <><i className="fas fa-spinner fa-spin" style={{ marginRight: '6px' }}></i>Phase 1: Creating Booking…</>
@@ -1183,8 +1183,8 @@ export default function AdminCreateBookingPage() {
               type="button"
               onClick={() => handleCreateBooking('create_and_process_payment')}
               disabled={isSubmitting || !billing.paymentToken}
-              className="admin-primary-btn"
-              style={{ background: '#8b1236', padding: '12px', fontWeight: 700, flex: 1, opacity: (!billing.paymentToken || isSubmitting ? 0.5 : 1) }}
+              className="admin-primary-btn signature-button-payment"
+              style={{ padding: '12px', fontWeight: 700, flex: 1, opacity: (!billing.paymentToken || isSubmitting ? 0.5 : 1) }}
               title={!billing.paymentToken ? 'Payment processing is not configured. Use Create Without Payment or Send Auth.' : 'Create and process payment'}
             >
               {activeSubmissionAction === 'create_and_process_payment' ? (
@@ -1211,7 +1211,7 @@ export default function AdminCreateBookingPage() {
           ) : <div />}
 
           {currentStep < 5 && (
-            <button type="button" onClick={() => goToStep(currentStep + 1)} disabled={isSubmitting} className="admin-primary-btn" style={{ background: '#1e3a5f' }}>
+            <button type="button" onClick={() => goToStep(currentStep + 1)} disabled={isSubmitting} className="admin-primary-btn">
               Continue →
             </button>
           )}
@@ -1394,8 +1394,7 @@ export default function AdminCreateBookingPage() {
                 type="button"
                 onClick={handleParseAndPreviewItinerary}
                 disabled={!selectedTripType}
-                className="admin-primary-btn"
-                style={{ background: '#8b1236', opacity: !selectedTripType ? 0.6 : 1 }}
+                className="admin-primary-btn signature-button-navy"
               >
                 Import and Preview →
               </button>
@@ -1440,7 +1439,7 @@ export default function AdminCreateBookingPage() {
               </button>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button type="button" onClick={() => setIsImportPreviewOpen(false)} className="admin-secondary-btn">Cancel</button>
-                <button type="button" onClick={handleConfirmImportIntoBooking} className="admin-primary-btn" style={{ background: '#8b1236' }}>
+                <button type="button" onClick={handleConfirmImportIntoBooking} className="admin-primary-btn signature-button-navy">
                   Import Into Booking →
                 </button>
               </div>
