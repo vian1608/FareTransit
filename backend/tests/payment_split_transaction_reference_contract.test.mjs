@@ -13,3 +13,16 @@ assert.throws(()=>normalize({transactionReference:123}));
 assert.deepEqual([{transactionReference:'TX-1'},{transactionReference:'TX-2'},{}].map(normalize),['TX-1','TX-2',null]);
 assert.match(source,/Payment split references did not persist/);
 console.log('Optional per-split transaction reference contract: PASS');
+
+const carrySource = source.match(/function carrySplitReferences\(input, formatted, previous\) \{[\s\S]*?\n\}/)?.[0];
+assert.ok(carrySource);
+const carry = new Function(carrySource + ';return carrySplitReferences;')();
+const existing = [{merchant_name:'Merchant',amount:100,currency:'USD',transaction_reference:'REF-1'}];
+const formatted = [{merchant_name:'Merchant',amount:100,currency:'USD',transaction_reference:null}];
+carry([{merchantName:'Merchant',amount:100}],formatted,existing);
+assert.equal(formatted[0].transaction_reference,'REF-1');
+const cleared = [{...formatted[0],transaction_reference:null}];
+carry([{transactionReference:null}],cleared,existing);
+assert.equal(cleared[0].transaction_reference,null);
+assert.throws(()=>carry([{}],[{merchant_name:'Other',amount:100,currency:'USD'}],existing));
+console.log('Legacy split update reference preservation: PASS');

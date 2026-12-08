@@ -34,6 +34,32 @@ function splitTransactionReference(split = {}) {
   }
   return raw.trim() || null;
 }
+
+function carrySplitReferences(input, formatted, previous) {
+  const hasReference = row => Object.prototype.hasOwnProperty.call(row, 'transaction_reference') || Object.prototype.hasOwnProperty.call(row, 'transactionReference');
+  if (input.every(hasReference)) return;
+  const signature = row => JSON.stringify([
+    String(row.merchant_name || row.merchantName || '').trim().toLowerCase(),
+    Math.round(Number(row.amount) * 100),
+    String(row.currency || 'USD').toUpperCase()
+  ]);
+  const existing = previous.filter(row => row.transaction_reference);
+  const matched = new Set();
+  formatted.forEach((row, index) => {
+    const key = signature(row);
+    const candidates = existing.filter(old => signature(old) === key);
+    if (candidates.length === 1 && formatted.filter(other => signature(other) === key).length === 1) {
+      matched.add(candidates[0]);
+      if (!hasReference(input[index])) row.transaction_reference = candidates[0].transaction_reference;
+    }
+  });
+  if (existing.some(row => !matched.has(row))) {
+    const error = new Error('Existing transaction references need review. Edit and save the splits in the Payment & Splits section.');
+    error.status = 409;
+    throw error;
+  }
+}
+
 function redactSplitReferences(splits = []) {
   return splits.map(({ transactionReference, transaction_reference, ...split }) => ({ ...split, ...(transactionReference || transaction_reference ? { transaction_reference: '••••' } : {}) }));
 }
@@ -2253,6 +2279,9 @@ export const bookingRepository = {
         };
       });
 
+      const previousSplits = await bookingRepository.getPaymentSplitsWithReferences(realId);
+      if (!formatted.length && previousSplits.some(row => row.transaction_reference)) throw new Error('Use Payment & Splits to review existing transaction references.');
+      carrySplitReferences(splits || [], formatted, previousSplits);
       // Cache in memory store under BOTH keys (UUID and Confirmation Code)
       splitsMemoryStore.set(realId, formatted);
       if (refCode && refCode !== realId) {
@@ -2286,6 +2315,7 @@ export const bookingRepository = {
       return formatted;
     } catch (e) {
       logger.warn(`savePaymentSplits notice: ${e.message}`);
+      if (e.status === 409) throw e;
       return [];
     }
   },
@@ -2318,10 +2348,10 @@ export const bookingRepository = {
       }
 
       const inMemReal = splitsMemoryStore.get(realId);
-      if (inMemReal && inMemReal.length > 0) return inMemReal;
+      if (inMemReal && inMemReal.length > 0) return inMemReal.map(({ transaction_reference, ...row }) => row);
 
       const inMemRef = splitsMemoryStore.get(refCode);
-      if (inMemRef && inMemRef.length > 0) return inMemRef;
+      if (inMemRef && inMemRef.length > 0) return inMemRef.map(({ transaction_reference, ...row }) => row);
 
       const { data } = await supabase
         .from('payment_authorization_splits')
@@ -2334,14 +2364,14 @@ export const bookingRepository = {
         if (refCode && refCode !== realId) {
           splitsMemoryStore.set(refCode, data);
         }
-        return data;
+        return data.map(({ transaction_reference, ...row }) => row);
       }
     } catch (e) {
       /* non-blocking fallback */
     }
 
     const fallbackReal = splitsMemoryStore.get(bookingIdInput);
-    return fallbackReal || [];
+    return (fallbackReal || []).map(({ transaction_reference, ...row }) => row);
   },
 
   getFlightsCount: async (bookingId) => {
@@ -2472,6 +2502,7 @@ export const bookingRepository = {
     const originalSplitResult = await supabase.from('payment_authorization_splits').select('*').eq('booking_id', realId).order('display_order', { ascending: true });
     if (originalSplitResult.error) throw new Error('Unable to load existing payment splits before saving.');
     const originalSplits = originalSplitResult.data || [];
+    const previousReferences = originalSplits.length ? originalSplits : await bookingRepository.getPaymentSplitsWithReferences(realId);
 
     let originalAuthRecord = null;
     try {
@@ -2601,6 +2632,7 @@ export const bookingRepository = {
         };
       });
 
+      carrySplitReferences(splitsInput, formattedSplits, previousReferences);
       if (currencies.size > 1) {
         throw new Error('Mixed currencies within one booking payment split are not allowed.');
       }
@@ -2629,6 +2661,7 @@ export const bookingRepository = {
       if (delSplitsErr) {
         const isSchemaMiss = delSplitsErr.message?.includes('schema cache') || delSplitsErr.message?.includes('not found');
         if (isSchemaMiss) {
+          if (previousReferences.some(row => row.transaction_reference) || formattedSplits.some(row => row.transaction_reference)) throw new Error('Payment split reference storage is unavailable.');
           logger.warn(`[Transaction] payment_authorization_splits table not in schema cache; splits stored in memory only.`);
           splitsTableAvailable = false;
         } else {
@@ -2638,6 +2671,7 @@ export const bookingRepository = {
       // 6. Log Rows affected (deleted splits)
       logger.info(`[Transaction] 6. Rows affected (deleted splits): ${delSplitsData?.length || 0}`);
 
+      if (!splitsTableAvailable && formattedSplits.some(row => row.transaction_reference)) throw new Error('Unable to persist payment split references.');
       if (splitsTableAvailable && formattedSplits.length > 0) {
         logger.info(`[Transaction] 5. Inserting ${formattedSplits.length} payment split rows`);
         const { data: insSplitsData, error: insSplitsErr } = await supabase

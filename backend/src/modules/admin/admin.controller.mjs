@@ -675,7 +675,8 @@ export const adminController = {
           customer_price: authorizedAmount,
           total_amount: authorizedAmount,
           authorized_amount: authorizedAmount,
-          payment_splits: paymentSplits
+          payment_splits: paymentSplits,
+          paymentSplits
         },
         paymentAuthorization: {
           authorizedAmount,
