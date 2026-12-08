@@ -71,3 +71,10 @@ if (failures.length) {
 }
 
 console.log('Admin architecture verification passed: six primary destinations, customer service tools, unified booking/payment/settings hubs, legacy redirects, safe login handoff and FareTransit-only branding.');
+
+// Serial cells must be present in both booking lists, and expanded rows span all columns.
+const bookingPages = read(pagesFile);
+if ((bookingPages.match(/className="ops-booking-serial" aria-label="Serial number"/g) || []).length !== 2 || (bookingPages.match(/className="ops-booking-serial">\{index \+ 1\}/g) || []).length !== 2 || !bookingPages.includes('colSpan={8}><div className="tr-booking-reveal">')) {
+  throw new Error('Booking serial number columns or expanded row alignment are missing.');
+}
+console.log('Booking serial number column audit passed.');
