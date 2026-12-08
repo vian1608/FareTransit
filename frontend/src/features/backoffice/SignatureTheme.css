@@ -254,3 +254,10 @@
 .backoffice-shell .backoffice-content :is(.bo-button,.admin-primary-btn,.admin-secondary-btn,.adv2-button,.it-primary,.admin-create-booking-btn,.btn-primary)>:is(i,svg,span):not(.spinner):not(.badge) {color:inherit;-webkit-text-fill-color:inherit;}
 .backoffice-shell .ft-text-button:not(:disabled) {color:#805d29;}
 .backoffice-shell .ft-text-button:disabled {color:#645f55;opacity:1;}
+
+/* Compact serial numbers in the dashboard and unified bookings tables. */
+.backoffice-shell .backoffice-content .ops-table .ops-booking-serial {
+  width: 1%; min-width: 44px; text-align: center; white-space: nowrap;
+  padding-inline: 10px; font-variant-numeric: tabular-nums;
+  color: var(--sig-muted); font-weight: 650;
+}
