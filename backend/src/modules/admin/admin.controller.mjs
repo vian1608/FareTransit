@@ -664,7 +664,7 @@ export const adminController = {
         0
       );
 
-      const paymentSplits = completeBooking.paymentSplits || completeBooking.payment_splits || [];
+      const paymentSplits = await bookingRepository.getPaymentSplitsWithReferences(completeBooking.id);
 
       return res.json({
         success: true,

@@ -292,7 +292,7 @@
 
 .abm-split-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) auto;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, 1fr) auto;
   gap: 10px;
   align-items: start;
   margin-top: 12px;
@@ -612,3 +612,9 @@
     margin-top: 0;
   }
 }
+
+@media (min-width: 761px) and (max-width: 1150px) {
+  .abm-split-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .abm-split-row > .abm-button--danger { justify-self: end; }
+}
+.abm-split-reference { min-width: 0; }

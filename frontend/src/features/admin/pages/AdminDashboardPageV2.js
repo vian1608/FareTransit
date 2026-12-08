@@ -248,7 +248,8 @@ function AdminDashboardPageV2() {
     setPaymentSplits((booking.payment_splits || booking.paymentSplits || []).map((split, index) => ({
       _key: split.id || `split-${Date.now()}-${index}`,
       merchantName: split.merchant_name || split.merchantName || '',
-      amount: String(split.amount ?? '')
+      amount: String(split.amount ?? ''),
+      transactionReference: String(split.transaction_reference ?? split.transactionReference ?? '')
     })));
     setBillingForm({
       cardholderName: bd.cardholderName || bd.cardholder_name || booking.passenger_name || '',
@@ -495,7 +496,8 @@ function AdminDashboardPageV2() {
     }
     const normalizedSplits = paymentSplits.map(split => ({
       merchantName: split.merchantName.trim(),
-      amount: num(split.amount, NaN)
+      amount: num(split.amount, NaN),
+        transactionReference: String(split.transactionReference || '').trim() || null
     }));
     if (normalizedSplits.some(split => !split.merchantName || !Number.isFinite(split.amount) || split.amount <= 0)) {
       setMessage('payment', 'error', 'Every split needs a merchant name and an amount greater than zero.');
@@ -507,15 +509,11 @@ function AdminDashboardPageV2() {
       setMessage('payment', 'error', `Payment splits total ${money(splitTotal)} but the booking total is ${money(bookingTotal)}.`);
       return;
     }
-    if (paymentForm.paymentStatus === 'PAID' && !paymentForm.referenceId.trim()) {
-      setMessage('payment', 'error', 'A transaction/reference ID is required before marking a payment PAID.');
-      return;
-    }
+
     try {
       await saveAndRefresh('payment', () => adminAPI.patchPaymentAuthorization(selectedBooking.id, {
         splits: normalizedSplits,
         paymentState: paymentForm.paymentStatus,
-        referenceId: paymentForm.referenceId.trim() || null,
         paidAmount: paymentForm.paymentStatus === 'PAID' ? bookingTotal : null,
         bookingVersion: selectedBooking.updated_at,
         reason: 'Admin dashboard payment update'
@@ -981,14 +979,14 @@ function AdminDashboardPageV2() {
                         <div className="adv2-editor-section__body">
                           <div className="adv2-grid adv2-grid--2">
                             <label className="adv2-field"><span>Payment status</span><select value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
-                            <label className="adv2-field"><span>Transaction / reference ID</span><input value={paymentForm.referenceId} onChange={event => setPaymentForm(current => ({ ...current, referenceId: event.target.value }))} /></label>
+                            {paymentForm.referenceId && <div className="adv2-note">Existing booking-level reference: {paymentForm.referenceId} (retained for historical records)</div>}
                           </div>
                           <div className="adv2-segment-list">
                             {paymentSplits.map((split, index) => (
-                              <div className="adv2-grid adv2-grid--3" key={split._key || index}>
+                              <div className="adv2-grid adv2-grid--4" key={split._key || index}>
                                 <label className="adv2-field"><span>Merchant</span><input value={split.merchantName} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: event.target.value } : item))} /></label>
                                 <label className="adv2-field"><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label>
-                                <div className="adv2-row" style={{ alignItems: 'end' }}><button className="adv2-button adv2-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>
+                                <label className="adv2-field"><span>Transaction / reference ID (optional)</span><input type="text" maxLength={100} autoComplete="off" placeholder="Enter transaction reference" value={split.transactionReference || ''} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, transactionReference: event.target.value } : item))} /></label><div className="adv2-row" style={{ alignItems: 'end' }}><button className="adv2-button adv2-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>
                               </div>
                             ))}
                           </div>

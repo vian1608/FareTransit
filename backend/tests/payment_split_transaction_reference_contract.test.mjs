@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const source = fs.readFileSync(new URL('../src/modules/bookings/booking.repository.mjs', import.meta.url), 'utf8');
+const helper = source.match(/function splitTransactionReference\(split = \{\}\) \{[\s\S]*?\n\}/)?.[0];
+assert.ok(helper);
+const normalize = new Function(helper + ';return splitTransactionReference;')();
+assert.equal(normalize({}),null);
+assert.equal(normalize({transactionReference:'  '}),null);
+assert.equal(normalize({transactionReference:'000123'}),'000123');
+assert.equal(normalize({transaction_reference:'TXN-2'}),'TXN-2');
+assert.throws(()=>normalize({transactionReference:'x'.repeat(101)}));
+assert.throws(()=>normalize({transactionReference:123}));
+assert.deepEqual([{transactionReference:'TX-1'},{transactionReference:'TX-2'},{}].map(normalize),['TX-1','TX-2',null]);
+assert.match(source,/Payment split references did not persist/);
+console.log('Optional per-split transaction reference contract: PASS');
