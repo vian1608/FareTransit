@@ -26,6 +26,7 @@ export function suggestReservationGroups(context){
 }
 export function validateReservationGroups(raw,context,{issued=false}={}){
  if(!Array.isArray(raw)||raw.length<1||raw.length>30)throw new Error('Enter between 1 and 30 airline reservations.');
+ if(!context.segments.length||!context.passengers.length||context.segments.some(s=>!uuid.test(s.id||'')||!['flight','segment'].includes(s.source))||context.passengers.some(p=>!uuid.test(p.id||''))||new Set(context.segments.map(s=>s.id)).size!==context.segments.length||new Set(context.passengers.map(p=>p.id)).size!==context.passengers.length)throw new Error('Reservation associations require unique saved flight and passenger identities.');
  const sources=new Map(context.segments.map(s=>[s.id,s]));
  const travellers=new Set(context.passengers.map(p=>p.id));
  const used=new Set(),numbers=new Set();
