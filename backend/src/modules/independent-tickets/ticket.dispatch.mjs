@@ -28,6 +28,13 @@ async function finish(job,patch){
 }
 async function processJob(job){
  const p=job.payload;
+ if(p.delivery_action==='resend'){
+  const t=await supabase.from('independent_tickets').select('revision,source_booking_id').eq('id',job.ticket_id).maybeSingle();
+  const b=t.data?.source_booking_id?await supabase.from('bookings').select('status,deleted_at').eq('id',t.data.source_booking_id).maybeSingle():null;
+  if(t.error||!t.data||t.data.revision!==p.validated_revision||(b&&(b.error||!b.data||b.data.deleted_at||['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED'].includes(String(b.data.status||'').trim().toUpperCase())))){
+   await finish(job,{status:'failed',retry_safe:false,last_error:'Booking or ticket changed before resend; review the current verified ticket'});return;
+  }
+ }
  let pdf;
  try{pdf=await archivedPdf(job);}catch{
   await finish(job,{status:'failed',retry_safe:true,last_error:'PDF could not be generated or archived; no email was attempted'});
