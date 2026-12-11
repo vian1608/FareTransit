@@ -954,3 +954,108 @@ html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
     border-color: var(--ft-border);
   }
 }
+
+
+/* Contact layout: continuous canvas, compact equal-height contact methods
+   and a balanced business-details/payment composition. */
+@layer ft-contact-layout {
+  html[data-ft-theme] .info-page:has(.contact-modern) .info-hero {
+    background: var(--ft-bg) !important;
+    border-bottom: 0 !important;
+  }
+  html[data-ft-theme] .contact-modern {
+    padding-top: 24px;
+    gap: 16px;
+  }
+  html[data-ft-theme] .contact-modern__heading {
+    align-items: center;
+    gap: 24px;
+  }
+  html[data-ft-theme] .contact-modern__heading h2 {
+    color: var(--ft-ink) !important;
+    font: 750 clamp(23px,3vw,30px)/1.2 var(--ft-display);
+  }
+  html[data-ft-theme] .contact-modern__heading p {
+    color: var(--ft-ink-2) !important;
+    line-height: 1.55;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card {
+    min-height: 0;
+    padding: 18px;
+    border-radius: var(--ft-radius-lg) !important;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card > a {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card__label {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card__icon {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card {
+    grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
+    padding: 18px;
+    gap: 16px;
+    align-items: stretch;
+    border-radius: var(--ft-radius-lg) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card h2 {
+    margin: 4px 0 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-list {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+    gap: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-detail {
+    min-width: 0;
+    padding: 14px;
+    border-radius: var(--ft-radius) !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-detail span {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card {
+    justify-content: flex-start;
+    padding: 16px;
+    border-radius: var(--ft-radius) !important;
+    min-width: 0;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card > i {
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card p {
+    margin-bottom: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card a {
+    margin-top: auto;
+    max-width: 100%;
+  }
+  @media (max-width: 980px) {
+    html[data-ft-theme] .contact-modern .contact-business-card {grid-template-columns: minmax(0,1fr);}
+  }
+  @media (max-width: 700px) {
+    html[data-ft-theme] .contact-modern {padding-top: 16px;}
+    html[data-ft-theme] .contact-modern .contact-business-list {grid-template-columns: minmax(0,1fr);}
+    html[data-ft-theme] .contact-modern .contact-business-card {padding: 14px;}
+  }
+}

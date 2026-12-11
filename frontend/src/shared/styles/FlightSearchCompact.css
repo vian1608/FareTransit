@@ -73,17 +73,37 @@
 }
 
 
-/* Travel Risk spacing: separate the flight search card from the hero rather
-   than overlapping the photograph. Keep the existing compact card layout. */
+/* Shared flight/hotel hero composition. The hero reserves the overlap
+   plus control clearance so that the search card cannot cover its arrows. */
 @layer ft-flight-hero-spacing {
-  html[data-ft-theme] .flights-page #inquiry {
-    margin-top: 0 !important;
-    padding-top: 16px !important;
+  html[data-ft-theme] .flights-page .hero-slider__ui {
+    height: auto !important;
+    max-height: none !important;
+    padding-bottom: calc(var(--ft-search-hero-overlap) + var(--ft-search-hero-control-gap)) !important;
   }
-  @media (max-width: 760px) {
-    html[data-ft-theme] .flights-page #inquiry {
-      padding-top: 12px !important;
-    }
+  html[data-ft-theme] .flights-page .hero-slider__main {
+    flex: 1 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  html[data-ft-theme] .flights-page .hero-slider__content-wrapper {
+    flex: 1 0 auto !important;
+    min-height: 0 !important;
+  }
+  html[data-ft-theme] .flights-page .hero-slider__controls {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    flex: 0 0 auto !important;
+    align-self: flex-start;
+    margin: 8px 0 0 !important;
+    min-height: 40px;
+  }
+  html[data-ft-theme] .flights-page #inquiry {
+    margin-top: calc(-1 * var(--ft-search-hero-overlap)) !important;
+    padding-top: 0 !important;
+    background: transparent !important;
   }
 }
 

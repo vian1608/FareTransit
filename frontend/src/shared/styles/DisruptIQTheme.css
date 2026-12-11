@@ -665,3 +665,16 @@ html[data-ft-theme="light"] {
     border-block: 0 !important;
   }
 }
+
+
+/* Shared hero/search composition tokens, consumed by flight and hotel pages. */
+html[data-ft-theme] {
+  --ft-search-hero-overlap: 48px;
+  --ft-search-hero-control-gap: 16px;
+}
+@media (max-width: 760px) {
+  html[data-ft-theme] {
+    --ft-search-hero-overlap: 28px;
+    --ft-search-hero-control-gap: 12px;
+  }
+}

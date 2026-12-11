@@ -438,8 +438,8 @@
    on either side of the opaque search card. */
 @layer ft-hotel-landing {
   html[data-ft-theme] .hotel-page {
-    --hotel-hero-overlap: 48px;
-    --hotel-hero-control-gap: 16px;
+    --hotel-hero-overlap: var(--ft-search-hero-overlap);
+    --hotel-hero-control-gap: var(--ft-search-hero-control-gap);
   }
   html[data-ft-theme] .hotel-page .hero-slider__ui {
     height: auto !important;
@@ -568,10 +568,6 @@
     line-height:1;
   }
   @media(max-width:760px) {
-    html[data-ft-theme] .hotel-page {
-      --hotel-hero-overlap: 28px;
-      --hotel-hero-control-gap: 12px;
-    }
     html[data-ft-theme] .hotel-page .product-search-card {padding:14px !important;}
     html[data-ft-theme] .hotel-page .product-search-card__support {padding-top:8px;}
     html[data-ft-theme] .hotel-page .hotel-modal {padding:16px;}
