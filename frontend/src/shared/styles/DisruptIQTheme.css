@@ -287,38 +287,266 @@ html[data-ft-theme] .footer :is(.footer-bottom,.footer-section--collapsible) {bo
 @media(max-width:768px){html[data-ft-theme] .hero-slider__ui{padding:12px 16px 8px!important;}html[data-ft-theme] .travel-home-hero{padding-top:18px!important;}html[data-ft-theme] .airport-autocomplete-container .autocomplete-input{font-size:16px!important;}html[data-ft-theme] .traveldate-popover .traveldate-day{height:34px!important;}}
 @media(prefers-reduced-motion:reduce){html[data-ft-theme] :is(.autocomplete-suggestions-list,.traveldate-popover){animation:none!important;}}
 
-/* Public corner contract: match the header navigation's square geometry.
-   Important declarations in this layer take precedence over unlayered legacy
-   important radius rules, including page-specific styles. Preserve circular
-   functional indicators, native selection controls and vector graphics. */
-html[data-ft-corners="square"] {
-  --ft-corner-radius: 0px;
-  --ft-radius-sm: var(--ft-corner-radius);
-  --ft-radius: var(--ft-corner-radius);
-  --ft-radius-lg: var(--ft-corner-radius);
-  --tfs-radius-sm: var(--ft-corner-radius);
-  --tfs-radius-md: var(--ft-corner-radius);
-  --tfs-radius-lg: var(--ft-corner-radius);
-  --tfs-radius-xl: var(--ft-corner-radius);
+/* Travel Risk / DisruptIQ corner contract, copied from static/styles.css:
+   12px card, 10px place/popover, 7px compact control; 9px primary CTA,
+   5px segmented choice, 6px calendar cell, 4px code tag.
+   No universal reset: full-bleed regions, joined edges, round indicators
+   and provider widgets retain their intended geometry. Layered declarations
+   win over hardcoded legacy important styles on both themes. */
+html[data-ft-corners="travel-risk"] {
+  --ft-radius-lg: 12px;
+  --ft-radius: 10px;
+  --ft-radius-sm: 7px;
+  --ft-radius-cta: 9px;
+  --ft-radius-segment: 5px;
+  --ft-radius-calendar: 6px;
+  --ft-radius-code: 4px;
+  --tfs-radius-sm: var(--ft-radius-sm);
+  --tfs-radius-md: var(--ft-radius);
+  --tfs-radius-lg: var(--ft-radius-lg);
+  --tfs-radius-xl: var(--ft-radius-lg);
 }
 @layer ft-public-corner-contract {
-  html[data-ft-corners="square"] body,
-  html[data-ft-corners="square"] body :where(*):not(
-    svg, svg *, canvas,
-    input[type="checkbox"], input[type="radio"], input[type="range"],
-    [role="radio"], [role="radio"] *,
-    [role="switch"], [role="switch"] *,
-    [class*="spinner"], [class*="spinner"] *,
-    [class*="avatar"], [class*="avatar"] *,
-    [class*="-dot"], [class*="__dot"],
-    [class*="-radio"], [class*="-radio"] *,
-    [class*="switch-thumb"], [class*="switch-knob"],
-    [class*="toggle-thumb"], [class*="toggle-knob"]
-  ) {
-    border-radius: var(--ft-corner-radius) !important;
+  html[data-ft-corners="travel-risk"] :is(.card,
+    .search-card,
+    .flights-inquiry-card,
+    .product-search-card,
+    .support-inquiry-card,
+    .travel-home-service-card,
+    .travel-home-process-grid article,
+    .booking-form-area,
+    .booking-itinerary-top-panel__inner,
+    .accordion-section,
+    .card-details-box,
+    .billing-address-box,
+    .passenger-card-block,
+    .hotel-modal,
+    .info-support__card,
+    .info-toc__card,
+    .info-section,
+    .info-card,
+    .contact-business-card,
+    .contact-method-card,
+    .flight-card,
+    .car-card,
+    .flight-row-card,
+    .tfs-flight-option,
+    .car-result-card,
+    .hotel-result-card,
+    .route-card,
+    .auth-card,
+    .reservation-details-card,
+    dialog,
+    [role='dialog'],
+    .bookings-main-card,
+    .booking-card-item,
+    .bookings-sidebar-card,
+    .reservation-detail-hero,
+    .reservation-detail-card,
+    .reservation-detail-help,
+    .reservation-detail-state,
+    .auth-card-shell,
+    .auth-info-grid,
+    .auth-flight-card,
+    .auth-fare-card,
+    .confirmation-card--loading,
+    .confirmation-card--error,
+    .compact-assistance-card,
+    .ta-card,
+    .ta-feature,
+    .ta-faq-item,
+    .ta-faq-container,
+    .st-benefit-card,
+    .st-dest-card,
+    .st-form-container,
+    .st-faq-item,
+    .senior-search-card,
+    .car-brand-card,
+    .car-how-card,
+    .car-benefit-card,
+    .car-vehicle-card,
+    .car-conversion-card,
+    .car-faq-item,
+    .rental-checkout-card,
+    .rental-summary-card,
+    .rental-checkout-loading,
+    .rental-checkout-error,
+    .consulting-payment-plan,
+    .consulting-payment-checkout,
+    .secure-payment-card,
+    .ft-baggage-request,
+    .ft-my-baggage__item,
+    .tfs-route-waiter__card,
+    .tfs-flight-search-card,
+    .filters-sidebar,
+    .filter-chip-popover,
+    .hotel-search-form,
+    .hotel-field,
+    .hotel-loading,
+    .hotel-empty,
+    .tfs-filter-strip,
+    .tfs-results-context,
+    .booking-v3-section,
+    .booking-v3-passenger,
+    .booking-v3-subcard,
+    .booking-v3-payment-card,
+    .booking-v3-fare-card,
+    .booking-v3-checkout-summary,
+    .booking-v3-protection-card,
+    .booking-v3-protection-no,
+    .emergency-card,
+    .testimonial-card,
+    .support-call-cta--card,
+    .support-call-cta--inline,
+    [class$='-card'],
+    [class*='-card '],
+    [class$='__card'],
+    [class*='__card '],
+    [class$='-panel'],
+    [class*='-panel '],
+    [class$='-modal'],
+    [class*='-modal '],
+    [class$='-modal-content']) { border-radius: var(--ft-radius-lg) !important; }
+  html[data-ft-corners="travel-risk"] :is(.travel-home-popular-links a,
+    .reservation-detail-item,
+    .reservation-flight-segment,
+    .segment-card,
+    .price-summary-box,
+    .auth-info-grid,
+    .auth-checkbox-container,
+    .secure-payment-summary,
+    .secure-payment-existing-card,
+    .consulting-payment-order-summary,
+    .ft-baggage-passenger,
+    .ft-my-baggage__item,
+    .car-vehicle-callout,
+    .contact-business-detail,
+    .contact-payment-card,
+    .hotel-amenities span,
+    .tfs-flight-option__details,
+    .tfs-flight-segment,
+    .tfs-flight-aggregate-route,
+    .booking-v3-secure-flight-info,
+    .booking-v3-passenger,
+    .booking-v3-subcard,
+    .booking-v3-fare-card,
+    .booking-v3-checkout-summary,
+    .booking-v3-protection-card,
+    .booking-v3-protection-no,
+    .airport-autocomplete-container .autocomplete-input,
+    .autocomplete-suggestions-list,
+    .traveldate-popover,
+    .passenger-popover,
+    .custom-select-dropdown,
+    .custom-select-menu,
+    .filter-chip-popover,
+    .react-datepicker,
+    [class$='-popover'],
+    [class*='-popover '],
+    [class$='-dropdown'],
+    [class*='-dropdown '],
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),
+    textarea,
+    select) { border-radius: var(--ft-radius) !important; }
+  html[data-ft-corners="travel-risk"] :is(button:not([role=radio]):not([role=switch]),
+    input[type=submit],
+    input[type=button],
+    input[type=reset],
+    [role=button],
+    a[class*='-btn'],
+    a[class*='-button'],
+    .info-button,
+    .travel-home-button,
+    .btn-primary,
+    .btn-secondary,
+    .btn-outline-modify,
+    .counter-btn,
+    .passenger-popup-close,
+    .passenger-trigger-btn,
+    .custom-select-trigger,
+    .traveldate-input,
+    .suggestion-item,
+    .nav-toggle,
+    .info-toc a,
+    .contact-method-card__icon,
+    .travel-home-service-card__icon,
+    .hero-trust-badge,
+    .ft-theme-switch,
+    .service-nav,
+    .mobile-service-switcher,
+    .search-tabs-header) { border-radius: var(--ft-radius-sm) !important; }
+  html[data-ft-corners="travel-risk"] :is(.flights-btn--cta,
+    .flights-btn--primary,
+    .btn-primary-search,
+    .product-search-primary,
+    .hotel-search-button,
+    .hotel-request-button,
+    .hotel-load-more,
+    .car-search-submit-btn,
+    .car-deal-btn,
+    .load-more-btn,
+    .tfs-flight-select,
+    .booking-v3-primary,
+    .search-submit-btn,
+    .view-ticket-btn,
+    .auth-submit-btn,
+    .auth-primary-btn,
+    .btn-confirm--primary,
+    .btn-submit-request,
+    .btn-call-specialist,
+    .senior-search-action-row button,
+    .rental-primary-btn,
+    .consulting-payment-submit,
+    .secure-payment-submit,
+    .car-ppc-button--primary,
+    .info-button--primary,
+    .travel-home-button--primary,
+    .search-btn,
+    .emergency-btn,
+    .support-call-cta__action,
+    .ft-my-baggage__state a,
+    .tfs-flight-search-retry) { border-radius: var(--ft-radius-cta) !important; }
+  html[data-ft-corners="travel-risk"] :is(.ft-theme-switch button,
+    .service-nav__item,
+    .mobile-service-switcher__item,
+    .search-tabs-header .tab-btn,
+    .tab-btn,
+    .header .header-nav-link,
+    .st-trip-type-btn,
+    .info-toc a) { border-radius: var(--ft-radius-segment) !important; }
+  html[data-ft-corners="travel-risk"] :is(.traveldate-popover .traveldate-header > button,
+    .traveldate-popover .traveldate-period-button,
+    .traveldate-popover .traveldate-day,
+    .traveldate-popover .traveldate-choice,
+    .custom-select-option) { border-radius: var(--ft-radius-calendar) !important; }
+  html[data-ft-corners="travel-risk"] :is(.suggestion-location strong,
+    .res-field-code) { border-radius: var(--ft-radius-code) !important; }
+  html[data-ft-corners="travel-risk"] :is(.filter-chip,
+    .status-badge--pending,
+    .status-badge--done,
+    .status-badge--paid,
+    .status-badge--failed,
+    .status-badge--info,
+    .reservation-detail-pill,
+    .info-updated-pill,
+    .rental-step-pill) { border-radius: 999px !important; }
+  html[data-ft-corners="travel-risk"] :is(.airport-swap-button,
+    .swap-btn,
+    .hero-slider__dot,
+    .hero-slider__dot--active,
+    .booking-v3-radio,
+    .booking-v3-radio > span,
+    .booking-v3-payment-radio,
+    .booking-v3-payment-radio > span,
+    button[class*='carousel-dot'],
+    button[class*='__dot'],
+    button[class*='-dot']) { border-radius: 50% !important; }
+  @media (max-width: 768px) {
+    html[data-ft-corners="travel-risk"] .header .nav {
+      border-radius: 0 0 var(--ft-radius) var(--ft-radius) !important;
+    }
   }
 }
-
 
 /* Keep search foreground and background colors paired in both themes. The
    legacy #inquiry :has(...) rules use !important and higher specificity;

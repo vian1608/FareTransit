@@ -24,7 +24,7 @@ function Header() {
       delete root.dataset.ftCorners;
     } else {
       root.dataset.ftTheme = uiTheme;
-      root.dataset.ftCorners = 'square';
+      root.dataset.ftCorners = 'travel-risk';
     }
   }, [location.pathname, uiTheme]);
   useEffect(() => {

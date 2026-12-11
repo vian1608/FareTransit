@@ -51,7 +51,7 @@ document.documentElement.dataset.faretransitBuild = 'admin-operations-redesign-2
 const pathname = window.location.pathname;
 // Consistent public corner geometry, including standalone checkout routes.
 if (!/^\/admin(?:\/|$)/.test(pathname)) {
-  document.documentElement.dataset.ftCorners = 'square';
+  document.documentElement.dataset.ftCorners = 'travel-risk';
 }
 const query = new URLSearchParams(window.location.search);
 const crmLeadId = pathname === '/admin/bookings/new' ? query.get('leadId') : null;
