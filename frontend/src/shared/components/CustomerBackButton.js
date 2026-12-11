@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import './CustomerBackButton.css';
 
 const FALLBACK_BY_PATH = [
+  [/^\/car-rental\/airport\/[^/]+\/?$/, '/car-rental/airport'],
+  [/^\/car-rental\/airport\/?$/, '/car-rentals'],
   [/^\/return-flight/, '/search'],
   [/^\/booking(?:\/|$)/, '/search'],
   [/^\/payment/, '/booking'],

@@ -93,3 +93,54 @@
     font-size: 1.8rem;
   }
 }
+
+/* Travel Risk's graphite secondary control treatment (sm-edit / ev-btn).
+   Keep the shared glyph independent of legacy checkout foreground rules. */
+@layer ft-back-control {
+  html[data-ft-theme] :is(.tfs-customer-back,.tfs-legacy-back-modernized) {
+    background: var(--ft-control-gradient) !important;
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-button-border) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    box-shadow: var(--ft-control-shadow) !important;
+    backdrop-filter: none;
+  }
+  html[data-ft-theme] :is(.tfs-customer-back,.tfs-legacy-back-modernized) > .tfs-customer-back__glyph {
+    display: grid !important;
+    place-items: center;
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    opacity: 1 !important;
+    width: 18px;
+    height: 18px;
+    /* CSS chevron, independent of loaded fonts or icon-font availability. */
+    font-size: 0 !important;
+    transform: none;
+  }
+  html[data-ft-theme] .tfs-customer-back__glyph::before {
+    content: '';
+    display: block;
+    width: 9px;
+    height: 9px;
+    border-left: 1.8px solid currentColor;
+    border-bottom: 1.8px solid currentColor;
+    transform: rotate(45deg) translate(1px,-1px);
+  }
+  html[data-ft-theme] :is(.tfs-customer-back,.tfs-legacy-back-modernized):hover {
+    background: var(--ft-control-hover-gradient) !important;
+    border-color: var(--ft-control-hover-border) !important;
+    color: var(--ft-ink) !important;
+    box-shadow: var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] :is(.tfs-customer-back,.tfs-legacy-back-modernized):focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-ft-theme] :is(.tfs-customer-back,.tfs-legacy-back-modernized) {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}
