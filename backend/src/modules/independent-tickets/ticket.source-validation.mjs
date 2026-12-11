@@ -15,7 +15,7 @@ export function validateLinkedBooking(source, draft) {
   if(!source) return ['Original booking is unavailable. Restore it from Trash if applicable, then fetch it again.'];
   const errors=[];
   if(source.reservationGroups?.length||draft.reservationGroups?.length){
-    if(!same(source.reservationGroups||[],draft.reservationGroups||[])||!same(source.passengers.map(p=>p.id),draft.passengers.map(p=>p.id))||!same(source.segments.map(s=>[s.id,s.source]),draft.segments.map(s=>[s.id,s.source])))errors.push('Saved airline reservations or their passenger/flight associations changed. Correct the CRM booking and fetch it again.');
+    if(!same(source.reservationGroups||[],draft.reservationGroups||[])||!same(source.passengers.map(p=>p.id),draft.passengers.map(p=>p.id)))errors.push('Saved airline reservations or their passenger/flight associations changed. Correct the CRM booking and fetch it again.');
   }
   if(!source.customer.email || !same(source.customer,draft.customer)) errors.push('Customer or primary recipient differs from the original booking. Correct the booking and fetch it again.');
   if(!source.passengers.length || source.passengers.length!==draft.passengers.length || source.passengers.some((p,i)=>!p.name||p.name!==draft.passengers[i]?.name)) {
@@ -29,15 +29,35 @@ export function validateLinkedBooking(source, draft) {
     if(!draft.references.some(r=>r.carrier===ref.carrier&&r.pnr===ref.pnr)) errors.push('A saved airline confirmation is missing or changed. Correct the original booking before sending.');
   }
   if(!source.segments.length || source.segments.length!==draft.segments.length) errors.push('Flight segment count differs from the original booking. Correct the booking and fetch it again.');
-  else source.segments.forEach((segment,i)=>{
-    const target=draft.segments[i];
-    if(identityKeys.some(k=>!segment[k])) {
-      errors.push('Original segment '+(i+1)+' is missing core flight identity. Correct the booking and fetch it again.');
-      return;
-    }
-    const changes=segmentKeys.filter(k=>segment[k]&&segment[k]!==target[k]);
-    if(changes.length) errors.push('Segment '+(i+1)+' differs from the original booking ('+changes.join(', ')+'). Correct the booking and fetch it again.');
-  });
+  else {
+    // Legacy flight rows have no reliable insertion sequence. Match each saved
+    // segment to exactly one draft segment by identity and all known facts.
+    // For grouped reservations the stable segment ID and source must also match.
+    const grouped=Boolean(source.reservationGroups?.length||draft.reservationGroups?.length);
+    const matchIdentity=(a,b)=>identityKeys.every(k=>a[k]&&a[k]===b[k])&&(!grouped||(a.id&&a.source&&a.id===b.id&&a.source===b.source));
+    const matchFacts=(a,b)=>matchIdentity(a,b)&&segmentKeys.every(k=>!a[k]||a[k]===b[k]);
+    const candidates=source.segments.map(a=>draft.segments.map((b,j)=>matchFacts(a,b)?j:-1).filter(j=>j>=0));
+    const assigned=Array(draft.segments.length).fill(-1);
+    // Augmenting-path matching handles repeated flight identities with optional
+    // missing fields without allowing one draft row to satisfy two source rows.
+    const assign=(i,seen)=>{
+      for(const j of candidates[i]){
+        if(seen.has(j))continue;
+        seen.add(j);
+        if(assigned[j]===-1||assign(assigned[j],seen)){assigned[j]=i;return true;}
+      }
+      return false;
+    };
+    source.segments.forEach((segment,i)=>{
+      if(identityKeys.some(k=>!segment[k])){
+        errors.push('Original segment '+(i+1)+' is missing core flight identity. Correct the booking and fetch it again.');
+      }else if(!assign(i,new Set())){
+        const possible=draft.segments.find(target=>matchIdentity(segment,target));
+        const changes=possible?segmentKeys.filter(k=>segment[k]&&segment[k]!==possible[k]):[];
+        errors.push('Segment '+(i+1)+' differs from the original booking ('+(changes.length?changes.join(', '):'flight identity, reservation association or duplicate/missing segment')+'). Correct the booking and fetch it again.');
+      }
+    });
+  }
   // Missing PNRs, ticket numbers and optional baggage/date details may be supplied
   // from genuine supplier records in the independent draft. validateTicket checks
   // their format and requires all issued ticket numbers and PNRs for a receipt.

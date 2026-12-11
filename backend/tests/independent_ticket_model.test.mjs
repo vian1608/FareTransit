@@ -364,3 +364,35 @@ test('intentional resend validates explicit request, recipient and current archi
  assert.throws(()=>normalizeResend({...req,reason:' '}));
  assert.throws(()=>normalizeResend({...req,recipient:'x@example.test,y@example.test'}));
 });
+
+test('linked four-flight round trip accepts unordered source rows but rejects changed or duplicate flights',async()=>{
+ const {mapBooking,orderImportedSegments}=await import('../src/modules/independent-tickets/ticket.model.mjs');
+ const {validateLinkedBooking}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const row=(leg,flight,from,to,date,departure,arrival)=>({leg,carrier_code:'B6',flight_number:flight,departure_airport:from,arrival_airport:to,departure_date:date,arrival_date:date,departure_time_str:departure,arrival_time_str:arrival,cabin_class:'Economy'});
+ const a=row('outbound','305','EWR','FLL','2027-01-12','07:30','10:42');
+ const b=row('outbound','41','FLL','MDE','2027-01-12','12:20','15:55');
+ const c=row('return','40','MDE','FLL','2027-02-10','14:25','17:59');
+ const d=row('return','706','FLL','EWR','2027-02-10','20:54','23:49');
+ const source=mapBooking({passenger_name:'Test Passenger',email:'test@example.test',flights:[a,c,b,d]});
+ assert.deepEqual(source.segments.map(x=>x.flight),['305','41','40','706']);
+ const draft=normalizeTicket({...source,verified:true});
+ assert.deepEqual(validateTicket(draft,{sending:true}),[]);
+ const unordered={...source,segments:[source.segments[0],source.segments[2],source.segments[1],source.segments[3]]};
+ assert.deepEqual(validateLinkedBooking(unordered,draft),[]);
+ assert.deepEqual(validateLinkedBooking({...source,segments:[...source.segments].reverse()},draft),[]);
+ for(const key of ['flight','carrier','from','to','departureDate','arrivalDate','departureTime','arrivalTime','direction','cabin']){
+  const wrong={...draft,segments:draft.segments.map((seg,i)=>i===1?{...seg,[key]:'WRONG'}:seg)};
+  assert.ok(validateLinkedBooking(source,wrong).length,'must reject changed '+key);
+ }
+ assert.ok(validateLinkedBooking(source,{...draft,segments:[draft.segments[0],draft.segments[0],draft.segments[2],draft.segments[3]]}).length);
+ assert.ok(validateLinkedBooking(source,{...draft,segments:draft.segments.slice(1)}).length);
+ assert.deepEqual(orderImportedSegments(source.segments).map(x=>x.flight),['305','41','40','706']);
+});
+test('one-to-one matching retains known optional fields for repeated flight identities',async()=>{
+ const {validateLinkedBooking}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const base=normalizeTicket({customer:{email:'test@example.test'},passengers:[{name:'Test Passenger'}],segments:[{carrier:'B6',flight:'41',from:'FLL',to:'MDE',departureDate:'2027-01-12',departureTime:'12:20',arrivalTime:'15:55'}]});
+ const unknown=base.segments[0],known={...unknown,cabin:'Economy'},other={...unknown,cabin:'Business'};
+ const source={...base,segments:[unknown,known]};
+ assert.deepEqual(validateLinkedBooking(source,{...base,segments:[known,other]}),[]);
+ assert.ok(validateLinkedBooking(source,{...base,segments:[other,other]}).length);
+});
