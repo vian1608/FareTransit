@@ -1054,6 +1054,36 @@ html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
     html[data-ft-theme] .contact-modern .contact-business-card {grid-template-columns: minmax(0,1fr);}
   }
   @media (max-width: 700px) {
+    /* Contact-only mobile spacing. Keep the header and hero actions clear
+       of surrounding content, without affecting legal pages or desktop. */
+    html[data-ft-theme] .info-page--contact .info-hero__inner {
+      padding-top: 24px !important;
+      padding-bottom: 32px !important;
+      padding-inline: 20px !important;
+    }
+    html[data-ft-theme] .info-page--contact .info-breadcrumbs {
+      margin-bottom: 24px;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__icon {
+      margin-bottom: 16px;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px !important;
+      margin-top: 24px !important;
+      margin-bottom: 0;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__actions .info-button {
+      min-height: 52px !important;
+      padding: 14px 16px !important;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    html[data-ft-theme] .info-page--contact .contact-payment-card .info-button {
+      margin-top: 8px;
+      min-height: 48px;
+    }
     html[data-ft-theme] .contact-modern {padding-top: 16px;}
     html[data-ft-theme] .contact-modern .contact-business-list {grid-template-columns: minmax(0,1fr);}
     html[data-ft-theme] .contact-modern .contact-business-card {padding: 14px;}
