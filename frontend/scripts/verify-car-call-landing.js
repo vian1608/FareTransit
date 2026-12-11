@@ -35,8 +35,8 @@ if (!prerender.includes('data-paid-call-prerender="true"')) fail('focused paid p
 if (!prerender.includes('Need a Rental Car in the USA?')) fail('paid prerender hero does not match paid-search intent');
 if (!prerender.includes('Call ${SUPPORT_PHONE_DISPLAY}')) fail('paid prerender lacks a visible phone CTA');
 
-if (!phone.includes("SUPPORT_PHONE_TEL = '+18887808855'")) fail('canonical support phone is not +18887808855');
-if (!phone.includes("SUPPORT_PHONE_DISPLAY = '+1 (888) 780-8855'")) fail('display phone is inconsistent');
+if (!phone.includes("SUPPORT_PHONE_TEL = '+18009523332'")) fail('canonical support phone is not +18009523332');
+if (!phone.includes("SUPPORT_PHONE_DISPLAY = '+1 (800) 952-3332'")) fail('display phone is inconsistent');
 if (!page.includes('href={SUPPORT_PHONE_HREF}')) fail('call CTA does not use the shared tel constant');
 if (!page.includes('data-support-phone-text="true"')) fail('Google forwarding-number text marker is missing');
 if (!index.includes('fareTransitReplacePhoneText')) fail('Google forwarding-number DOM-safe replacement is missing');
