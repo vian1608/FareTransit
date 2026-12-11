@@ -26,7 +26,8 @@ const navItems = [
     ...(process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED === 'true' ? [{ title: 'E-Ticket Generator', href: '/admin/customer-service/e-ticket', icon: 'ticket' }] : []),
     { title: 'Travel Reminders', href: '/admin/customer-service/travel-reminders', icon: 'mail' },
     { title: 'Feedback Email', href: '/admin/customer-service/feedback-email', icon: 'mail' },
-    { title: 'Refund Email', href: '/admin/customer-service/refund-email', icon: 'refund' }
+    { title: 'Refund Email', href: '/admin/customer-service/refund-email', icon: 'refund' },
+    { title: 'Manual Email Sender', href: '/admin/customer-service/manual-email', icon: 'mail' }
   ] },
   { label: 'Payments', href: '/admin/payments', icon: 'payments', permissions: ['payments.view','authorization.view'] },
   { label: 'Settings', href: '/admin/settings', icon: 'settings', permissions: ['admin.settings','team.view','admin.integrations'] }
