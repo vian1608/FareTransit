@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useState,useRef} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {useBackOfficeAuth} from '../backoffice/BackOfficeAuthContext';
@@ -70,6 +70,8 @@ export default function TravelRemindersPage(){
  const [params]=useSearchParams();
  const [status,setStatus]=useState(''),[search,setSearch]=useState(params.get('q')||''),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[result,setResult]=useState(null),[metrics,setMetrics]=useState(null),[config,setConfig]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[syncing,setSyncing]=useState(false),[open,setOpen]=useState(null),[notice,setNotice]=useState('');
  const changed=()=>setRefresh(v=>v+1);
+ const initialSync=useRef(false);
+ useEffect(()=>{if(initialSync.current||!hasPermission('*'))return;initialSync.current=true;request('post','/sync',{}).then(()=>setRefresh(v=>v+1)).catch(e=>setError(getApiErrorMessage(e)));},[hasPermission]);
  const ticketId=params.get('ticket');
  useEffect(()=>{if(!ticketId||!hasPermission('*'))return;let active=true;request('get','/sources/direct/'+encodeURIComponent(ticketId)).then(j=>{if(active&&j){setSearch(j.reference);setOpen(j.id);setOffset(0);}}).catch(e=>{if(active)setError(getApiErrorMessage(e));});return()=>{active=false;};},[ticketId,hasPermission]);
  useEffect(()=>{if(!hasPermission('*'))return;let active=true;setLoading(true);setError('');const t=setTimeout(()=>Promise.all([request('get','/journeys',null,{source:'booking',status,search,offset,limit:25}),request('get','/metrics'),request('get','/settings')]).then(([r,m,c])=>{if(active){setResult(r);setMetrics(m);setConfig(c);}}).catch(e=>{if(active)setError(getApiErrorMessage(e));}).finally(()=>{if(active)setLoading(false);}),200);return()=>{active=false;clearTimeout(t);};},[status,search,offset,refresh,hasPermission]);
