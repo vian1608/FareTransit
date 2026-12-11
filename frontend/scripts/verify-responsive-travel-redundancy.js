@@ -43,20 +43,20 @@ if (!mobileSwitcherCss.includes('.mobile-service-switcher {\n  display: none;') 
 if (header.includes('header-mobile-call') || header.includes('SUPPORT_PHONE_HREF')) {
   fail('Header still contains the duplicate mobile Call Now control.');
 }
-if (!productCard.includes('product-search-card__support') || !productCard.includes('primary={primaryCallSupport}')) {
-  fail('Product search pages do not expose a primary inline call-support anchor.');
+if (productCard.includes('<SupportCallCTA') || productCard.includes('product-search-card__support')) {
+  fail('Product search cards must not embed the shared floating call bar.');
 }
-if (!productCss.includes('#inquiry .search-tabs-header .tab-btn:nth-child(2)') || !productCss.includes('grid-row: 3;')) {
-  fail('Flights legacy car tab or mobile below-form support ordering is missing.');
+if (!productCss.includes('#inquiry .search-tabs-header .tab-btn:nth-child(2)')) {
+  fail('Flights legacy car tab must stay hidden.');
 }
 if (!supportCta.includes('data-support-call-inline') || !supportCta.includes('data-support-call-primary')) {
   fail('SupportCallCTA is missing viewport markers.');
 }
-if (!supportLayer.includes('useStickySupportVisibility') || !supportLayer.includes('primaryHasBeenPassed') || !supportLayer.includes('!anyInlineVisible')) {
-  fail('Sticky call CTA is not gated by primary-inline visibility.');
+if (!supportLayer.includes('document.body') || !supportLayer.includes('mode="sticky"') || supportLayer.includes('useStickySupportVisibility') || supportLayer.includes('portalConfigForPath')) {
+  fail('One persistent call bar must be portaled to the viewport, not into forms.');
 }
-if (!supportCss.includes('position: static;') || !supportCss.includes('.support-call-sticky') || !supportCss.includes('right: max(12px, env(safe-area-inset-right));') || !supportCss.includes('bottom: calc(12px + env(safe-area-inset-bottom));') || !supportCss.includes('width: max-content;')) {
-  fail('Responsive flight inline/sticky CTA rules are incomplete.');
+if (!supportCss.includes('position: fixed;') || !supportCss.includes('.support-call-sticky') || !supportCss.includes('right: max(12px, env(safe-area-inset-right));') || !supportCss.includes('bottom: calc(12px + env(safe-area-inset-bottom));') || !supportCss.includes('width: max-content;')) {
+  fail('Persistent bottom-right call bar rules are incomplete.');
 }
 if (carPage.includes('className="car-mobile-cta"') || !carPage.includes('data-support-call-primary')) {
   fail('Car Rentals still has a second fixed mobile CTA or lacks a primary hero CTA marker.');
@@ -99,4 +99,4 @@ if (!index.includes("import './shared/styles/ResponsiveTravelRedundancy.css';"))
 }
 
 console.log('Responsive travel redundancy audit passed.');
-console.log('Verified desktop single navigation, mobile-only travel switching on Flights/Hotels/Car Rentals, viewport-aware call support, and cyclic auto-advancing mobile car vehicle categories with compact synced pagination dots.');
+console.log('Verified desktop single navigation, mobile-only travel switching on Flights/Hotels/Car Rentals, persistent bottom-right call support, and cyclic auto-advancing mobile car vehicle categories with compact synced pagination dots.');

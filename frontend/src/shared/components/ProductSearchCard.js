@@ -1,5 +1,4 @@
 import React from 'react';
-import SupportCallCTA from './SupportCallCTA';
 import './ProductSearchCard.css';
 
 function ProductSearchCard({
@@ -9,7 +8,6 @@ function ProductSearchCard({
   trustIcon = 'fas fa-shield-alt',
   trustText,
   showCallSupport = true,
-  primaryCallSupport = true,
   children,
   className = ''
 }) {
@@ -30,11 +28,6 @@ function ProductSearchCard({
         </div>
       )}
 
-      {showCallSupport && (
-        <div className="product-search-card__support">
-          <SupportCallCTA theme={theme} mode="card" primary={primaryCallSupport} />
-        </div>
-      )}
 
       <div className="product-search-card__body">{children}</div>
     </div>

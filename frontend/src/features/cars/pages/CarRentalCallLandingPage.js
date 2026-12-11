@@ -160,6 +160,17 @@ export default function CarRentalCallLandingPage() {
     trackLandingEvent('landing_page_view', brandKey);
   }, [brandKey, location.pathname]);
 
+  // Retain paid-landing conversion attribution for the shared floating bar.
+  useEffect(() => {
+    const trackSharedCall = (event) => {
+      if (event.target instanceof Element && event.target.closest('.support-call-sticky')) {
+        trackLandingEvent('phone_click', brandKey, { placement: 'mobile-sticky' });
+      }
+    };
+    document.addEventListener('click', trackSharedCall);
+    return () => document.removeEventListener('click', trackSharedCall);
+  }, [brandKey]);
+
   const pageTitle = brand
     ? `${brand.displayName} Car Rental Booking Assistance | FareTransit`
     : 'Car Rental Booking Assistance by Phone | FareTransit';
@@ -366,11 +377,6 @@ export default function CarRentalCallLandingPage() {
         </div>
       </footer>
 
-      <PhoneCallLink className="car-call-sticky" brandKey={brandKey} placement="mobile-sticky">
-        <BrandMark className="car-call-sticky__brand" />
-        <span className="car-call-sticky__copy"><small>Need a rental car?</small><strong>Call <PhoneNumber /></strong></span>
-        <span className="car-call-sticky__button"><i className="fas fa-phone" aria-hidden="true" /> Call Now</span>
-      </PhoneCallLink>
     </div>
   );
 }

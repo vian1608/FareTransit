@@ -7,7 +7,7 @@
   --psc-ink: #1e293b;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   column-gap: 1rem;
   row-gap: 0;
   background: #fff;
@@ -55,15 +55,6 @@
 
 .product-search-card__heading-copy {
   min-width: 0;
-}
-
-.product-search-card__support {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0 0 0.72rem;
 }
 
 .product-search-card__eyebrow {
@@ -300,19 +291,7 @@
     grid-row: 2;
   }
 
-  .product-search-card__support {
-    grid-column: 1;
-    grid-row: 3;
-    justify-content: stretch;
-    padding: 0.85rem 0 0;
-  }
-
-  .product-search-card__support .support-call-cta--card {
-    width: 100%;
-    max-width: none;
-  }
-
-  .product-search-card__trust-note {
+    .product-search-card__trust-note {
     text-align: left;
   }
 

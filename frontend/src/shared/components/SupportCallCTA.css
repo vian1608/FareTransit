@@ -137,74 +137,13 @@
   display: none;
 }
 
-/* Flight homepage still uses a legacy search-card component. The global support
-   layer portals this CTA into the card so it can share the same conversion
-   pattern without touching the flight-search state machine. */
-.flights-inquiry-card {
-  position: relative;
-}
-
-.support-call-cta--flight-search-portal {
-  position: absolute;
-  top: 0.92rem;
-  right: 1.05rem;
-  z-index: 8;
-  width: min(350px, 42%);
-  min-height: 50px;
-}
-
-.support-call-cta--flight-search-portal .support-call-cta__copy small {
-  display: none;
-}
-
-.support-call-cta--flight-search-portal .support-call-cta__icon {
-  width: 36px;
-  height: 36px;
-  flex-basis: 36px;
-}
-
-.support-call-cta--flight-search-portal .support-call-cta__action {
-  min-height: 38px;
-  min-width: 120px;
-}
-
-/* Result-page CTA is intentionally compact: it helps when a customer feels
-   overwhelmed by options but does not compete with filters or selection. */
-.support-call-cta--results-portal {
-  margin-left: auto;
-}
-
-.tfs-results-heading-row:has(.support-call-cta--results-portal),
-.hotel-results-header:has(.support-call-cta--results-portal),
-.car-controls-bar:has(.support-call-cta--results-portal) {
-  flex-wrap: wrap;
-}
-
-/* Checkout/payment support appears within the page at the decision point. The
-   shared layer hides its sticky companion whenever this inline CTA is visible. */
-.support-call-cta--journey-portal {
-  margin-top: 1rem;
-}
-
-.booking-hero-premium__inner > .support-call-cta--journey-portal {
-  margin-left: auto;
-  margin-right: auto;
-  text-align: left;
-}
-
-.consulting-payment-header > .support-call-cta--journey-portal {
-  margin-left: auto;
-  margin-right: auto;
-  text-align: left;
-}
-
-/* Sticky assistance appears only when SupportCallLayer determines that the
-   primary inline phone option has been passed and no inline CTA is visible. */
+/* One persistent viewport-anchored phone support bar. */
 .support-call-sticky {
   position: fixed;
   left: auto;
   right: max(20px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
+  width: min(350px, calc(100% - 40px));
   max-width: calc(100% - 40px);
   z-index: 4600;
   display: inline-flex;
@@ -256,7 +195,7 @@
 }
 
 @media (max-width: 760px) {
-  body:has(.support-call-sticky) .App {
+  body:has(.support-call-sticky) #root {
     padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 
@@ -275,25 +214,6 @@
 
   .support-call-cta--card .support-call-cta__action {
     min-width: 116px;
-  }
-
-  /* On phones the flight-page call option belongs below the form instead of
-     floating over the search header. Because the portal is appended to the
-     search card, static positioning places it naturally after the form. */
-  .support-call-cta--flight-search-portal {
-    position: static;
-    display: flex !important;
-    width: 100%;
-    max-width: none;
-    min-height: 54px;
-    margin-top: 0.9rem;
-  }
-
-  .support-call-cta--results-portal,
-  .support-call-cta--journey-portal {
-    width: 100%;
-    max-width: none;
-    margin: 0.35rem 0 0;
   }
 
   .support-call-sticky {

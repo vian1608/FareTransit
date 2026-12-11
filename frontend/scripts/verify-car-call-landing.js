@@ -51,7 +51,7 @@ for (const param of ['utm_campaign', 'utm_content', 'utm_term', 'gclid', 'gbraid
 
 if (!css.includes('env(safe-area-inset-bottom')) fail('mobile safe-area support is missing');
 if (!css.includes('.car-call-sticky')) fail('mobile sticky call CTA styles are missing');
-if (!page.includes('placement="mobile-sticky"')) fail('mobile sticky CTA is missing from the page');
+if (!page.includes("event.target.closest('.support-call-sticky')") || !page.includes("placement: 'mobile-sticky'")) fail('shared sticky CTA paid-landing attribution is missing');
 if (!page.includes('FareTransit is an independent travel reservation assistance service')) fail('independent-service disclosure is missing');
 if (!brands.includes('is not affiliated with')) fail('brand non-affiliation disclosure is missing');
 if (page.includes('Contact Us')) fail('paid page contains the competing Contact Us CTA');

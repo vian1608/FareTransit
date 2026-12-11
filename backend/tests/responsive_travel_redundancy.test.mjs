@@ -33,9 +33,8 @@ async function run() {
   );
 
   assert.ok(
-    productSearchCard.includes('product-search-card__support') &&
-      productSearchCard.includes('primary={primaryCallSupport}'),
-    'Search pages must expose one identifiable inline phone assistance point'
+    !productSearchCard.includes('<SupportCallCTA') && !productSearchCard.includes('product-search-card__support'),
+    'Search cards must not embed a second call bar'
   );
 
   assert.ok(
@@ -44,11 +43,6 @@ async function run() {
     'The legacy Car Rentals tab inside the Flights card must stay hidden because product navigation belongs in the header'
   );
 
-  assert.ok(
-    productSearchCss.includes('.product-search-card__support') &&
-      productSearchCss.includes('grid-row: 3;'),
-    'On mobile, product support must flow below the search form instead of competing with form controls'
-  );
 
   assert.ok(
     supportCta.includes('data-support-call-inline') &&
@@ -57,23 +51,19 @@ async function run() {
   );
 
   assert.ok(
-    supportLayer.includes('useStickySupportVisibility') &&
-      supportLayer.includes('[data-support-call-inline="true"]') &&
-      supportLayer.includes('[data-support-call-primary="true"]') &&
-      supportLayer.includes('primaryHasBeenPassed') &&
-      supportLayer.includes('!anyInlineVisible'),
-    'Sticky phone assistance must appear only after the primary inline CTA is passed and no inline CTA is visible'
+    supportLayer.includes('document.body') && supportLayer.includes('mode="sticky"') &&
+      !supportLayer.includes('useStickySupportVisibility') && !supportLayer.includes('portalConfigForPath'),
+    'One persistent phone bar belongs at the viewport edge on every public route'
   );
 
   assert.ok(
-    supportCss.includes('.support-call-cta--flight-search-portal') &&
-      supportCss.includes('position: static;') &&
+    supportCss.includes('position: fixed;') &&
       supportCss.includes('.support-call-sticky') &&
       supportCss.includes('left: auto;') &&
       supportCss.includes('right: max(12px, env(safe-area-inset-right));') &&
       supportCss.includes('bottom: calc(12px + env(safe-area-inset-bottom));') &&
       supportCss.includes('width: max-content;'),
-    'Mobile flight support must flow below the form, while sticky support floats in the bottom-right corner'
+    'Support must float at the bottom-right on mobile and desktop'
   );
 
   assert.ok(

@@ -78,9 +78,8 @@
 }
 
 
-/* Theme adaptation belongs to the CTA itself. White call-action foregrounds
-   are retained on a sufficiently dark blue/teal pair in both interaction states. */
-html[data-ft-theme="dark"] .support-call-cta {
+/* Use the same blue/teal action and theme-aware surface on every public page. */
+html[data-ft-theme] .support-call-cta {
   --call-ink: var(--ft-ink);
   --call-accent: #2355b3;
   --call-accent-dark: #105d6c;
@@ -91,20 +90,20 @@ html[data-ft-theme="dark"] .support-call-cta {
   color: var(--ft-ink) !important;
   box-shadow: var(--ft-shadow) !important;
 }
-html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__copy > strong {
+html[data-ft-theme] .support-call-cta > .support-call-cta__copy > strong {
   color: var(--ft-ink) !important;
   -webkit-text-fill-color: var(--ft-ink) !important;
 }
-html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__copy > small {
+html[data-ft-theme] .support-call-cta > .support-call-cta__copy > small {
   color: var(--ft-ink-2) !important;
   -webkit-text-fill-color: var(--ft-ink-2) !important;
 }
-html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__icon {
+html[data-ft-theme] .support-call-cta > .support-call-cta__icon {
   background: var(--call-accent) !important;
 }
-html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__action {
+html[data-ft-theme] .support-call-cta > .support-call-cta__action {
   background: linear-gradient(135deg,var(--call-accent),var(--call-accent-dark)) !important;
 }
-html[data-ft-theme="dark"] .support-call-cta:focus-visible {
+html[data-ft-theme] .support-call-cta:focus-visible {
   outline: 2px solid var(--ft-focus) !important;
 }
