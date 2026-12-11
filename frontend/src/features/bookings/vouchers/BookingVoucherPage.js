@@ -144,7 +144,7 @@ function syncDisplayedTotals(basePricing, appliedVoucher) {
 
   const completeButton = document.querySelector('.amtrak-btn.amtrak-btn--cta.amtrak-btn--full');
   if (completeButton && !/Processing/i.test(completeButton.textContent || '')) {
-    const desired = `🔒 Complete Secure Booking — ${formatUsd(finalPrice)} USD`;
+    const desired = `🔒 Complete Secure Booking - ${formatUsd(finalPrice)} USD`;
     const labelNode = completeButton.querySelector('span') || completeButton;
     setTextIfChanged(labelNode, desired);
   }

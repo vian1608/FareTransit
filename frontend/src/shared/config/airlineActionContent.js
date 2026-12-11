@@ -9,7 +9,7 @@ export const AIRLINE_ACTIONS = {
     callLabel: 'Call Booking Support',
     faqTitle: (name) => `${name} Travel FAQ`,
     faqIntro:
-      'Baggage, change, and cancellation policies for this carrier—plus how our advisors can help.',
+      'Baggage, change, and cancellation policies for this carrier - plus how our advisors can help.',
     serviceType: 'flights',
   },
   changes: {
@@ -22,7 +22,7 @@ export const AIRLINE_ACTIONS = {
     callLabel: 'Call Change Support',
     faqTitle: (name) => `${name} Travel FAQ`,
     faqIntro:
-      'Baggage, change, and cancellation policies for this carrier—plus how our advisors can help.',
+      'Baggage, change, and cancellation policies for this carrier - plus how our advisors can help.',
     serviceType: 'flights',
   },
   cancellation: {
@@ -35,7 +35,7 @@ export const AIRLINE_ACTIONS = {
     callLabel: 'Call Cancellation Support',
     faqTitle: (name) => `${name} Travel FAQ`,
     faqIntro:
-      'Baggage, change, and cancellation policies for this carrier—plus how our advisors can help.',
+      'Baggage, change, and cancellation policies for this carrier - plus how our advisors can help.',
     serviceType: 'flights',
   },
 };

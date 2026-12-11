@@ -207,7 +207,7 @@ function ItineraryCard({ flight, label, labelColor, isTrain }) {
           )}
           <div className="itin-times">
             <span className="itin-time">{depTime}</span>
-            <span className="itin-route-dash">—</span>
+            <span className="itin-route-dash">-</span>
             <span className="itin-time">{arrTime}</span>
           </div>
           <div className="itin-airports">

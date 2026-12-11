@@ -447,8 +447,8 @@ function BookingPageV2({ initialJourneyPayload = null }) {
     );
   }
 
-  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '—');
-  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '—');
+  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '-');
+  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '-');
   const finalDestination = returnFlight ? origin : destination;
   const stepLabels = ['Traveller Details', 'Contact & Assistance', 'Checkout'];
 

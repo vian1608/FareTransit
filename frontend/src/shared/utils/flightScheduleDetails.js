@@ -176,7 +176,7 @@ export function segmentDuration(seg){
 }
 export function segmentDetails(seg){
  const minutes=segmentDuration(seg);
- return [durationLabel(minutes)||'Duration not confirmed',stopLabel(stopCount(seg.stops)),...(resolveArrivalSchedule(seg).inferred?['Arrival date inferred — verify with airline']:[])].join(' · ');
+ return [durationLabel(minutes)||'Duration not confirmed',stopLabel(stopCount(seg.stops)),...(resolveArrivalSchedule(seg).inferred?['Arrival date inferred - verify with airline']:[])].join(' · ');
 }
 export function journeyDetails(segments){
  if(!segments?.length)return '';

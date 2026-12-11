@@ -215,7 +215,7 @@ export default function PaymentBillingStep({
               {processing ? (
                 <><i className="fas fa-circle-notch fa-spin" /> Processing Reservation…</>
               ) : (
-                <><i className="fas fa-lock" aria-hidden="true" /> Complete Secure Booking <span className="booking-v3-submit-price">— ${pricingSummary.total.toFixed(2)} USD</span></>
+                <><i className="fas fa-lock" aria-hidden="true" /> Complete Secure Booking <span className="booking-v3-submit-price">- ${pricingSummary.total.toFixed(2)} USD</span></>
               )}
             </button>
           </div>

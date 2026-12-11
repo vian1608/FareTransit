@@ -13,7 +13,7 @@ const airlinePolicies = {
     baggage:
       'Most Main Cabin fares include one personal item and one carry-on. First checked bag is typically about $35 on domestic routes; additional bags cost more. Mint and Delta One include higher checked allowances. Weight limits usually apply per bag.',
     change:
-      'Classic and Extra fares on U.S., Canada, Puerto Rico, and U.S. Virgin Islands itineraries generally have no change fee—you pay only the fare difference if the new flight costs more. Delta Basic may have change fees by route. All changes must be completed before departure.',
+      'Classic and Extra fares on U.S., Canada, Puerto Rico, and U.S. Virgin Islands itineraries generally have no change fee - you pay only the fare difference if the new flight costs more. Delta Basic may have change fees by route. All changes must be completed before departure.',
     cancel:
       'Non-refundable tickets usually receive an eCredit minus any cancellation fee, not cash. Refundable and Extra fares may refund to original payment. Cancel before departure; no-shows on restricted fares often forfeit remaining value.',
     credits:
@@ -45,7 +45,7 @@ const airlinePolicies = {
     change:
       'No change fees. If the new itinerary costs more, you pay the difference; if it costs less, you may receive travel funds or a partial refund depending on fare type. Changes should be made before departure.',
     cancel:
-      'No cancellation fee on most fares—value is returned as travel funds or refund per fare rules. Cancel before departure to keep funds active. Travel funds can expire; check your confirmation for the expiration date.',
+      'No cancellation fee on most fares - value is returned as travel funds or refund per fare rules. Cancel before departure to keep funds active. Travel funds can expire; check your confirmation for the expiration date.',
     credits:
       'Direct bookings often allow a full refund within 24 hours of purchase on eligible fares. Funds must be used before their stated expiration.',
   },
@@ -71,11 +71,11 @@ const airlinePolicies = {
   },
   frontier: {
     baggage:
-      'Personal item under the seat is included. Carry-on and checked bags are usually paid add-ons. Bundled fares may include bags and seat selection—compare total cost, not base fare alone.',
+      'Personal item under the seat is included. Carry-on and checked bags are usually paid add-ons. Bundled fares may include bags and seat selection - compare total cost, not base fare alone.',
     change:
       'Change fees apply on most fares plus any fare difference. Restricted promotional fares have the tightest rules. All changes must be made before scheduled departure.',
     cancel:
-      'Most fares are non-refundable; you may receive credit minus cancellation fees. Bundled “Works” style fares can have different terms—check your confirmation code category.',
+      'Most fares are non-refundable; you may receive credit minus cancellation fees. Bundled “Works” style fares can have different terms - check your confirmation code category.',
     credits:
       'Credits often expire. Cancel before departure; no-shows typically lose remaining ticket value on discount fares.',
   },
@@ -83,7 +83,7 @@ const airlinePolicies = {
     baggage:
       'Complimentary carry-on and personal item on most fares. Checked bag fees apply on many mainland–Hawaii routes. Neighbor Island flights may use different weight and piece limits.',
     change:
-      'Change fees depend on fare type—mainland, Neighbor Island, and international tickets follow different schedules. Pay fare difference when moving to a higher fare.',
+      'Change fees depend on fare type - mainland, Neighbor Island, and international tickets follow different schedules. Pay fare difference when moving to a higher fare.',
     cancel:
       'Refundable fares may refund to card; restricted fares issue credit minus fees. Inter-island and mainland segments on one record locator share the strictest rule.',
     credits:
@@ -95,9 +95,9 @@ const airlinePolicies = {
     change:
       'Change and cancellation fees apply on most fares, plus fare difference. Complete changes before departure; last-minute airport changes cost more.',
     cancel:
-      'Typically non-refundable; credit minus fees may be issued. Optional trip insurance may cover certain cancel reasons—review your policy certificate.',
+      'Typically non-refundable; credit minus fees may be issued. Optional trip insurance may cover certain cancel reasons - review your policy certificate.',
     credits:
-      'Bundle fares (Best Value style) may include bags and seats—cancellation still follows the underlying fare rules, not just the bundle label.',
+      'Bundle fares (Best Value style) may include bags and seats - cancellation still follows the underlying fare rules, not just the bundle label.',
   },
   'british-airways': {
     baggage:
@@ -131,7 +131,7 @@ const airlinePolicies = {
   },
   klm: {
     baggage:
-      'Most Economy fares allow one cabin bag plus one small accessory (combined weight limit, typically 12 kg total). Checked baggage depends on Light vs Standard vs Flex—Light may exclude checked bags.',
+      'Most Economy fares allow one cabin bag plus one small accessory (combined weight limit, typically 12 kg total). Checked baggage depends on Light vs Standard vs Flex - Light may exclude checked bags.',
     change:
       'Light fares have higher change penalties; Standard and Flex are easier to modify. Fare difference always applies on more expensive replacements.',
     cancel:
@@ -157,11 +157,11 @@ const airlinePolicies = {
     cancel:
       'Saver is often non-refundable with credit minus fees. Cancel before departure. Preclearance flights still follow the same fare penalty rules.',
     credits:
-      '24-hour refund may apply on eligible direct purchases. Return U.S. flights with preclearance require earlier airport arrival—changing dates does not remove that requirement.',
+      '24-hour refund may apply on eligible direct purchases. Return U.S. flights with preclearance require earlier airport arrival - changing dates does not remove that requirement.',
   },
   emirates: {
     baggage:
-      'Many U.S. Economy fares include two checked pieces up to 23 kg each plus standard cabin baggage—confirm your fare code. Premium cabins include higher weight and piece limits.',
+      'Many U.S. Economy fares include two checked pieces up to 23 kg each plus standard cabin baggage - confirm your fare code. Premium cabins include higher weight and piece limits.',
     change:
       'Saver and Special fares have stricter change fees; Flex fares are more flexible. Long-haul rebooking may require fare difference and class availability on connecting flights.',
     cancel:
@@ -171,7 +171,7 @@ const airlinePolicies = {
   },
   'qatar-airways': {
     baggage:
-      'Many U.S. Economy tickets include two checked bags up to 23 kg each plus cabin baggage. Light or promotional fares may reduce allowances—check your ticket category.',
+      'Many U.S. Economy tickets include two checked bags up to 23 kg each plus cabin baggage. Light or promotional fares may reduce allowances - check your ticket category.',
     change:
       'Promotional fares have higher change penalties; unrestricted fares change with fare difference only. Award tickets use Avios or partner rules separately.',
     cancel:
@@ -181,7 +181,7 @@ const airlinePolicies = {
   },
   'singapore-airlines': {
     baggage:
-      'Economy allowances vary by sub-class and route—often 25–30 kg or a two-piece concept on U.S. departures. Premium Economy, Business, and Suites have higher limits.',
+      'Economy allowances vary by sub-class and route - often 25–30 kg or a two-piece concept on U.S. departures. Premium Economy, Business, and Suites have higher limits.',
     change:
       'Value fares incur change fees; Flexible fares often change with fare difference only. KrisFlyer award changes use separate mileage penalties.',
     cancel:
@@ -197,7 +197,7 @@ const airlinePolicies = {
     cancel:
       'Restricted fares are non-refundable with processing fees; flexible fares may refund. Award tickets on Star Alliance partners follow separate rules.',
     credits:
-      'U.S.-issued tickets may allow 24-hour refund on qualifying bookings. Haneda and Narita are not interchangeable—rebooked flights must use a valid Tokyo airport.',
+      'U.S.-issued tickets may allow 24-hour refund on qualifying bookings. Haneda and Narita are not interchangeable - rebooked flights must use a valid Tokyo airport.',
   },
   'cathay-pacific': {
     baggage:

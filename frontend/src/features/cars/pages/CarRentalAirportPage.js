@@ -141,7 +141,7 @@ export default function CarRentalAirportPage() {
         <section className="airport-seo-section" aria-labelledby="vehicle-options-title">
           <div className="container">
             <span className="airport-seo-eyebrow">Rental categories</span>
-            <h2 id="vehicle-options-title">Compare the vehicle category—not a promised exact model</h2>
+            <h2 id="vehicle-options-title">Compare the vehicle category - not a promised exact model</h2>
             <div className="airport-seo-category-grid">
               {['Economy', 'Compact', 'Midsize', 'SUV', 'Premium', 'Minivan'].map((category) => (
                 <div key={category}><i className="fas fa-car" aria-hidden="true" /><strong>{category}</strong><small>Ask about availability for your dates</small></div>

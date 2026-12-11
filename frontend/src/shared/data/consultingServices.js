@@ -42,4 +42,4 @@ export const consultingServices = [
 ];
 
 export const PAYMENT_DISCLAIMER =
-  'FareTransit LLC is an independent flight-search and reservation-assistance service. Service fees cover reservation support and travel assistance—we are not affiliated with or endorsed by individual airlines.';
+  'FareTransit LLC is an independent flight-search and reservation-assistance service. Service fees cover reservation support and travel assistance - we are not affiliated with or endorsed by individual airlines.';

@@ -21,7 +21,7 @@ export function getAirlineFaqs(slug, airlineName, baggage) {
     },
     {
       question: `${airlineName} cancellation policy`,
-      answer: `Refundable fares may return to your original payment method. Non-refundable fares usually become travel credit minus any cancellation fee. Cancel before departure—no-shows on restricted tickets often forfeit all value.`,
+      answer: `Refundable fares may return to your original payment method. Non-refundable fares usually become travel credit minus any cancellation fee. Cancel before departure - no-shows on restricted tickets often forfeit all value.`,
     },
     {
       question: `Refunds, credits, and timing for ${airlineName}`,

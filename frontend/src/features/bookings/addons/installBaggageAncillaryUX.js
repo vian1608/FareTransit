@@ -105,7 +105,7 @@ function renderCheckout(force = false) {
   <div class="ft-baggage-disclosure"><strong>Baggage Request:</strong> Additional baggage is subject to airline availability, fare rules, weight and size restrictions, and applicable airline/supplier fees. Selecting baggage here submits a request only and does not confirm or purchase baggage. After your flight reservation is submitted, we will verify availability and send you the confirmed baggage price. <strong>Baggage is paid separately and will only be added after you approve the price and complete the additional payment.</strong></div>
   <div class="ft-baggage-list">${rows}</div>
   <div class="ft-baggage-summary"><div><span>Requested additional bags</span><strong>${requested}</strong></div><div><span>Amount due now</span><strong>$0.00</strong></div><div><span>Baggage price</span><strong>Pending airline confirmation</strong></div></div>
-  ${requested ? '<p class="ft-baggage-pending">Requested — confirmation pending</p>' : ''}`;
+  ${requested ? '<p class="ft-baggage-pending">Requested - confirmation pending</p>' : ''}`;
   host.querySelectorAll('[data-ft-bag-index]').forEach((select) => select.addEventListener('change', () => updateBag(Number(select.dataset.ftBagIndex), select.dataset.ftBagDirection, select.value)));
 }
 
