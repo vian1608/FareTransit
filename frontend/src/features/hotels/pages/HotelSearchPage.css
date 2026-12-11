@@ -430,3 +430,145 @@
     padding: 20px;
   }
 }
+
+
+/* The hotel landing follows the flight landing's uninterrupted canvas and
+   compact search-card geometry. Keep the hero controls in normal flow. */
+@layer ft-hotel-landing {
+  html[data-ft-theme] .hotel-page .hero-slider__ui {
+    height: auto !important;
+    max-height: none !important;
+    padding-bottom: 16px !important;
+  }
+  html[data-ft-theme] .hotel-page .hero-slider__main {
+    flex: 1 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  html[data-ft-theme] .hotel-page .hero-slider__content-wrapper {
+    flex: 1 0 auto !important;
+    min-height: 0 !important;
+  }
+  html[data-ft-theme] .hotel-page .hero-slider__controls {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    flex: 0 0 auto !important;
+    align-self: flex-start;
+    margin: 8px 0 0 !important;
+    min-height: 40px;
+  }
+  html[data-ft-theme] .hotel-page .hotel-search-section {
+    margin-top: 0 !important;
+    padding-top: 16px !important;
+    padding-bottom: 24px;
+  }
+  html[data-ft-theme] .hotel-page .product-search-card {
+    padding: 18px !important;
+    align-items: start;
+    border-radius: var(--ft-radius-lg) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.product-search-card__heading,.product-search-card__support) {
+    align-items: center;
+    padding-bottom: 8px;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-search-form,.hotel-field) {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  html[data-ft-theme] .hotel-page .hotel-search-grid {
+    gap: 14px;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-field > span,.hotel-booking-grid label) {
+    color: var(--ft-ink-2) !important;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-field input:not([type=checkbox]),.hotel-field select,.hotel-booking-form input,.hotel-booking-form select) {
+    min-height: 46px;
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius) !important;
+    font: 500 14px/1.3 var(--ft-sans);
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-field input,.hotel-booking-form input)::placeholder {
+    color: var(--ft-ink-3) !important;
+    opacity: 1;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-field input,.hotel-field select,.hotel-booking-form input,.hotel-booking-form select):focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px;
+  }
+  html[data-ft-theme] .hotel-page .hotel-field--check input {
+    accent-color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-search-button,.hotel-request-button,.hotel-load-more) {
+    background: var(--ft-cta) !important;
+    color: var(--ft-accent-ink) !important;
+    -webkit-text-fill-color: var(--ft-accent-ink) !important;
+    border-radius: var(--ft-radius-cta,9px) !important;
+    box-shadow: var(--ft-cta-shadow) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-search-button,.hotel-request-button,.hotel-load-more):not(:disabled):hover {
+    filter: brightness(1.05);
+  }
+  html[data-ft-theme] .hotel-page .hotel-results-section {
+    background: var(--ft-bg) !important;
+    color: var(--ft-ink) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-results-header h2,.hotel-result-heading h2,.hotel-modal h2,.hotel-results-header > strong) {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-results-header p,.hotel-description,.hotel-muted,.hotel-rating span,.hotel-price span,.hotel-price small) {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-eyebrow,.hotel-class,.hotel-price strong,.hotel-rating strong) {
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-result-card,.hotel-modal,.hotel-loading,.hotel-empty) {
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-lg) !important;
+    box-shadow: var(--ft-shadow) !important;
+  }
+  html[data-ft-theme] .hotel-page :is(.hotel-result-image,.hotel-amenities span) {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .hotel-page .hotel-image-placeholder {color:var(--ft-ink-3) !important;}
+  html[data-ft-theme] .hotel-page .hotel-result-footer {border-top-color:var(--ft-border) !important;}
+  html[data-ft-theme] .hotel-page .hotel-modal-backdrop {background:rgba(0,0,0,.7) !important;}
+  html[data-ft-theme] .hotel-page .hotel-modal {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+  }
+  html[data-ft-theme] .hotel-page .hotel-modal-close {
+    background:var(--ft-button-bg) !important;
+    color:var(--ft-ink) !important;
+    border:1px solid var(--ft-button-border) !important;
+    border-radius:var(--ft-radius-sm) !important;
+    width:36px;
+    height:36px;
+    line-height:1;
+  }
+  @media(max-width:760px) {
+    html[data-ft-theme] .hotel-page .hotel-search-section {padding-top:12px !important;}
+    html[data-ft-theme] .hotel-page .hero-slider__ui {padding-bottom:12px !important;}
+    html[data-ft-theme] .hotel-page .product-search-card {padding:14px !important;}
+    html[data-ft-theme] .hotel-page .product-search-card__support {padding-top:8px;}
+    html[data-ft-theme] .hotel-page .hotel-modal {padding:16px;}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    html[data-ft-theme] .hotel-page :is(.hotel-search-button,.hotel-request-button,.hotel-load-more) {
+      transition:none !important;
+      transform:none !important;
+    }
+  }
+}

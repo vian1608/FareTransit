@@ -28,7 +28,7 @@ export function passengerManifest(source = []) {
   const groups = [
     {key:'adult',label:'Adults',rows:[]}, {key:'child',label:'Children',rows:[]},
     {key:'lap',label:'Infants on Lap',rows:[]}, {key:'seat',label:'Infants in Seat',rows:[]},
-    {key:'infantUnknown',label:'Infants — seat type not recorded',rows:[]},
+    {key:'infantUnknown',label:'Infants - seat type not recorded',rows:[]},
     {key:'unknown',label:'Category not recorded',rows:[]}
   ];
   rows.forEach((p,index) => {
@@ -46,7 +46,7 @@ export function passengerManifest(source = []) {
 }
 export function manifestText(source) {
   const m=passengerManifest(source);
-  return [m.summary,...(m.total?[m.total+' traveler(s)'+(m.occupiedSeats===null?'': ' · '+m.occupiedSeats+' occupied seat(s)')]:[]),...m.groups.flatMap(g=>[g.label+':',...g.rows.map(p=>'  '+p.name+' — '+p.label)])].join('\n');
+  return [m.summary,...(m.total?[m.total+' traveler(s)'+(m.occupiedSeats===null?'': ' · '+m.occupiedSeats+' occupied seat(s)')]:[]),...m.groups.flatMap(g=>[g.label+':',...g.rows.map(p=>'  '+p.name+' - '+p.label)])].join('\n');
 }
 export function lapInfantError(source) {
   const m=passengerManifest(source);
