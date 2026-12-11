@@ -11,7 +11,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export function renderReminder(j,stage,now=Date.now()){
  const t=templates[stage];if(!t)throw Error('Invalid reminder template');
  const phone=env.supportPhoneDisplay,href=env.supportPhoneHref;
- const safeHref=/^tel:\+?[0-9]+$/.test(href)?href:'tel:+18887808855';
+ const safeHref=/^tel:\+?[0-9]+$/.test(href)?href:'tel:+18009523332';
  const days=daysLeft(j,now);
  const countdown=days===null?'Your upcoming journey':days===0?'Travel today':days===1?'Travel tomorrow':days>1?days+' days until travel':'Your reservation details';
  const name=j.customer_name||'Traveler';

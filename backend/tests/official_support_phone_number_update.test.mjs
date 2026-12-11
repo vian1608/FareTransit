@@ -25,10 +25,10 @@ async function runOfficialSupportPhoneNumberTests() {
   // TEST 1: SHARED CONFIGURATION SOURCE & VALUES
   // ----------------------------------------------------
   console.log('--- TEST 1: SHARED CONFIGURATION SOURCE & VALUES ---');
-  assert.ok(supportContactJs.includes("SUPPORT_PHONE_DISPLAY = '+1 (888) 780-8855'"), 'Display number must be +1 (888) 780-8855');
-  assert.ok(supportContactJs.includes("SUPPORT_PHONE_INTERNATIONAL = '+1 (888) 780-8855'"), 'International number must be +1 (888) 780-8855');
-  assert.ok(supportContactJs.includes("SUPPORT_PHONE_SCHEMA = '+1-888-780-8855'"), 'Schema number must be +1-888-780-8855');
-  assert.ok(supportContactJs.includes("SUPPORT_PHONE_TEL = '+18887808855'"), 'Tel URI number must be +18887808855');
+  assert.ok(supportContactJs.includes("SUPPORT_PHONE_DISPLAY = '+1 (800) 952-3332'"), 'Display number must be +1 (800) 952-3332');
+  assert.ok(supportContactJs.includes("SUPPORT_PHONE_INTERNATIONAL = '+1 (800) 952-3332'"), 'International number must be +1 (800) 952-3332');
+  assert.ok(supportContactJs.includes("SUPPORT_PHONE_SCHEMA = '+1-800-952-3332'"), 'Schema number must be +1-800-952-3332');
+  assert.ok(supportContactJs.includes("SUPPORT_PHONE_TEL = '+18009523332'"), 'Tel URI number must be +18009523332');
   assert.ok(supportContactJs.includes("BUSINESS_CONTACT"), 'BUSINESS_CONTACT object must be exported');
   console.log('✔ TEST 1 PASSED: Shared configuration constants verified.\n');
 
@@ -37,16 +37,16 @@ async function runOfficialSupportPhoneNumberTests() {
   // ----------------------------------------------------
   console.log('--- TEST 2: BACKEND ENVIRONMENT CONFIGURATION ---');
   assert.ok(envMjs.includes('supportPhoneDisplay'), 'env.mjs must contain supportPhoneDisplay getter');
-  assert.ok(envMjs.includes('+1 (888) 780-8855'), 'env.mjs default display number verified');
-  assert.ok(envMjs.includes('tel:+18887808855'), 'env.mjs default tel URI verified');
-  assert.ok(envMjs.includes('+1-888-780-8855'), 'env.mjs default schema number verified');
+  assert.ok(envMjs.includes('+1 (800) 952-3332'), 'env.mjs default display number verified');
+  assert.ok(envMjs.includes('tel:+18009523332'), 'env.mjs default tel URI verified');
+  assert.ok(envMjs.includes('+1-800-952-3332'), 'env.mjs default schema number verified');
   console.log('✔ TEST 2 PASSED: Backend env.mjs getters verified.\n');
 
   // ----------------------------------------------------
   // TEST 3: STRUCTURED DATA (JSON-LD SCHEMA)
   // ----------------------------------------------------
   console.log('--- TEST 3: STRUCTURED DATA (JSON-LD SCHEMA) ---');
-  assert.ok(indexHtml.includes('"telephone": "+1-888-780-8855"'), 'index.html JSON-LD telephone schema must be +1-888-780-8855');
+  assert.ok(indexHtml.includes('"telephone": "+1-800-952-3332"'), 'index.html JSON-LD telephone schema must be +1-800-952-3332');
   console.log('✔ TEST 3 PASSED: JSON-LD telephone schema verified.\n');
 
   // ----------------------------------------------------
@@ -62,8 +62,8 @@ async function runOfficialSupportPhoneNumberTests() {
   // TEST 5: EMAIL TEMPLATES & BACKEND SERVICES
   // ----------------------------------------------------
   console.log('--- TEST 5: EMAIL TEMPLATES & BACKEND SERVICES ---');
-  assert.ok(emailHtml.includes('tel:+18887808855'), 'HTML email template must link to tel:+18887808855');
-  assert.ok(emailHtml.includes('+1 (888) 780-8855'), 'HTML email template must display the approved support number');
+  assert.ok(emailHtml.includes('tel:+18009523332'), 'HTML email template must link to tel:+18009523332');
+  assert.ok(emailHtml.includes('+1 (800) 952-3332'), 'HTML email template must display the approved support number');
   assert.ok(resendServiceMjs.includes('env.supportPhoneDisplay'), 'resend.service.mjs must use env.supportPhoneDisplay');
   assert.ok(passAuthServiceMjs.includes('env.supportPhoneDisplay'), 'passenger-authorization.service.mjs must use env.supportPhoneDisplay');
   console.log('✔ TEST 5 PASSED: Email templates & authorization backend service verified.\n');

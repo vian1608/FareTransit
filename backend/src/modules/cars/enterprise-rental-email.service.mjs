@@ -1,3 +1,4 @@
+import env from '../../config/env.mjs';
 import { Resend } from 'resend';
 import logger from '../../config/logger.mjs';
 
@@ -70,7 +71,7 @@ export async function sendRentalRequestAuthorized(order = {}) {
       <p>FareTransit received your rental request and your card has been <strong>authorized</strong> for ${escapeHtml(money(order.amount, order.currency))}. This is not yet a completed supplier reservation or final capture.</p>
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0">${detailsTable(order)}</div>
       <p>Our reservation team will confirm the Enterprise rental. Once the supplier reservation is confirmed, the authorization will be captured and we will send the final confirmation number.</p>
-      <p style="font-size:13px;color:#64748b">Need help? Call FareTransit at +1 (888) 780-8855. FareTransit is an independent reservation assistance service and is not affiliated with Enterprise Rent-A-Car.</p>
+      <p style="font-size:13px;color:#64748b">Need help? Call FareTransit at ${escapeHtml(env.supportPhoneDisplay)}. FareTransit is an independent reservation assistance service and is not affiliated with Enterprise Rent-A-Car.</p>
     </div>`
   });
 }
@@ -86,7 +87,7 @@ export async function sendRentalConfirmed(order = {}) {
       <p>Your Enterprise supplier reservation has been confirmed and the authorized amount has now been captured.</p>
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0">${detailsTable(order)}</div>
       <p>Please keep both the FareTransit reference and Enterprise confirmation available for pickup.</p>
-      <p style="font-size:13px;color:#64748b">Need help? Call FareTransit at +1 (888) 780-8855. Vehicle make/model is representative of the booked class unless the supplier confirms otherwise.</p>
+      <p style="font-size:13px;color:#64748b">Need help? Call FareTransit at ${escapeHtml(env.supportPhoneDisplay)}. Vehicle make/model is representative of the booked class unless the supplier confirms otherwise.</p>
     </div>`
   });
 }
@@ -102,7 +103,7 @@ export async function sendRentalUnableToConfirm(order = {}) {
       <p>FareTransit was unable to confirm the requested Enterprise rental at the selected availability. The reservation has not been completed.</p>
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0">${detailsTable(order)}</div>
       <p>If a card authorization was placed, our team will release/void the outstanding authorization through the payment gateway as applicable.</p>
-      <p style="font-size:13px;color:#64748b">Need another option? Call FareTransit at +1 (888) 780-8855.</p>
+      <p style="font-size:13px;color:#64748b">Need another option? Call FareTransit at ${escapeHtml(env.supportPhoneDisplay)}.</p>
     </div>`
   });
 }
