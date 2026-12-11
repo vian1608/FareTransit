@@ -20,8 +20,8 @@ test('network graphics, contact number and masked data are included for each sel
  for(const [cardBrand,name] of [['visa','Visa'],['mastercard','Mastercard'],['amex','American Express'],['discover','Discover'],['other','Other card']]){
   const d=normalizeRefundEmail({...input,cardBrand});const t=refundTemplate(d);
   assert.ok(t.text.includes(name+' •••• 0123'));
-  assert.ok(t.html.includes(name));assert.ok(t.html.includes('tel:+18887808855'));
-  assert.ok(t.text.includes('+1 (888) 780-8855'));
+  assert.ok(t.html.includes(name));assert.ok(t.html.includes('tel:+18009523332'));
+  assert.ok(t.text.includes('+1 (800) 952-3332'));
   if(cardBrand!=='other')assert.ok(t.html.includes('/assets/refund-cards/'+cardBrand+'.png'));
   else assert.doesNotMatch(t.html,/\/assets\/refund-cards\//);
  }
