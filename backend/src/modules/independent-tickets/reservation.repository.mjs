@@ -38,3 +38,23 @@ export async function saveReservations(req,res,next){
   return res.json({success:true,data:{...context,revision:data,groups,saved:true}});
  }catch(e){return next(e);}
 }
+
+
+export async function guardLegacyTicketing(req,res,next){
+ try{
+  if(req.path.endsWith('/email-preview')||req.path.endsWith('/email-manual-sent')){
+   const type=String(req.body?.type||req.body?.emailType||req.body?.email_type||'').toLowerCase();
+   if(!type.includes('ticket')&&!type.includes('final'))return next();
+  }
+  const identifier=String(req.params.id||'').trim();
+  if(!identifier)return next();
+  const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const q=supabase.from('bookings').select('id');
+  const {data,error}=await (idPattern.test(identifier)?q.eq('id',identifier):q.eq('confirmation_code',identifier.toUpperCase())).maybeSingle();
+  if(error)throw error;
+  if(!data?.id)return next();
+  const saved=await readReservationRevision(data.id,{optional:true});
+  if(saved)return respond(res,409,'This booking uses airline reservations. Edit the reservation cards and use the E-Ticket Generator to preview and send the complete document.');
+  return next();
+ }catch(e){return next(e);}
+}
