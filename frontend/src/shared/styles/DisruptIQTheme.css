@@ -117,3 +117,122 @@ html[data-ft-theme] :is(.custom-select-option.selected,.custom-select-option:hov
 @keyframes ft-pop-in {from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:768px){html[data-ft-theme] .header .nav{background:var(--ft-surface-2)!important;}html[data-ft-theme] .ft-theme-switch button{padding:5px 7px;}html[data-ft-theme] .ft-theme-switch button span{display:none;}}
 @media(prefers-reduced-motion:reduce){html[data-ft-theme] .ft-theme-switch button,html[data-ft-theme] :is(.passenger-popover,.custom-select-dropdown,.custom-select-menu,.airport-suggestions,.airport-dropdown,.react-datepicker){animation:none;transition:none;}}
+
+/* Component-level migration. These selectors are the real shared React classes;
+   keep the existing form state, portal positioning, validation and route handlers. */
+html[data-ft-theme] :is(.travel-home-page,.travel-home-hero,.travel-home-services,.travel-home-process,.travel-home-popular,.travel-home-support,.hotel-page,.hotel-search-section,.car-rentals-home-page,.car-results-page,.search-results-page,.booking-page-v3) {
+  background:var(--ft-bg)!important;color:var(--ft-ink)!important;
+}
+html[data-ft-theme] .travel-home-hero {padding:28px 0 8px!important;}
+html[data-ft-theme] .travel-home-hero__inner {max-width:1240px!important;}
+html[data-ft-theme] :is(.travel-home-hero h1,.hero-slider__title) {
+  font:750 clamp(28px,4vw,42px)/1.1 var(--ft-display)!important;letter-spacing:-.025em!important;
+  background:var(--ft-hero-grad)!important;background-clip:text!important;-webkit-background-clip:text!important;
+  color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
+}
+html[data-ft-theme] :is(.travel-home-eyebrow,.travel-home-section-eyebrow,.hero-slider__eyebrow,.hotel-eyebrow,.booking-v3-eyebrow) {
+  font-size:11.5px!important;font-weight:600!important;letter-spacing:.08em!important;color:var(--ft-accent)!important;
+}
+html[data-ft-theme] :is(.travel-home-lead,.hero-slider__lead) {font:400 16px/1.55 var(--ft-sans)!important;max-width:64ch;color:var(--ft-ink-2)!important;margin-top:10px!important;}
+html[data-ft-theme] :is(.travel-home-services,.travel-home-process,.travel-home-popular,.travel-home-support) {padding:24px 0!important;}
+html[data-ft-theme] :is(.travel-home-services,.travel-home-process,.travel-home-popular,.travel-home-support) h2 {font-size:17px!important;font-weight:650!important;color:var(--ft-ink)!important;margin-bottom:14px!important;}
+html[data-ft-theme] :is(.travel-home-service-card,.travel-home-process-grid article,.travel-home-popular-links a,.hotel-search-card,.hotel-result-card,.hotel-modal,.car-filter-sidebar,.car-controls-bar,.car-results-summary-bar,.car-edit-search-drawer,.car-loading-state,.car-error-state,.car-empty-state,.tfs-results-context,.tfs-filter-strip,.tfs-flight-option,.no-results-card,.search-error-card,.booking-v3-section,.booking-v3-passenger,.booking-v3-subcard,.booking-v3-payment-card,.booking-v3-fare-card,.booking-v3-checkout-summary,.booking-v3-protection-card,.booking-v3-protection-no) {
+  background:var(--ft-surface-1)!important;border:1px solid var(--ft-border-strong)!important;color:var(--ft-ink)!important;border-radius:12px!important;box-shadow:var(--ft-shadow)!important;
+}
+html[data-ft-theme] :is(.travel-home-service-card,.travel-home-process-grid article) {padding:18px!important;}
+html[data-ft-theme] :is(.travel-home-service-card h3,.travel-home-process-grid h3) {font-size:14.5px!important;font-weight:650!important;color:var(--ft-ink)!important;}
+html[data-ft-theme] :is(.travel-home-service-card p,.travel-home-process-grid p,.travel-home-support p) {color:var(--ft-ink-2)!important;font-size:15px;}
+html[data-ft-theme] :is(.travel-home-service-card a,.travel-home-section-eyebrow,.travel-home-popular-links a:hover) {color:var(--ft-accent)!important;}
+html[data-ft-theme] :is(.travel-home-service-card__icon,.travel-home-process-grid article span) {border-radius:7px!important;background:var(--ft-surface-3)!important;color:var(--ft-accent)!important;border:1px solid var(--ft-border-strong);}
+html[data-ft-theme] .travel-home-support {border-top:1px solid var(--ft-border);}
+html[data-ft-theme] :is(.travel-home-button--primary,.travel-home-support .travel-home-button--primary,.hotel-request-button,.hotel-load-more,.car-search-submit-btn,.car-deal-btn,.load-more-btn,.tfs-flight-select,.booking-v3-primary) {
+  background:var(--ft-cta)!important;color:var(--ft-accent-ink)!important;border:0!important;border-radius:9px!important;box-shadow:var(--ft-cta-shadow)!important;font:700 15px var(--ft-sans);min-height:46px;
+}
+html[data-ft-theme] :is(.travel-home-button--secondary,.btn-outline-modify,.booking-v3-secondary,.booking-v3-icon-back,.edit-search-toggle-btn,.reset-filters-btn-large,.retry-search-btn,.tfs-filter-reset) {
+  background:var(--ft-button-bg)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-button-border)!important;border-radius:7px!important;box-shadow:none!important;
+}
+html[data-ft-theme] :is(.travel-home-button--secondary,.btn-outline-modify,.booking-v3-secondary,.edit-search-toggle-btn):hover {background:var(--ft-button-hover)!important;}
+/* The original reference uses an unillustrated compact hero. Preserve the carousel
+   content and controls, but remove its legacy full-bleed colored image treatment. */
+html[data-ft-theme] .hero-slider {background:var(--ft-bg)!important;color:var(--ft-ink)!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;}
+html[data-ft-theme] .hero-slider__slides {display:none;}
+html[data-ft-theme] .hero-slider__ui {height:auto!important;min-height:0!important;max-height:none!important;padding-top:18px!important;padding-bottom:8px!important;}
+html[data-ft-theme] .hero-slider__main {height:auto!important;min-height:0!important;max-height:none!important;}
+html[data-ft-theme] .hero-slider__content {max-width:760px!important;margin:0!important;}
+html[data-ft-theme] .hero-slider__controls {position:static!important;transform:none!important;justify-content:flex-start!important;margin-top:8px!important;}
+html[data-ft-theme] .hero-slider__arrow {color:var(--ft-ink-2)!important;min-width:30px!important;min-height:30px!important;}
+html[data-ft-theme] .hero-slider__dot {background:var(--ft-border-strong)!important;}
+html[data-ft-theme] .hero-slider__dot--active {background:var(--ft-accent)!important;}
+html[data-ft-theme] .hero-trust-statement {border-top:1px solid var(--ft-border)!important;}
+html[data-ft-theme] .hero-trust-badge {background:var(--ft-button-bg)!important;color:var(--ft-ink-2)!important;border:1px solid var(--ft-button-border)!important;border-radius:7px!important;}
+html[data-ft-theme] .hero-trust-badge i {color:var(--ft-accent-2)!important;}
+html[data-ft-theme] .hero-offer-bar {background:var(--ft-surface-1)!important;color:var(--ft-ink-2)!important;border-block:1px solid var(--ft-border)!important;box-shadow:none!important;}
+html[data-ft-theme] .hero-offer-bar__label {background:var(--ft-surface-3)!important;color:var(--ft-accent)!important;}
+html[data-ft-theme] :is(.service-nav,.mobile-service-switcher) {background:var(--ft-surface-1)!important;border:1px solid var(--ft-border-strong)!important;border-radius:7px!important;box-shadow:none!important;padding:3px!important;gap:2px;}
+html[data-ft-theme] :is(.service-nav__item,.mobile-service-switcher__item) {background:transparent!important;color:var(--ft-ink-2)!important;border-radius:5px!important;box-shadow:none!important;}
+html[data-ft-theme] :is(.service-nav__item--active,.mobile-service-switcher__item--active) {background:var(--ft-selected)!important;color:#fff!important;box-shadow:0 0 0 1px var(--ft-selected-ring) inset!important;}
+html[data-ft-theme] :is(.service-nav__item--active,.mobile-service-switcher__item--active) i {color:inherit!important;}
+/* Airport autocomplete: port the reference's .place and .ac appearance to the existing
+   accessible city/airport list. Preserve airport grouping and keyboard selection. */
+html[data-ft-theme] :is(.autocomplete-label,.traveldate-label,.car-meta-label,.car-location-label,.hotel-field label) {font-size:11.5px!important;text-transform:uppercase;letter-spacing:.08em!important;font-weight:600!important;color:var(--ft-ink-3)!important;}
+html[data-ft-theme] .airport-autocomplete-container .autocomplete-input {background:var(--ft-surface-1)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-border-strong)!important;border-radius:10px!important;font:600 19px/1.3 var(--ft-display)!important;padding-left:46px!important;}
+html[data-ft-theme] .autocomplete-input-wrapper .input-icon {color:var(--ft-accent)!important;font-size:18px!important;}
+html[data-ft-theme] .autocomplete-input::placeholder {color:var(--ft-placeholder)!important;font-weight:500;}
+html[data-ft-theme] .airport-autocomplete-container .autocomplete-input:focus {border-color:var(--ft-accent)!important;box-shadow:0 0 0 4px rgba(91,157,255,.15)!important;}
+html[data-ft-theme] .autocomplete-suggestions-list {
+  background:var(--ft-surface-2)!important;border:1px solid var(--ft-border-strong)!important;border-radius:10px!important;padding:4px!important;
+  box-shadow:0 18px 40px -14px rgba(0,0,0,.9)!important;scrollbar-width:thin;scrollbar-color:var(--ft-surface-4) transparent;
+  transform-origin:top center;animation:ft-ac-in .34s cubic-bezier(.22,.9,.3,1) both!important;
+}
+html[data-ft-theme="light"] :is(.autocomplete-suggestions-list,.traveldate-popover) {box-shadow:0 16px 36px -12px rgba(16,24,40,.22)!important;}
+html[data-ft-theme] .airport-suggestion-group + .airport-suggestion-group {border-color:var(--ft-border)!important;}
+html[data-ft-theme] .airport-suggestion-city {background:transparent!important;color:var(--ft-ink-3)!important;padding:8px 10px 4px!important;}
+html[data-ft-theme] .airport-suggestion-city strong {color:var(--ft-ink-2)!important;}
+html[data-ft-theme] .airport-suggestion-city small {color:var(--ft-ink-3)!important;}
+html[data-ft-theme] .suggestion-item {padding:8px 10px!important;gap:12px!important;border-radius:7px!important;background:transparent!important;transform:none!important;}
+html[data-ft-theme] :is(.suggestion-icon,.airport-suggestion-city__icon) {background:transparent!important;color:var(--ft-ink-3)!important;width:18px!important;height:18px!important;}
+html[data-ft-theme] :is(.suggestion-item.active,.suggestion-item:hover) {background:var(--ft-surface-3)!important;}
+html[data-ft-theme] :is(.suggestion-item.active,.suggestion-item:hover) .suggestion-icon {color:var(--ft-accent)!important;}
+html[data-ft-theme] .suggestion-name {color:var(--ft-ink-2)!important;font:500 14.5px var(--ft-sans)!important;}
+html[data-ft-theme] .suggestion-item.active .suggestion-name {color:var(--ft-ink)!important;}
+html[data-ft-theme] .suggestion-location {color:var(--ft-ink-3)!important;font-size:12px!important;}
+html[data-ft-theme] .suggestion-location strong {background:transparent!important;border:1px solid var(--ft-border);color:var(--ft-ink-3)!important;border-radius:4px!important;font:600 10.5px var(--ft-mono)!important;}
+html[data-ft-theme] .autocomplete-highlight {background:transparent!important;color:var(--ft-ink)!important;}
+@keyframes ft-ac-in {from{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0 round 10px)}40%{opacity:1}to{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 10px)}}
+/* Calendar: source .date-btn, .cal, .cal-nav and .cd styling; retain the
+   existing date validation and month/year navigation. */
+html[data-ft-theme] .traveldate-container .traveldate-input {background:var(--ft-surface-1)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-border-strong)!important;border-radius:7px!important;font:600 14px var(--ft-sans)!important;}
+html[data-ft-theme] .traveldate-container .traveldate-input:focus {border-color:var(--ft-accent)!important;box-shadow:0 0 0 3px rgba(91,157,255,.15)!important;}
+html[data-ft-theme] .traveldate-container .traveldate-input--error {border-color:var(--ft-severe)!important;}
+html[data-ft-theme] .traveldate-container .traveldate-icon-btn {color:var(--ft-ink-3)!important;}
+html[data-ft-theme] .traveldate-popover {background:var(--ft-surface-2)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-border-strong)!important;border-radius:10px!important;padding:10px!important;box-shadow:0 18px 40px -14px rgba(0,0,0,.9)!important;animation:ft-ac-in .34s cubic-bezier(.22,.9,.3,1) both!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-header {margin-bottom:6px!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-header>button {width:30px!important;height:30px!important;border:0!important;border-radius:6px!important;background:transparent!important;color:var(--ft-ink-2)!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-period-button {color:var(--ft-ink)!important;font-size:14px!important;font-weight:650!important;border-radius:6px!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-weekdays {font-size:10.5px!important;letter-spacing:.06em;color:var(--ft-ink-3)!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-days {gap:2px!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-day {height:36px!important;aspect-ratio:auto!important;border:0!important;border-radius:6px!important;background:transparent!important;color:var(--ft-ink-2)!important;font:550 13.5px var(--ft-sans)!important;position:relative;}
+html[data-ft-theme] .traveldate-popover .traveldate-choice {background:var(--ft-surface-3)!important;color:var(--ft-ink-2)!important;border:1px solid var(--ft-border)!important;border-radius:6px!important;}
+html[data-ft-theme] .traveldate-popover :is(.traveldate-header>button,.traveldate-period-button,.traveldate-day,.traveldate-choice):hover:not(:disabled) {background:var(--ft-surface-3)!important;color:var(--ft-ink)!important;transform:none!important;}
+html[data-ft-theme] .traveldate-popover .traveldate-day.today:after {content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ft-accent);}
+html[data-ft-theme] .traveldate-popover :is(.traveldate-day.selected,.traveldate-choice.selected) {background:var(--ft-surface-4)!important;color:var(--ft-ink)!important;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 8px -2px rgba(0,0,0,.6)!important;}
+html[data-ft-theme="light"] .traveldate-popover :is(.traveldate-day.selected,.traveldate-choice.selected) {background:var(--ft-accent)!important;color:#fff!important;box-shadow:none!important;}
+html[data-ft-theme] .traveldate-popover :is(.traveldate-day,.traveldate-choice):disabled {color:var(--ft-ink-3)!important;opacity:.3;}
+/* Results, filters, product forms and checkout. */
+html[data-ft-theme] :is(.tfs-flight-option__details,.tfs-flight-segment,.tfs-flight-aggregate-route,.tfs-flight-fare-notes,.tfs-flight-source-note,.hotel-amenities span,.car-specs-grid,.car-card-pricing,.car-card-disclosure,.booking-v3-secure-flight-info,.booking-v3-card-entry) {background:var(--ft-surface-2)!important;color:var(--ft-ink-2)!important;border-color:var(--ft-border)!important;}
+html[data-ft-theme] :is(.tfs-flight-carrier strong,.tfs-flight-schedule__times,.tfs-flight-duration strong,.tfs-flight-stops strong,.tfs-flight-price>strong,.tfs-flight-detail-heading strong,.tfs-flight-segment__route strong,.tfs-flight-aggregate-route strong,.hotel-result-heading h2,.hotel-price strong,.hotel-results-header h2,.car-title,.price-amount,.total-num,.booking-v3-section-header h1,.booking-v3-section-header h2,.booking-v3-passenger-title strong,.booking-v3-fare-card strong,.booking-v3-subcard h2,.booking-v3-payment-title h2,.booking-v3-checkout-summary strong,.booking-v3-benefits b) {color:var(--ft-ink)!important;}
+html[data-ft-theme] :is(.tfs-flight-carrier span,.tfs-flight-schedule__codes,.tfs-flight-schedule__dates,.tfs-flight-duration span,.tfs-flight-stops span,.tfs-flight-price__caption,.tfs-flight-detail-heading span,.tfs-flight-segment__route span,.tfs-flight-segment__route small,.tfs-flight-segment__meta,.booking-v3-section-intro,.booking-v3-field>label,.booking-v3-fare-card span,.booking-v3-fare-card p,.booking-v3-toggle-row,.booking-v3-benefits small,.booking-v3-flex-disclaimer,.booking-v3-required-note,.supplier-name-tag,.currency-sym,.car-spec-item,.hotel-field) {color:var(--ft-ink-2)!important;}
+html[data-ft-theme] :is(.hotel-page,.car-search-form,.car-results-page,.search-results-page,.booking-v3-shell) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea) {background:var(--ft-surface-1)!important;border-color:var(--ft-border-strong)!important;color:var(--ft-ink)!important;border-radius:10px!important;}
+html[data-ft-theme] :is(.hotel-page,.car-search-form,.car-results-page,.search-results-page,.booking-v3-shell) :is(input,select,textarea):focus-visible {outline:2px solid var(--ft-focus);outline-offset:2px;}
+html[data-ft-theme] :is(.hotel-page,.car-search-form,.car-results-page,.search-results-page,.booking-v3-shell) :is(input[type=radio],input[type=checkbox],input[type=range]) {accent-color:var(--ft-accent)!important;}
+html[data-ft-theme] :is(.booking-v3-nav-panel,.car-search-meta-bar) {background:var(--ft-surface-1)!important;border-color:var(--ft-border)!important;color:var(--ft-ink)!important;}
+html[data-ft-theme] :is(.booking-v3-protection-card.is-selected,.booking-v3-protection-no.is-selected) {border-color:var(--ft-accent)!important;box-shadow:0 0 0 3px rgba(91,157,255,.12)!important;}
+html[data-ft-theme] :is(.booking-v3-inline-error,.booking-v3-field-error,.booking-v3-card-error,.traveldate-input-error) {color:var(--ft-severe)!important;}
+/* Shared footer, including mobile disclosure controls. */
+html[data-ft-theme] .footer {background:var(--ft-surface-1)!important;color:var(--ft-ink-2)!important;border-top:1px solid var(--ft-border)!important;box-shadow:none!important;}
+html[data-ft-theme] .footer :is(h3,h4,.footer-section__toggle) {color:var(--ft-ink)!important;background:transparent!important;}
+html[data-ft-theme] .footer :is(p,a,.footer-bottom p) {color:var(--ft-ink-2)!important;}
+html[data-ft-theme] .footer a:hover {color:var(--ft-accent)!important;}
+html[data-ft-theme] .footer :is(.footer-bottom,.footer-section--collapsible) {border-color:var(--ft-border)!important;}
+@media(max-width:768px){html[data-ft-theme] .hero-slider__ui{padding:12px 16px 8px!important;}html[data-ft-theme] .travel-home-hero{padding-top:18px!important;}html[data-ft-theme] .airport-autocomplete-container .autocomplete-input{font-size:16px!important;}html[data-ft-theme] .traveldate-popover .traveldate-day{height:34px!important;}}
+@media(prefers-reduced-motion:reduce){html[data-ft-theme] :is(.autocomplete-suggestions-list,.traveldate-popover){animation:none!important;}}
