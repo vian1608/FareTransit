@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 
 export default function NotFoundPage() {
   return (
-    <section className="not-found-page" style={{ maxWidth: 760, margin: '4rem auto', padding: '2rem', textAlign: 'center' }}>
+    <section style={{ maxWidth: 760, margin: '4rem auto', padding: '2rem', textAlign: 'center' }}>
       <Helmet>
         <title>Page Not Found | FareTransit</title>
         <meta name="robots" content="noindex, nofollow, noarchive" />
