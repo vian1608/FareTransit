@@ -300,37 +300,9 @@ function CarRentalsHomePage() {
               ))}
             </div>
 
-            <div className="car-vehicle-callout">
-              <div>
-                <strong>Not sure which vehicle you need?</strong>
-                <span>Tell our specialist about your trip and passenger needs.</span>
-              </div>
-              <CallButton className="car-ppc-button car-ppc-button--primary">Call a Rental Specialist</CallButton>
-            </div>
           </div>
         </section>
 
-        <section className="car-conversion-section" aria-labelledby="car-conversion-title">
-          <div className="container">
-            <div className="car-conversion-card">
-              <div className="car-conversion-card__icon"><i className="fas fa-headset" aria-hidden="true" /></div>
-              <div className="car-conversion-card__copy">
-                <span className="car-ppc-section-eyebrow">Reservation assistance</span>
-                <h2 id="car-conversion-title">Need Help Finding a Rental Car?</h2>
-                <p>Call our reservation team and tell us where and when you need the vehicle.</p>
-              </div>
-              <div className="car-conversion-card__actions">
-                <CallButton className="car-ppc-button car-ppc-button--primary">
-                  Call {SUPPORT_PHONE_DISPLAY}
-                </CallButton>
-                <Link className="car-ppc-button car-ppc-button--outline" to="/contact">
-                  <i className="fas fa-envelope" aria-hidden="true" />
-                  <span>Contact Us</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <section className="car-faq-section" aria-labelledby="car-faq-title">
           <div className="container car-faq-container">
