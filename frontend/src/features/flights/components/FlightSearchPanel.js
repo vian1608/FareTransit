@@ -322,8 +322,8 @@ function FlightSearchPanel({
                   aria-haspopup="dialog"
                   aria-expanded={showPassengerPopup}
                 >
-                  <i className="fas fa-user-friends" style={{ color: '#64748b' }}></i>
-                  <span>{totalTravelers} Traveler(s)</span>
+                  <i className="fas fa-user-friends" aria-hidden="true"></i>
+                  <span>{totalTravelers} {totalTravelers === 1 ? 'Traveler' : 'Travelers'}</span>
                   <i className={`fas fa-chevron-${showPassengerPopup ? 'up' : 'down'}`} style={{ fontSize: '0.7rem' }}></i>
                 </button>
 

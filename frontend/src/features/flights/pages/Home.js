@@ -457,8 +457,8 @@ function Home() {
                               aria-haspopup="dialog"
                               aria-expanded={showPassengerPopup}
                             >
-                              <i className="fas fa-user-friends" style={{ color: '#64748b' }}></i>
-                              <span>{searchData.adults + searchData.children + searchData.infantsInSeat + searchData.infantsOnLap} Traveler(s)</span>
+                              <i className="fas fa-user-friends" aria-hidden="true"></i>
+                              <span>{searchData.adults + searchData.children + searchData.infantsInSeat + searchData.infantsOnLap} {searchData.adults + searchData.children + searchData.infantsInSeat + searchData.infantsOnLap === 1 ? 'Traveler' : 'Travelers'}</span>
                               <i className={`fas fa-chevron-${showPassengerPopup ? 'up' : 'down'}`} style={{ fontSize: '0.7rem' }}></i>
                             </button>
 

@@ -141,3 +141,52 @@
     right: 0 !important;
   }
 }
+
+
+/* Travel Risk compact controls: text, icon and arrow own their contrast
+   together; never leave the inner label on the old slate palette. */
+@layer ft-custom-select-theme {
+  html[data-ft-theme] .custom-select-trigger {
+    background: var(--ft-control-gradient) !important;
+    border: 1px solid var(--ft-button-border) !important;
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    gap: 12px;
+    box-shadow: var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] .custom-select-trigger-left {
+    color: var(--ft-ink) !important;
+    gap: 8px;
+    min-width: 0;
+  }
+  html[data-ft-theme] .custom-select-value {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    font-weight: 550;
+  }
+  html[data-ft-theme] :is(.custom-select-icon,.custom-select-arrow) {
+    color: var(--ft-ink-2) !important;
+    -webkit-text-fill-color: var(--ft-ink-2) !important;
+    flex-shrink: 0;
+  }
+  html[data-ft-theme] .custom-select-arrow { margin-left: 0 !important; }
+  html[data-ft-theme] :is(.custom-select-trigger:hover,.custom-select-container.is-open .custom-select-trigger) {
+    background: var(--ft-control-hover-gradient) !important;
+    border-color: var(--ft-control-hover-border) !important;
+  }
+  html[data-ft-theme] .custom-select-trigger:focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px;
+  }
+  html[data-ft-theme] .custom-select-dropdown {
+    background: var(--ft-surface-2) !important;
+    border-color: var(--ft-border-strong) !important;
+    box-shadow: var(--ft-shadow) !important;
+  }
+  html[data-ft-theme] .custom-select-option {color: var(--ft-ink) !important;}
+  html[data-ft-theme] .custom-select-option:is(:hover,.active,.selected) {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .custom-select-option .check-icon {color: var(--ft-accent) !important;}
+}
