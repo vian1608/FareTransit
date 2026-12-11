@@ -963,9 +963,18 @@ html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
     background: var(--ft-bg) !important;
     border-bottom: 0 !important;
   }
-  html[data-ft-theme] .contact-modern {
-    padding-top: 24px;
-    gap: 16px;
+  /* Explicit contact-only spacing overrides global container padding resets. */
+  html[data-ft-theme] .info-page--contact .info-hero__inner {
+    padding-top: 28px !important;
+    padding-bottom: 40px !important;
+  }
+  html[data-ft-theme] .info-page--contact .info-layout {
+    margin-top: 0 !important;
+    padding-top: 32px !important;
+  }
+  html[data-ft-theme] .info-page--contact .contact-modern {
+    padding-top: 0 !important;
+    gap: 24px;
   }
   html[data-ft-theme] .contact-modern__heading {
     align-items: center;
@@ -1084,7 +1093,8 @@ html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
       margin-top: 8px;
       min-height: 48px;
     }
-    html[data-ft-theme] .contact-modern {padding-top: 16px;}
+    html[data-ft-theme] .info-page--contact .info-layout {padding-top: 24px !important;}
+    html[data-ft-theme] .info-page--contact .contact-modern {gap: 20px;}
     html[data-ft-theme] .contact-modern .contact-business-list {grid-template-columns: minmax(0,1fr);}
     html[data-ft-theme] .contact-modern .contact-business-card {padding: 14px;}
   }
