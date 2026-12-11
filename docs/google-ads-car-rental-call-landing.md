@@ -4,7 +4,7 @@
 
 `/car-rental/call-now` is the focused paid-search landing experience for U.S. car-rental call campaigns. It is separate from `/car-rentals`, which remains the normal browsing and SEO car-rental hub.
 
-The paid page has one dominant conversion action: call FareTransit at **+1 (888) 780-8855** (`tel:+18887808855`). It intentionally suppresses the normal flights/hotels/navigation/footer chrome while the route is active.
+The paid page has one dominant conversion action: call FareTransit at **+1 (800) 952-3332** (`tel:+18009523332`). It intentionally suppresses the normal flights/hotels/navigation/footer chrome while the route is active.
 
 ## Final URL mapping
 
@@ -76,7 +76,7 @@ A `phone_click` is an engagement event only. It must not be configured as a subs
 
 ## Google forwarding number compatibility
 
-The destination number remains `+1 (888) 780-8855`. Phone links are regular DOM anchors and the visible number is regular DOM text.
+The destination number remains `+1 (800) 952-3332`. Phone links are regular DOM anchors and the visible number is regular DOM text.
 
 The existing Google Ads website-call configuration remains responsible for replacing the number for eligible ad visitors. The replacement helper updates the marked phone-number text node without replacing an entire CTA's `textContent`, so icons, labels and layout remain intact after Google swaps the displayed number.
 
@@ -90,7 +90,7 @@ Normal site navigation and footer remain unchanged on every other route.
 
 For each branded ad group, set the corresponding final URL from the table above. Keep auto-tagging enabled so `gclid` is retained, and keep campaign UTMs if they are part of the current reporting setup.
 
-For the Google Ads conversion action **Someone calls a number shown on my website**, confirm the destination number is `+1 (888) 780-8855` and that the existing website-call conversion action/snippet remains active for `faretransit.com`.
+For the Google Ads conversion action **Someone calls a number shown on my website**, confirm the destination number is `+1 (800) 952-3332` and that the existing website-call conversion action/snippet remains active for `faretransit.com`.
 
 Do not configure `phone_click` as the same primary conversion as the connected Google forwarding-number call. Use it as a diagnostic/engagement event in GA4.
 
