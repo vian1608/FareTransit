@@ -778,3 +778,110 @@
     flex-basis: 82vw;
   }
 }
+
+
+/* Use the Travel Risk palette for every informational section, not the
+   legacy rental-specific navy/slate palette. Keep photographic hero colors. */
+html[data-ft-theme] .car-rentals-home-page {
+  --car-navy: var(--ft-ink);
+  --car-ink: var(--ft-ink);
+  --car-muted: var(--ft-ink-2);
+  --car-blue: var(--ft-accent);
+  --car-blue-dark: var(--ft-accent-2);
+  --car-sky: var(--ft-surface-3);
+  --car-border: var(--ft-border-strong);
+}
+@layer ft-car-landing-theme {
+  html[data-ft-theme] .car-rentals-home-page :is(.car-brand-section,.car-how-section,.car-benefits-section,.car-vehicle-section,.car-faq-section,.car-conversion-section) {
+    background: var(--ft-bg) !important;
+    color: var(--ft-ink) !important;
+    border-block: 0 !important;
+    padding: 28px 0 !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-brand-section,.car-how-section,.car-benefits-section,.car-vehicle-section,.car-faq-section,.car-conversion-section) > .container {
+    width: min(1240px,calc(100% - 48px)) !important;
+    max-width: 1240px !important;
+    margin-inline: auto !important;
+    box-sizing: border-box;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-brand-section,.car-how-section,.car-benefits-section,.car-vehicle-section,.car-faq-section,.car-conversion-section) h2 {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    font: 750 clamp(23px,3vw,30px)/1.2 var(--ft-display) !important;
+    letter-spacing: -.025em;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-ppc-section-lead {
+    color: var(--ft-ink-2) !important;
+    font: 400 15px/1.55 var(--ft-sans);
+    margin-bottom: 20px;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-brand-disclaimer {color: var(--ft-ink-2) !important;}
+  html[data-ft-theme] .car-rentals-home-page .car-ppc-section-eyebrow {
+    color: var(--ft-accent) !important;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .08em;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-brand-grid,.car-how-grid,.car-benefits-grid,.car-vehicle-grid) {
+    gap: 16px;
+    margin-top: 20px;
+    min-width: 0;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-brand-card,.car-how-card,.car-benefit-card,.car-vehicle-card,.car-faq-item,.car-conversion-card,.car-vehicle-callout) {
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-lg) !important;
+    box-shadow: var(--ft-shadow) !important;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-how-card h3,.car-benefit-card h3,.car-vehicle-card strong,.car-vehicle-callout strong,.car-faq-item summary) {
+    color: var(--ft-ink) !important;
+    font: 650 15px/1.4 var(--ft-display);
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-how-card p,.car-benefit-card p,.car-conversion-card__copy p,.car-vehicle-callout span,.car-faq-item p) {
+    color: var(--ft-ink-2) !important;
+    font: 400 14px/1.55 var(--ft-sans);
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-how-card__icon,.car-how-card__number,.car-benefit-icon,.car-conversion-card__icon) {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border: 1px solid var(--ft-border) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    box-shadow: none !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page :is(.car-vehicle-card > i,.car-faq-item summary::after,.car-airport-guide-link) {
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-airport-guide-card {
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+    text-decoration: none !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-airport-guide-card :is(h3,p) {text-decoration: none !important;}
+  html[data-ft-theme] .car-rentals-home-page .car-airport-guide-link {
+    display: block;
+    margin-top: auto;
+    padding-top: 12px;
+    font-weight: 600;
+    text-decoration: none !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-airport-guide-card:hover .car-airport-guide-link {text-decoration: underline !important;}
+  html[data-ft-theme] .car-rentals-home-page .car-airport-guide-card:focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-ppc-button--outline {
+    background: var(--ft-control-gradient) !important;
+    color: var(--ft-ink) !important;
+    border-color: var(--ft-button-border) !important;
+  }
+  @media (max-width: 640px) {
+    html[data-ft-theme] .car-rentals-home-page :is(.car-brand-section,.car-how-section,.car-benefits-section,.car-vehicle-section,.car-faq-section,.car-conversion-section) > .container {
+      width: calc(100% - 32px) !important;
+    }
+  }
+}

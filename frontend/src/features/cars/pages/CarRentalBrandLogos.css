@@ -59,3 +59,32 @@
     max-height: 44px;
   }
 }
+
+
+/* The official transparent logo assets contain dark lettering. A neutral
+   inner logo plate preserves their original colors and contrast in both
+   modes without inverting, recoloring or removing trademark artwork. */
+.car-brand-logo-plate {
+  width: 100%;
+  min-width: 0;
+  min-height: 74px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e5ea;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+html[data-ft-theme] .car-brand-card--logo {
+  padding: 10px;
+  min-height: 96px;
+}
+.car-brand-logo-plate .car-brand-logo {
+  max-width: min(100%,156px);
+  max-height: 50px;
+  object-fit: contain;
+}
+@media(max-width:600px) {
+  .car-brand-logo-plate {min-height: 64px;}
+}

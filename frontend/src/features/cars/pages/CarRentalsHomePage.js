@@ -200,6 +200,7 @@ function CarRentalsHomePage() {
             <div className="car-brand-grid" aria-label="Rental brands">
               {RENTAL_BRANDS.map((brand) => (
                 <div className="car-brand-card car-brand-card--logo" key={brand.key} title={brand.name}>
+                  <div className="car-brand-logo-plate">
                   <img
                     className={`car-brand-logo car-brand-logo--${brand.key}`}
                     src={brand.logo}
@@ -207,6 +208,7 @@ function CarRentalsHomePage() {
                     loading="lazy"
                     decoding="async"
                   />
+                  </div>
                 </div>
               ))}
             </div>
