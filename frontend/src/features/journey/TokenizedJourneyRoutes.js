@@ -11,13 +11,13 @@ const SENSITIVE_CONTROL_RE = /(cardnumber|expdate|cvv|cvc|cch|securitycode|secur
 
 function JourneyState({ title, message, error = false, action }) {
   return (
-    <div style={{ minHeight: '58vh', display: 'grid', placeItems: 'center', padding: '2rem 1rem', background: '#f8fafc' }}>
-      <div style={{ width: 'min(680px, 100%)', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 20, padding: '2.2rem', boxShadow: '0 16px 40px rgba(15,23,42,.08)', textAlign: 'center' }}>
-        <div style={{ width: 64, height: 64, borderRadius: '50%', display: 'grid', placeItems: 'center', margin: '0 auto 1rem', background: error ? '#fff1f2' : '#f5f3ff', color: error ? '#be123c' : '#8b1538', fontSize: 26 }}>
+    <div style={{ minHeight: '58vh', display: 'grid', placeItems: 'center', padding: '2rem 1rem', background: 'var(--ft-bg)' }}>
+      <div style={{ width: 'min(680px, 100%)', background: 'var(--ft-surface-1)', border: '1px solid var(--ft-border-strong)', borderRadius: 'var(--ft-radius-lg)', padding: '2.2rem', boxShadow: 'var(--ft-shadow)', textAlign: 'center' }}>
+        <div style={{ width: 64, height: 64, borderRadius: '50%', display: 'grid', placeItems: 'center', margin: '0 auto 1rem', background: error ? 'var(--ft-error-bg)' : 'var(--ft-accent-soft)', color: error ? 'var(--ft-error-text)' : 'var(--ft-accent)', fontSize: 26 }}>
           <i className={`fas ${error ? 'fa-exclamation-triangle' : 'fa-circle-notch fa-spin'}`} />
         </div>
-        <h2 style={{ margin: '0 0 .65rem', color: '#172033' }}>{title}</h2>
-        <p style={{ margin: 0, color: '#64748b', lineHeight: 1.65 }}>{message}</p>
+        <h2 style={{ margin: '0 0 .65rem', color: 'var(--ft-ink)' }}>{title}</h2>
+        <p style={{ margin: 0, color: 'var(--ft-ink-2)', lineHeight: 1.65 }}>{message}</p>
         {action}
       </div>
     </div>
@@ -373,14 +373,14 @@ export function TokenizedBookingPage() {
           <button
             type="button"
             onClick={() => setReloadKey((current) => current + 1)}
-            style={{ padding: '.8rem 1.15rem', borderRadius: 10, border: 0, background: '#8b1538', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+            style={{ padding: '.8rem 1.15rem', borderRadius: 10, border: 0, background: 'var(--ft-brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
           >
             Retry checkout
           </button>
           <button
             type="button"
             onClick={() => navigate('/')}
-            style={{ padding: '.8rem 1.15rem', borderRadius: 10, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}
+            style={{ padding: '.8rem 1.15rem', borderRadius: 10, border: '1px solid var(--ft-border-strong)', background: 'var(--ft-surface-1)', color: 'var(--ft-ink)', fontWeight: 700, cursor: 'pointer' }}
           >
             Search flights
           </button>

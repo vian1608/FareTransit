@@ -127,3 +127,38 @@
   html[data-ft-theme] :is(.st-form-error-msg,.form-message.error) {background:var(--ft-error-bg) !important;color:var(--ft-error-text) !important;border-color:var(--ft-error-border) !important;}
 }
 }
+
+/* Authorization and confirmation states use the same visual language while
+   preserving the legal text, authorization actions and print layout. */
+@layer ft-public-route-coverage {
+@media screen {
+  html[data-ft-theme] .auth-page-container {
+    --auth-accent:var(--ft-accent);--auth-brand:var(--ft-brand);
+    --auth-muted:var(--ft-ink-2);--auth-ink:var(--ft-ink);
+    --auth-border:var(--ft-border-strong);--auth-soft:var(--ft-surface-2);
+    --auth-error:var(--ft-error-text);--auth-success:var(--ft-success-text);--auth-success-bg:var(--ft-success-bg);
+    font-family:var(--ft-sans);
+  }
+  html[data-ft-theme] .auth-page-container :is(.auth-info-grid,.auth-flight-card,.auth-fare-card,.auth-code-badge,.auth-card-footer) {
+    background:var(--ft-surface-2) !important;
+    color:var(--ft-ink) !important;
+    border-color:var(--ft-border-strong) !important;
+  }
+  html[data-ft-theme] .auth-page-container :is(.auth-brand-logo,.auth-info-val,.auth-flight-airline,.auth-fare-row) {color:var(--ft-ink) !important;}
+  html[data-ft-theme] .auth-page-container :is(.auth-header-tag,.auth-info-label,.auth-flight-route,.auth-flight-details,.auth-checkbox-label,.auth-card-footer) {color:var(--ft-ink-2) !important;}
+  html[data-ft-theme] .auth-page-container .auth-flight-tag {background:var(--ft-brand) !important;color:#fff !important;}
+  html[data-ft-theme] .auth-page-container .auth-section-title {color:var(--ft-accent) !important;border-color:var(--ft-border) !important;}
+  html[data-ft-theme] .auth-page-container .auth-checkbox-container input[type="checkbox"] {accent-color:var(--ft-brand) !important;}
+  html[data-ft-theme] .auth-page-container .auth-error-banner {background:var(--ft-error-bg) !important;color:var(--ft-error-text) !important;border-color:var(--ft-error-border) !important;}
+  html[data-ft-theme] :is(.auth-primary-btn,.auth-submit-btn,.ta-inquiry-submit,.btn-submit-request,.rental-primary-btn,.flight-route-submit-btn,.train-route-submit-btn):disabled {
+    background:var(--ft-surface-4) !important;color:var(--ft-ink-3) !important;-webkit-text-fill-color:var(--ft-ink-3) !important;box-shadow:none !important;cursor:not-allowed;
+  }
+  html[data-ft-theme] :is(.rental-checkout-page .rental-form-hint,.rental-checkout-page .rental-terms-check,.rental-checkout-page .rental-summary-disclosure) {color:var(--ft-ink-2) !important;}
+  html[data-ft-theme] :is(.confirmation-page-wrapper,.confirmation-page) :is(.status-badge--pending,.email-notice-box--warn,.incomplete-itinerary-alert) {
+    background:var(--ft-warning-bg) !important;color:var(--ft-warning-text) !important;border-color:var(--ft-warning-border) !important;
+  }
+  html[data-ft-theme] {--ft-warning-bg:#302312;--ft-warning-text:#fcd58a;--ft-warning-border:#705223;}
+  html[data-ft-theme="light"] {--ft-warning-bg:#fffbeb;--ft-warning-text:#92400e;--ft-warning-border:#f5d979;}
+  html[data-ft-theme] .confirmation-page-wrapper :is(.email-notice-box--info,.status-badge--info) {background:var(--ft-accent-soft) !important;color:var(--ft-accent) !important;border-color:var(--ft-accent-border) !important;}
+}
+}
