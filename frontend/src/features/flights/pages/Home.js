@@ -364,6 +364,7 @@ function Home() {
         slides={flightHeroSlides}
         variant="flights"
         serviceNavActive="flights"
+        showControls={false}
         inquiryHref="#inquiry"
         offerTag={heroOfferTag}
       />
