@@ -4,6 +4,7 @@ export const STAGES=['7d','5d','3d','24h'];
 const H=3600000,D=24*H;
 const str=v=>String(v??'').trim();
 const upper=v=>str(v).toUpperCase();
+export const isCurrentBookingSource=row=>Boolean(row?.id&&!row.deleted_at&&!['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED'].includes(upper(row.status)));
 const iso=n=>Number.isFinite(n)?new Date(n).toISOString():null;
 const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 export const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v))&&str(v).length<=254;
@@ -36,7 +37,7 @@ export function normalizeSource(row,type,now=Date.now()){
  const route=summarizeRoute(segs);
  const status=upper(row.status),sourceStatus=type==='direct'?'SENT':status;
  const positive=type==='direct'||['TICKETED','CONFIRMED','BOOKED'].includes(status);
- const cancelled=type==='booking'&&(row.deleted_at||['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED'].includes(status));
+ const cancelled=type==='booking'&&!isCurrentBookingSource(row);
  const issue=type==='booking'&&row.multi_reservation?'Multiple airline reservations require reminder review':
   type==='direct'&&Number(row.current_revision)!==Number(row.revision)?'Unsent ticket revision needs review':
   type==='direct'&&['bounced','complained','suppressed','failed'].includes(str(row.provider_status))?'Primary ticket delivery needs attention':
