@@ -900,11 +900,11 @@ function Home() {
       <HowFareTransitHelps />
 
       {/* WHO WE HELP SECTION (Desktop view) */}
-      <section className="who-we-help-section" style={{ backgroundColor: '#ffffff', padding: '3.5rem 0', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0' }}>
+      <section className="who-we-help-section">
         <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <h2 style={{ fontSize: '2rem', color: '#1e293b', fontWeight: 800, marginBottom: '0.5rem' }}>Who We Help</h2>
-            <p style={{ color: '#64748b', fontSize: '1.05rem', maxWidth: '650px', margin: '0 auto' }}>
+          <div className="flight-info-section-heading">
+            <h2>Who We Help</h2>
+            <p>
               Designed for travelers and families looking for clear guidance and personal service.
             </p>
           </div>
@@ -941,34 +941,34 @@ function Home() {
       </section>
 
       {/* WHY CHOOSE THE FINAL SEAT (Desktop view) */}
-      <section className="why-choose-section" style={{ backgroundColor: '#f8fafc', padding: '4rem 0', borderTop: '1px solid #e2e8f0' }}>
+      <section className="why-choose-section">
         <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <h2 style={{ fontSize: '2rem', color: '#1e293b', fontWeight: 800, marginBottom: '0.5rem' }}>Why Choose FareTransit</h2>
-            <p style={{ color: '#64748b', fontSize: '1.05rem', maxWidth: '650px', margin: '0 auto' }}>
+          <div className="flight-info-section-heading">
+            <h2>Why Choose FareTransit</h2>
+            <p>
               Dedicated to delivering clarity, confidence, and personal assistance for every traveler.
             </p>
           </div>
-          <div className="why-choose-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
-            <div className="why-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem 1.25rem', textAlign: 'center', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
-              <div className="why-icon" style={{ width: '52px', height: '52px', background: '#faf5f7', color: '#8b1538', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.35rem', marginBottom: '1rem' }}><i className="fas fa-headset"></i></div>
-              <h3 style={{ fontSize: '1.15rem', color: '#1e293b', fontWeight: 700, marginBottom: '0.5rem' }}>Personal Travel Assistance</h3>
-              <p style={{ fontSize: '0.92rem', color: '#64748b', lineHeight: 1.5, margin: 0 }}>Get help comparing flights, routes, baggage rules and travel options.</p>
+          <div className="why-choose-grid">
+            <div className="why-card">
+              <div className="why-icon"><i className="fas fa-headset"></i></div>
+              <h3>Personal Travel Assistance</h3>
+              <p>Get help comparing flights, routes, baggage rules and travel options.</p>
             </div>
-            <div className="why-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem 1.25rem', textAlign: 'center', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
-              <div className="why-icon" style={{ width: '52px', height: '52px', background: '#faf5f7', color: '#8b1538', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.35rem', marginBottom: '1rem' }}><i className="fas fa-heart"></i></div>
-              <h3 style={{ fontSize: '1.15rem', color: '#1e293b', fontWeight: 700, marginBottom: '0.5rem' }}>Support For Family Bookings</h3>
-              <p style={{ fontSize: '0.92rem', color: '#64748b', lineHeight: 1.5, margin: 0 }}>Book flights for parents, relatives and travelers who need extra assistance.</p>
+            <div className="why-card">
+              <div className="why-icon"><i className="fas fa-heart"></i></div>
+              <h3>Support For Family Bookings</h3>
+              <p>Book flights for parents, relatives and travelers who need extra assistance.</p>
             </div>
-            <div className="why-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem 1.25rem', textAlign: 'center', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
-              <div className="why-icon" style={{ width: '52px', height: '52px', background: '#faf5f7', color: '#8b1538', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.35rem', marginBottom: '1rem' }}><i className="fas fa-balance-scale"></i></div>
-              <h3 style={{ fontSize: '1.15rem', color: '#1e293b', fontWeight: 700, marginBottom: '0.5rem' }}>More Than Just The Cheapest Fare</h3>
-              <p style={{ fontSize: '0.92rem', color: '#64748b', lineHeight: 1.5, margin: 0 }}>We help you understand connections, travel time, baggage and total journey quality.</p>
+            <div className="why-card">
+              <div className="why-icon"><i className="fas fa-balance-scale"></i></div>
+              <h3>More Than Just The Cheapest Fare</h3>
+              <p>We help you understand connections, travel time, baggage and total journey quality.</p>
             </div>
-            <div className="why-card" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.75rem 1.25rem', textAlign: 'center', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
-              <div className="why-icon" style={{ width: '52px', height: '52px', background: '#faf5f7', color: '#8b1538', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.35rem', marginBottom: '1rem' }}><i className="fas fa-check-circle"></i></div>
-              <h3 style={{ fontSize: '1.15rem', color: '#1e293b', fontWeight: 700, marginBottom: '0.5rem' }}>Simple Reservation Experience</h3>
-              <p style={{ fontSize: '0.92rem', color: '#64748b', lineHeight: 1.5, margin: 0 }}>Clear information and human support from search to confirmation.</p>
+            <div className="why-card">
+              <div className="why-icon"><i className="fas fa-check-circle"></i></div>
+              <h3>Simple Reservation Experience</h3>
+              <p>Clear information and human support from search to confirmation.</p>
             </div>
           </div>
         </div>
@@ -978,11 +978,11 @@ function Home() {
       <SeamlessAdvisorySection variant="flight" />
 
       {/* WE HELP YOU COMPARE MORE THAN PRICE (Desktop view) */}
-      <section className="compare-more-section" style={{ padding: '4rem 0', backgroundColor: '#ffffff', borderTop: '1px solid #e2e8f0' }}>
+      <section className="compare-more-section">
         <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-            <h2 style={{ fontSize: '2rem', color: '#1e293b', fontWeight: 800, marginBottom: '0.5rem' }}>We Help You Compare More Than Price</h2>
-            <p style={{ color: '#64748b', fontSize: '1.05rem', maxWidth: '650px', margin: '0 auto' }}>
+          <div className="flight-info-section-heading">
+            <h2>We Help You Compare More Than Price</h2>
+            <p>
               We focus on total journey quality and manageable travel details.
             </p>
           </div>

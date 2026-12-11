@@ -1069,3 +1069,63 @@
     transform: rotate(90deg) scale(0.96);
   }
 }
+
+
+/* Desktop informational sections share the Travel Risk tokens; their previous
+   inline white backgrounds bypassed theme changes. Keep mobile consolidation. */
+.flight-info-section-heading {text-align:center;margin-bottom:24px;}
+.flight-info-section-heading h2 {font-size:2rem;font-weight:800;margin:0 0 8px;}
+.flight-info-section-heading p {max-width:650px;margin:0 auto;}
+.who-we-help-section,.why-choose-section,.compare-more-section {padding:3.5rem 0;border-top:1px solid #e2e8f0;}
+.why-choose-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.5rem;}
+.why-card {padding:1.75rem 1.25rem;text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;}
+.why-icon {width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;font-size:1.35rem;margin-bottom:1rem;background:#faf5f7;color:#8b1538;border-radius:50%;}
+.why-card h3 {font-size:1.15rem;font-weight:700;margin:0 0 .5rem;}
+.why-card p {font-size:.92rem;line-height:1.5;margin:0;}
+@layer ft-desktop-flight-information {
+  html[data-ft-theme] :is(.who-we-help-section,.why-choose-section,.compare-more-section) {
+    background:var(--ft-bg) !important;
+    color:var(--ft-ink) !important;
+    border-color:var(--ft-border) !important;
+    padding:28px 0 !important;
+  }
+  html[data-ft-theme] .flight-info-section-heading h2 {
+    color:var(--ft-ink) !important;
+    font:750 clamp(23px,3vw,30px)/1.2 var(--ft-display) !important;
+    letter-spacing:-.025em;
+  }
+  html[data-ft-theme] .flight-info-section-heading p {
+    color:var(--ft-ink-2) !important;
+    font:400 15px/1.55 var(--ft-sans);
+  }
+  html[data-ft-theme] :is(.who-we-help-grid,.why-choose-grid,.compare-more-grid) {gap:16px;}
+  html[data-ft-theme] :is(.who-we-help-card,.why-card,.compare-card) {
+    background:var(--ft-surface-1) !important;
+    color:var(--ft-ink) !important;
+    border:1px solid var(--ft-border-strong) !important;
+    border-radius:var(--ft-radius-lg) !important;
+    box-shadow:var(--ft-shadow) !important;
+    padding:18px !important;
+  }
+  html[data-ft-theme] :is(.who-we-help-card,.why-card,.compare-card):hover {
+    background:var(--ft-surface-2) !important;
+    border-color:var(--ft-accent) !important;
+  }
+  html[data-ft-theme] :is(.who-we-help-card,.why-card,.compare-card) :is(h3,h4) {
+    color:var(--ft-ink) !important;
+    font:650 15px/1.4 var(--ft-display) !important;
+  }
+  html[data-ft-theme] :is(.who-we-help-card,.why-card,.compare-card) p {
+    color:var(--ft-ink-2) !important;
+    font:400 14px/1.55 var(--ft-sans) !important;
+  }
+  html[data-ft-theme] :is(.who-icon-wrapper,.why-icon) {
+    background:var(--ft-surface-3) !important;
+    color:var(--ft-accent) !important;
+    border:1px solid var(--ft-border) !important;
+    border-radius:var(--ft-radius-sm) !important;
+    width:44px;height:44px;
+  }
+  html[data-ft-theme] :is(.who-icon-wrapper,.why-icon) i {color:inherit !important;}
+  html[data-ft-theme] .compare-icon {color:var(--ft-accent) !important;}
+}

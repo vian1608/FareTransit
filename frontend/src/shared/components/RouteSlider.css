@@ -147,3 +147,42 @@
     padding-bottom: 0.5rem;
   }
 }
+
+
+/* Match the same Travel Risk control palette without altering route photos,
+   carousel sizing or scroll-snap behavior. */
+@layer ft-route-slider-theme {
+  html[data-ft-theme] .route-slider-title {color:var(--ft-ink) !important;}
+  html[data-ft-theme] .route-slider-card {
+    background:var(--ft-surface-1) !important;
+    border-color:var(--ft-border-strong) !important;
+    color:var(--ft-ink) !important;
+    border-radius:var(--ft-radius-lg) !important;
+    box-shadow:var(--ft-shadow) !important;
+  }
+  html[data-ft-theme] .route-slider-content h3 {color:var(--ft-ink) !important;}
+  html[data-ft-theme] .route-slider-content p {color:var(--ft-ink-2) !important;}
+  html[data-ft-theme] .route-slider-cta {
+    background:var(--ft-cta) !important;
+    color:var(--ft-accent-ink) !important;
+    -webkit-text-fill-color:var(--ft-accent-ink) !important;
+    border-color:transparent !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow) {
+    background:var(--ft-control-gradient) !important;
+    border:1px solid var(--ft-button-border) !important;
+    color:var(--ft-ink) !important;
+    border-radius:var(--ft-radius-sm) !important;
+    box-shadow:var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow):hover {
+    background:var(--ft-control-hover-gradient) !important;
+    border-color:var(--ft-control-hover-border) !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow) i {color:inherit !important;}
+  html[data-ft-theme] .route-slider-mobile-dot {background:var(--ft-border-strong) !important;}
+  html[data-ft-theme] .route-slider-mobile-dot--active {background:var(--ft-accent) !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-track {background:var(--ft-surface-2);}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb {background:var(--ft-border-strong);}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb:hover {background:var(--ft-ink-3);}
+}
