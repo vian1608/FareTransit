@@ -205,7 +205,7 @@ function ConsultingPayment({ paymentToken = null, initialSession = null }) {
                 <label>Country<input type="text" value={billing.country} onChange={(event) => handleChange('country', event.target.value)} required autoComplete="country-name" /></label>
               </fieldset>
 
-              <div className="stripe-secure-payment-notice" style={{ marginBottom: '1.25rem' }}>
+              <div className="stripe-secure-payment-notice">
                 <div className="stripe-notice-header">
                   <span className="secure-badge"><i className="fas fa-lock" aria-hidden="true" /> Secure Hosted Checkout</span>
                   <div className="card-brand-logos">
@@ -215,7 +215,7 @@ function ConsultingPayment({ paymentToken = null, initialSession = null }) {
                     <i className="fab fa-cc-discover" title="Discover" />
                   </div>
                 </div>
-                <p style={{ margin: '0.75rem 0 0', color: '#475569', lineHeight: 1.5 }}>
+                <p className="consulting-payment-hosted-copy">
                   Your card number and security code are entered only after you continue to the secure payment provider. FareTransit does not collect those values on this form.
                 </p>
               </div>
