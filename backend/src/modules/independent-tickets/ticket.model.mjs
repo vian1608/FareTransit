@@ -122,7 +122,7 @@ function importedFlightClocks(s){
 }
 export function mapBooking(b){
   const pp=rows(b.travellers||b.passengers);
-  const seg=rows(b.itinerary_segments||b.flights,60);
+  const seg=rows(b.itinerary_segments?.length?b.itinerary_segments:b.flights,60);
   const pm=b.payment_method||b.paymentMethod||{};
   const sourcePnr=b.airline_confirmation_number||b.airline_pnr||b.pnr;
   const first=seg[0]||{};
