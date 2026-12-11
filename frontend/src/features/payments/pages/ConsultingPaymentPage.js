@@ -236,7 +236,7 @@ function ConsultingPayment({ paymentToken = null, initialSession = null }) {
               {message && <p className={`consulting-payment-message consulting-payment-message--${status}`} role="alert">{message}</p>}
 
               <button type="submit" className="consulting-payment-submit" disabled={status === 'submitting'}>
-                {status === 'submitting' ? <><i className="fas fa-spinner fa-spin" /> Creating Secure Checkout…</> : `Continue to Secure Checkout — $${finalPrice}`}
+                {status === 'submitting' ? <><i className="fas fa-spinner fa-spin" /> Creating Secure Checkout…</> : `Continue to Secure Checkout - $${finalPrice}`}
               </button>
 
               <p className="consulting-payment-help">Questions before paying? <a href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a> or <a href="mailto:support@faretransit.com">support@faretransit.com</a></p>

@@ -5,7 +5,7 @@ import './LocationAutocomplete.css';
 function locationLabel(item = {}) {
   const airport = item.airportCode ? ` (${item.airportCode})` : '';
   const cityState = [item.address?.city, item.address?.state].filter(Boolean).join(', ');
-  return `${item.name || 'Enterprise location'}${airport}${cityState ? ` — ${cityState}` : ''}`;
+  return `${item.name || 'Enterprise location'}${airport}${cityState ? ` - ${cityState}` : ''}`;
 }
 
 /**

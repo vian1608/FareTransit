@@ -243,9 +243,9 @@ export function FlightResultRow({
                   <React.Fragment key={`${segment.from}-${segment.to}-${segmentIndex}`}>
                     <div className="tfs-flight-segment">
                       <div className="tfs-flight-segment__route">
-                        <div><strong>{segment.fromTime || '—'}</strong><span>{segment.fromName || segment.from} ({segment.from})</span><small>{formatDateShort(segment.fromDate)}</small></div>
+                        <div><strong>{segment.fromTime || '-'}</strong><span>{segment.fromName || segment.from} ({segment.from})</span><small>{formatDateShort(segment.fromDate)}</small></div>
                         <div className="tfs-flight-segment__line"><i className="fas fa-plane" /></div>
-                        <div><strong>{segment.toTime || '—'}</strong><span>{segment.toName || segment.to} ({segment.to})</span><small>{formatDateShort(segment.toDate)}</small></div>
+                        <div><strong>{segment.toTime || '-'}</strong><span>{segment.toName || segment.to} ({segment.to})</span><small>{formatDateShort(segment.toDate)}</small></div>
                       </div>
                       <div className="tfs-flight-segment__meta">
                         <span><strong>{segment.airline}</strong>{segment.flightNumber ? ` · ${segment.flightNumber}` : ''}</span>

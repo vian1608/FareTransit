@@ -223,7 +223,7 @@ export default function FlightSearchProgressOverlay() {
 
         {takingTooLong ? (
           <div className="tfs-flight-search-recovery">
-            <p>The flight provider has not finished responding yet. You are not stuck — choose an option below.</p>
+            <p>The flight provider has not finished responding yet. You are not stuck - choose an option below.</p>
             <div className="tfs-flight-search-recovery__actions">
               <button type="button" className="tfs-flight-search-retry" onClick={() => window.location.reload()}>
                 Retry search

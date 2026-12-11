@@ -146,7 +146,7 @@ export default function CarSearchResultsPage() {
           <div className="car-summary-info">
             <div className="summary-title-line"><i className="fas fa-car" aria-hidden="true" /><h2>Enterprise rentals at {pickupName}</h2></div>
             <p className="summary-dates-sub">
-              {searchParams?.pickupDate || '—'} ({searchParams?.pickupTime?.slice(0, 5) || '—'}) — {searchParams?.dropoffDate || '—'} ({searchParams?.dropoffTime?.slice(0, 5) || '—'})
+              {searchParams?.pickupDate || '-'} ({searchParams?.pickupTime?.slice(0, 5) || '-'}) - {searchParams?.dropoffDate || '-'} ({searchParams?.dropoffTime?.slice(0, 5) || '-'})
               {' '}• Driver age {searchParams?.driverAge || 25} • USD
             </p>
           </div>

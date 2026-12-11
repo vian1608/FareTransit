@@ -44,12 +44,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
   const isHotelSection = serviceNavActive === 'hotels';
   const isCarSection = serviceNavActive === 'cars';
   const defaultEyebrow = isHotelSection
-    ? 'FareTransit — Hotel Booking Assistance'
+    ? 'FareTransit - Hotel Booking Assistance'
     : isCarSection
-      ? 'FareTransit — Car Rental Search'
+      ? 'FareTransit - Car Rental Search'
       : variant === 'rail'
-        ? 'FareTransit — Rail Travel Support'
-        : 'FareTransit — Flight Booking Assistance';
+        ? 'FareTransit - Rail Travel Support'
+        : 'FareTransit - Flight Booking Assistance';
 
   const defaultChips = isHotelSection ? [
     { icon: 'fas fa-user-shield', label: 'Human Hotel Assistance' },

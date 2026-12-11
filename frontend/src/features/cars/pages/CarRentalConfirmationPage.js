@@ -55,7 +55,7 @@ export default function CarRentalConfirmationPage() {
         </div>
         <div className="rental-summary-line"><span>FareTransit reference</span><strong>{order?.orderReference}</strong></div>
         {order?.supplierConfirmation && <div className="rental-summary-line"><span>Enterprise confirmation</span><strong>{order.supplierConfirmation}</strong></div>}
-        <div className="rental-summary-line"><span>Vehicle class</span><strong>{vehicle.name || vehicle.category || 'Rental vehicle'}{vehicle.makeModel ? ` — ${vehicle.makeModel} or similar` : ''}</strong></div>
+        <div className="rental-summary-line"><span>Vehicle class</span><strong>{vehicle.name || vehicle.category || 'Rental vehicle'}{vehicle.makeModel ? ` - ${vehicle.makeModel} or similar` : ''}</strong></div>
         <div className="rental-summary-line"><span>Pickup</span><strong>{order?.pickupLocation?.name || search.location_id || 'Enterprise location'}</strong><small>{search.pickup_date} at {search.pickup_time}</small></div>
         <div className="rental-summary-line"><span>Return</span><strong>{order?.returnLocation?.name || search.return_location_id || search.location_id || 'Enterprise location'}</strong><small>{search.return_date} at {search.return_time}</small></div>
         <div className="rental-summary-price"><span>{order?.paymentStatus === 'captured' ? 'Total paid' : 'Authorized amount'}</span><strong>{money(order?.amount, order?.currency)}</strong></div>

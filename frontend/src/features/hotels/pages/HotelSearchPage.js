@@ -17,7 +17,7 @@ const day = (offset) => {
 const hotelHeroSlides = [
   {
     id: 'hotel-search-1',
-    eyebrow: 'FareTransit — Hotel Search & Booking Assistance',
+    eyebrow: 'FareTransit - Hotel Search & Booking Assistance',
     title: 'Search Hotels. Keep Every Request Trackable.',
     lead: 'Compare live hotel options and send your selected stay directly into our travel team workflow.',
     image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=80'

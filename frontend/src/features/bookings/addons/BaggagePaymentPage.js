@@ -70,7 +70,7 @@ export default function BaggagePaymentPage() {
           onApprove: async ({ orderId }) => {
             setMessage('Payment approved. Confirming your baggage payment…');
             setError('');
-            try { await addonAPI.capturePayPalOrder(token, orderId); setMessage('Payment received — baggage purchase is now in progress.'); await refresh(); }
+            try { await addonAPI.capturePayPalOrder(token, orderId); setMessage('Payment received - baggage purchase is now in progress.'); await refresh(); }
             catch (e) { setMessage(''); setError(e.message || 'Payment capture could not be confirmed. Please contact support before paying again.'); }
           },
           onCancel: () => setMessage('Payment cancelled. Your baggage request is unchanged.'),
