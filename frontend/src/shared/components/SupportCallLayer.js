@@ -41,42 +41,22 @@ function useBrowserPathname() {
 
 function productThemeForPath(pathname = '/') {
   if (pathname.startsWith('/hotels')) return 'hotels';
-  if (pathname.startsWith('/car-rentals')) return 'cars';
+  if (/^\/car-rentals?(?:\/|$)/.test(pathname)) return 'cars';
   return 'flights';
 }
 
+// Customer support is available on every public route, including newly added
+// landing pages, account pages, legal information and standalone payments.
 function isTravelJourneyPath(pathname = '/') {
-  if (pathname === '/') return true;
-
-  return [
-    '/search',
-    '/hotels',
-    '/car-rentals',
-    '/booking',
-    '/return-flight',
-    '/payment',
-    '/secure-payment',
-    '/authorize',
-    '/confirmation',
-    '/booking-confirmed',
-    '/flight-',
-    '/routes/',
-    '/book/',
-    '/changes/',
-    '/cancellation/',
-    '/travel-assistance',
-    '/booking-for-parents',
-    '/urgent-travel',
-    '/senior-travel',
-  ].some((prefix) => pathname.startsWith(prefix));
+  return !/^\/admin(?:\/|$)/i.test(pathname);
 }
 
 function isPrimaryLandingPath(pathname = '/') {
-  return pathname === '/' || pathname === '/hotels' || pathname === '/car-rentals';
+  return ['/', '/flights', '/hotels', '/car-rentals'].includes(pathname.replace(/\/$/, '') || '/');
 }
 
 function portalConfigForPath(pathname = '/') {
-  if (pathname === '/') {
+  if (pathname === '/' || pathname === '/flights') {
     return {
       selector: '#inquiry .flights-inquiry-card',
       theme: 'flights',
@@ -223,22 +203,37 @@ function useStickySupportVisibility(pathname, enabled, portalTarget) {
       const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
       const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
 
-      const anyInlineVisible = inlineNodes.some((node) => {
+      const isVisible = (node) => {
+        if (!node || node.getClientRects().length === 0) return false;
+        const style = window.getComputedStyle(node);
+        if (style.visibility === 'hidden' || style.display === 'none') return false;
         const rect = node.getBoundingClientRect();
         return rect.bottom > 0 && rect.top < viewportHeight && rect.right > 0 && rect.left < viewportWidth;
-      });
+      };
+
+      // The paid car landing already owns a fixed mobile call bar. Never
+      // display two floating call buttons, but allow the shared desktop one.
+      if (isVisible(document.querySelector('.car-call-sticky'))) {
+        setVisible(false);
+        return;
+      }
+
+      const anyInlineVisible = inlineNodes.some(isVisible);
 
       if (landingPath) {
         const primary = document.querySelector('[data-support-call-primary="true"]');
-        if (!primary) {
-          setVisible(false);
+        if (!primary || primary.getClientRects().length === 0) {
+          // Some public pages have no primary inline CTA at all.
+          setVisible(!anyInlineVisible);
           return;
         }
 
         const primaryRect = primary.getBoundingClientRect();
         const headerAllowance = Math.min(88, Math.max(12, viewportHeight * 0.08));
         const primaryHasBeenPassed = primaryRect.bottom <= headerAllowance;
-        setVisible(primaryHasBeenPassed && !anyInlineVisible);
+        // Also provide support above a below-the-fold primary call option.
+        const primaryIsBelowViewport = primaryRect.top >= viewportHeight;
+        setVisible((primaryHasBeenPassed || primaryIsBelowViewport || !isVisible(primary)) && !anyInlineVisible);
         return;
       }
 
@@ -294,7 +289,7 @@ export default function SupportCallLayer() {
         portalTarget,
       )}
 
-      {showSticky && (
+      {stickyEligible && showSticky && (
         <SupportCallCTA
           theme={theme}
           mode="sticky"
