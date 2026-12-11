@@ -6,6 +6,7 @@ import {validateLinkedBooking,validExternalPaymentReference} from './ticket.sour
 import {normalizeTicket,mapBooking,validateTicket,prepareCustomerDocument} from './ticket.model.mjs';
 import {renderTicket,ticketText} from './ticket.renderer.mjs';
 import {recipientEntries} from './ticket.recipients.mjs';
+import {normalizeResend,currentArchiveMatches,blockedBookingStatus} from './ticket.resend.mjs';
 import {readReservationRevision} from './reservation.repository.mjs';
 import {ticketSubject} from './ticket.subject.mjs';
 const router=express.Router();
@@ -132,6 +133,24 @@ router.post('/deliveries/:id/add-recipients',wrap(async(req,res)=>{
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:original.ticket_id,p_revision:original.revision,p_source:original.id,p_payload:null,p_entries:entries,p_actor:req.user.email||'owner'}));
  if(!result)return fail(res,409,'Archived delivery is no longer available.');
  res.status(202).json({success:true,deliveries:result});
+}));
+router.post('/deliveries/:id/resend',wrap(async(req,res)=>{
+ if(process.env.INDEPENDENT_TICKET_EMAIL_ENABLED!=='true'||process.env.INDEPENDENT_TICKET_WORKER_ENABLED!=='true'||!process.env.RESEND_API_KEY)return fail(res,503,'Independent email delivery is disabled or unconfigured.');
+ let input;try{input=normalizeResend(req.body);}catch(e){return fail(res,422,e.message);}
+ const original=check(await supabase.from('independent_ticket_deliveries').select('id,ticket_id,status,payload,pdf_path').eq('id',req.params.id).maybeSingle());
+ if(!original||original.status!=='sent'||!original.pdf_path)return fail(res,409,'A previously accepted delivery with an archived PDF is required.');
+ const t=await one(original.ticket_id);
+ if(!t||!currentArchiveMatches(original.payload.snapshot,t.draft))return fail(res,409,'Ticket content has changed. Review and send the latest verified ticket instead.');
+ if(t.source_booking_id){
+  const booking=await loadLinked(t.source_booking_id);
+  if(!booking||blockedBookingStatus(booking.status))return fail(res,409,'The original booking is unavailable or cancelled.');
+  const issues=validateLinkedBooking(mapBooking(booking),normalizeTicket(original.payload.snapshot));
+  if(issues.length)return fail(res,409,issues.join(' '));
+ }
+ const result=await supabase.rpc('ft_enqueue_independent_ticket_resend',{p_source:original.id,p_request:input.requestId,p_recipient:input.recipient,p_reason:input.reason,p_actor:req.user.email||'owner',p_expected_revision:t.revision});
+ if(result.error)return fail(res,409,'Resend blocked: check for a pending or uncertain delivery, recipient suppression, recent resend, or changed booking.');
+ if(!result.data)return fail(res,409,'Archived delivery is no longer available.');
+ res.status(202).json({success:true,deliveries:result.data});
 }));
 router.post('/deliveries/:id/retry',wrap(async(req,res)=>{
  if(process.env.INDEPENDENT_TICKET_EMAIL_ENABLED!=='true')return fail(res,503,'Independent email delivery is disabled.');
