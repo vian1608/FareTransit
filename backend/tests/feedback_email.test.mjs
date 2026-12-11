@@ -6,7 +6,7 @@ import {feedbackHtml,feedbackText,feedbackSubject,normalizeFeedbackEmail,feedbac
 const res=()=>({statusCode:200,body:null,set(){return this;},status(code){this.statusCode=code;return this;},json(body){this.body=body;return this;}});
 test('general feedback template is neutral, branded, and has an accessible review URL',()=>{
  for(const value of [feedbackHtml,feedbackText]){assert.match(value,/https:\/\/www\.trustpilot\.com\/review\/faretransit\.com/);assert.match(value,/Alex/);assert.match(value,/optional/i);assert.match(value,/positive or negative/);}
- assert.match(feedbackHtml,/href="tel:\+18887808855"/);assert.match(feedbackHtml,/href="mailto:support@faretransit.com"/);assert.match(feedbackText,/\+1 \(888\) 780-8855/);
+ assert.match(feedbackHtml,/href="tel:\+18009523332"/);assert.match(feedbackHtml,/href="mailto:support@faretransit.com"/);assert.match(feedbackText,/\+1 \(800\) 952-3332/);
  assert.match(feedbackSubject,/Fare Transit/);assert.doesNotMatch(feedbackHtml,/TRUST20|discount|5.star/i);
 });
 test('single email validation and day-scoped idempotency',()=>{

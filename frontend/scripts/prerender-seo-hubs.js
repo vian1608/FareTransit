@@ -5,8 +5,8 @@ const airportRows = require('../src/shared/data/carRentalAirports.json');
 const BUILD_DIR = path.resolve(__dirname, '..', 'build');
 const INDEX_FILE = path.join(BUILD_DIR, 'index.html');
 const ORIGIN = 'https://www.faretransit.com';
-const SUPPORT_PHONE_DISPLAY = '+1 (888) 780-8855';
-const SUPPORT_PHONE_HREF = 'tel:+18887808855';
+const SUPPORT_PHONE_DISPLAY = '+1 (800) 952-3332';
+const SUPPORT_PHONE_HREF = 'tel:+18009523332';
 
 const airportPages = airportRows.map((airport) => ({
   path: `/car-rental/airport/${airport.code}`,

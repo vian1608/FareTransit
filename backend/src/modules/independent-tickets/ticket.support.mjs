@@ -1,2 +1,3 @@
-export const supportPhone='+1 (888) 780-8855';
-export const supportPhoneUri='tel:+18887808855';
+import env from '../../config/env.mjs';
+export const supportPhone=env.supportPhoneDisplay;
+export const supportPhoneUri=env.supportPhoneHref;
