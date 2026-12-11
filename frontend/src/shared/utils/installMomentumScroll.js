@@ -1,82 +1,66 @@
-// Native document scrolling with an eased wheel-input tail.
-// Preserve touch scrolling and horizontal gestures; never move nested scrollers or
-// interfere with zoom, keyboard navigation, form fields, or booking dialogs.
+// Port of Travel Risk static/app.js momentumScroll().
+// Keep the exact easing, wheel units, target accumulation and stopping threshold.
+// Adapt only lifecycle, accessibility and native form/modal handling for React.
 export function installMomentumScroll() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let frame = 0;
-  let target = 0;
-  let lastY = 0;
-  let lastTime = 0;
-  let position = 0;
+  const EASE = 0.12;
+  let target = 0, current = 0, written = 0, raf = 0, last = 0;
   const maxY = () => Math.max(0, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight);
-  const clamp = (value, max) => Math.min(max, Math.max(0, value));
   const stop = () => {
-    if (frame) window.cancelAnimationFrame(frame);
-    frame = 0;
-    lastTime = 0;
+    if (raf) window.cancelAnimationFrame(raf);
+    raf = 0;
+    last = 0;
   };
   const blocked = () => reduced.matches
     || document.body.classList.contains('theme-admin')
-    || document.body.classList.contains('page-transitioning')
+    || document.documentElement.classList.contains('modal-open')
     || document.body.style.overflow === 'hidden'
-    || document.querySelector('[role="dialog"][aria-modal="true"],dialog[open],.nav--open,.tfs-flight-search-overlay,.tfs-route-waiter');
-  const isLocalControl = (event) => {
-    for (const node of event.composedPath()) {
-      if (!(node instanceof Element)) continue;
-      if (node === document.body || node === document.documentElement) break;
-      if (node.matches('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="listbox"],[role="combobox"],iframe,.traveldate-popover,.passenger-popover,.autocomplete-suggestions-list,.custom-select-dropdown,.custom-select-menu')) return true;
-      const style = window.getComputedStyle(node);
-      if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return true;
+    || document.querySelector('[role="dialog"][aria-modal="true"],dialog[open],.tfs-flight-search-overlay,.tfs-route-waiter');
+
+  function frame(now) {
+    // Something else moved the page: hand control back to native scrolling.
+    if (blocked() || Math.abs(window.scrollY - written) > 2) { stop(); return; }
+    target = Math.max(0, Math.min(maxY(), target));
+    const steps = last ? Math.min(3, (now - last) / (1000 / 60)) : 1;
+    last = now;
+    current += (target - current) * (1 - Math.pow(1 - EASE, steps));
+    if (Math.abs(target - current) < 0.5) current = target;
+    // Explicit instant write avoids the site's separate CSS smooth-scroll
+    // rule adding a second animation to every frame.
+    window.scrollTo({ top: current, behavior: 'instant' });
+    written = window.scrollY;
+    if (current === target) { stop(); return; }
+    raf = window.requestAnimationFrame(frame);
+  }
+
+  function scrollsInside(el, dy) {
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.matches('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="listbox"],[role="combobox"],iframe,.traveldate-popover,.passenger-popover,.autocomplete-suggestions-list,.custom-select-dropdown,.custom-select-menu,.nav--open')) return true;
+      const style = window.getComputedStyle(el);
+      if (!/(auto|scroll|overlay)/.test(style.overflowY) || el.scrollHeight <= el.clientHeight) continue;
+      if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+      if (/(contain|none)/.test(style.overscrollBehaviorY || '')) return true;
     }
     return false;
-  };
-  const animate = (now) => {
-    frame = 0;
-    // Respect external scrollTo, scrollbar dragging, anchors and route resets.
-    if (blocked() || Math.abs(window.scrollY - lastY) > 2) { stop(); return; }
-    target = clamp(target, maxY());
-    const dt = lastTime ? Math.min(40, Math.max(1, now - lastTime)) : 16.67;
-    lastTime = now;
-    position += (target - position) * (1 - Math.exp(-dt / 145));
-    const done = Math.abs(target - position) < 0.8;
-    if (done) position = target;
-    window.scrollTo({ top: position, behavior: 'instant' });
-    lastY = window.scrollY;
-    if (!done) frame = window.requestAnimationFrame(animate);
-    else lastTime = 0;
-  };
-  const wheel = (event) => {
-    // Wheel deltas differ by browser, OS, mouse driver and trackpad.
-    // Accept all vertical wheel input, including fractional pixel deltas;
-    // horizontal gestures, zoom and native local scroll areas remain native.
-    if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-        !Number.isFinite(event.deltaY) || event.deltaY === 0 ||
-        Math.abs(event.deltaX) > Math.abs(event.deltaY) * 0.35 ||
-        blocked() || isLocalControl(event)) {
+  }
+
+  function wheel(e) {
+    if (!e.cancelable || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented ||
+        !Number.isFinite(e.deltaY) || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
+        blocked() || !(e.target instanceof Element) || scrollsInside(e.target, e.deltaY)) {
       stop();
       return;
     }
-    const max = maxY();
-    const current = window.scrollY;
-    if (!max || (event.deltaY < 0 && current <= 0) || (event.deltaY > 0 && current >= max - 1)) {
+    e.preventDefault();
+    if (!raf || Math.abs(window.scrollY - written) > 2) {
       stop();
-      return;
+      current = target = written = window.scrollY;
     }
-    event.preventDefault();
-    const raw = event.deltaMode === 1 ? event.deltaY * 24 :
-      event.deltaMode === 2 ? event.deltaY * window.innerHeight : event.deltaY;
-    // A modest extra travel for mouse notches, not for small trackpad deltas.
-    const delta = Math.abs(raw) >= 40 ? raw * 1.18 : raw;
-    if (!frame || Math.abs(current - lastY) > 2 || Math.sign(target - current) !== Math.sign(delta)) {
-      stop();
-      position = current;
-      target = current;
-      lastY = current;
-    }
-    // Cap queued travel so rapid wheel events never create a long scroll backlog.
-    target = clamp(current + Math.max(-760, Math.min(760, target - current + delta)), max);
-    if (!frame) frame = window.requestAnimationFrame(animate);
-  };
+    const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1;
+    target = Math.max(0, Math.min(maxY(), target + e.deltaY * unit));
+    if (!raf) raf = window.requestAnimationFrame(frame);
+  }
+
   window.addEventListener('wheel', wheel, { passive: false });
   window.addEventListener('keydown', stop, { passive: true });
   window.addEventListener('pointerdown', stop, { passive: true });

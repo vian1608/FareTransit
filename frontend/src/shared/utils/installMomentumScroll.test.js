@@ -50,12 +50,19 @@ describe('public wheel momentum', () => {
     tick();
     const first = y;
     expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(delta);
+    expect(first).toBeCloseTo(delta * 0.12, 5);
     for (let i=0; i<15; i++) tick();
     expect(y).toBeGreaterThan(first);
-    expect(queue.size).toBeGreaterThan(0);
     for (let i=0; i<100; i++) tick();
     expect(queue.size).toBe(0);
+    expect(y).toBeCloseTo(delta, 5);
+  });
+  test('matches the reference 40px line wheel conversion', () => {
+    expect(wheel(3, {deltaMode:1}).defaultPrevented).toBe(true);
+    tick();
+    expect(y).toBeCloseTo(120 * 0.12, 5);
+    for (let i=0; i<100; i++) tick();
+    expect(y).toBeCloseTo(120, 5);
   });
   test('preserves zoom, horizontal gestures, form fields and reduced motion', () => {
     expect(wheel(100, {ctrlKey:true}).defaultPrevented).toBe(false);
