@@ -21,6 +21,7 @@ import './shared/styles/ResponsiveTravelRedundancy.css';
 import './shared/styles/CarCallMobileBottomFix.css';
 import './features/backoffice/AdminLegacyCompatibility.css';
 import './shared/styles/DisruptIQTheme.css';
+import './shared/styles/PublicPageThemeCoverage.css';
 import './shared/styles/PublicThemeContract.css';
 import App from './app/App';
 import BackOfficeRouter from './features/backoffice/BackOfficeRouter';

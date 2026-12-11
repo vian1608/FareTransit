@@ -49,7 +49,7 @@ export default function CarRentalConfirmationPage() {
       <Helmet><title>{title} | FareTransit</title><meta name="robots" content="noindex,nofollow" /></Helmet>
       <div className="rental-checkout-error" style={{ textAlign: 'left', maxWidth: 760 }}>
         <div style={{ textAlign: 'center', marginBottom: 26 }}>
-          <i className={order?.status === 'confirmed' ? 'fas fa-check-circle' : 'fas fa-clock'} style={{ fontSize: 42, color: order?.status === 'confirmed' ? '#126b43' : '#b7791f' }} />
+          <i className={order?.status === 'confirmed' ? 'fas fa-check-circle' : 'fas fa-clock'} style={{ fontSize: 42, color: order?.status === 'confirmed' ? 'var(--ft-low)' : 'var(--ft-moderate)' }} />
           <h1 style={{ marginBottom: 8 }}>{title}</h1>
           <p>{detail}</p>
         </div>
@@ -59,7 +59,7 @@ export default function CarRentalConfirmationPage() {
         <div className="rental-summary-line"><span>Pickup</span><strong>{order?.pickupLocation?.name || search.location_id || 'Enterprise location'}</strong><small>{search.pickup_date} at {search.pickup_time}</small></div>
         <div className="rental-summary-line"><span>Return</span><strong>{order?.returnLocation?.name || search.return_location_id || search.location_id || 'Enterprise location'}</strong><small>{search.return_date} at {search.return_time}</small></div>
         <div className="rental-summary-price"><span>{order?.paymentStatus === 'captured' ? 'Total paid' : 'Authorized amount'}</span><strong>{money(order?.amount, order?.currency)}</strong></div>
-        <p style={{ marginTop: 22, color: '#687386' }}>Need help? Call FareTransit at <a href={SUPPORT_PHONE_HREF}>{SUPPORT_PHONE_DISPLAY}</a>.</p>
+        <p style={{ marginTop: 22, color: 'var(--ft-ink-2)' }}>Need help? Call FareTransit at <a href={SUPPORT_PHONE_HREF}>{SUPPORT_PHONE_DISPLAY}</a>.</p>
       </div>
     </div>
   );
