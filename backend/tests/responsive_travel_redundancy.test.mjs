@@ -69,9 +69,11 @@ async function run() {
     supportCss.includes('.support-call-cta--flight-search-portal') &&
       supportCss.includes('position: static;') &&
       supportCss.includes('.support-call-sticky') &&
-      supportCss.includes('left: 0;') &&
-      supportCss.includes('right: 0;'),
-    'Mobile flight support must flow below the form, while sticky support uses a full-width bottom bar'
+      supportCss.includes('left: auto;') &&
+      supportCss.includes('right: max(12px, env(safe-area-inset-right));') &&
+      supportCss.includes('bottom: calc(12px + env(safe-area-inset-bottom));') &&
+      supportCss.includes('width: max-content;'),
+    'Mobile flight support must flow below the form, while sticky support floats in the bottom-right corner'
   );
 
   assert.ok(

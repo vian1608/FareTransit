@@ -55,7 +55,7 @@ if (!supportCta.includes('data-support-call-inline') || !supportCta.includes('da
 if (!supportLayer.includes('useStickySupportVisibility') || !supportLayer.includes('primaryHasBeenPassed') || !supportLayer.includes('!anyInlineVisible')) {
   fail('Sticky call CTA is not gated by primary-inline visibility.');
 }
-if (!supportCss.includes('position: static;') || !supportCss.includes('.support-call-sticky')) {
+if (!supportCss.includes('position: static;') || !supportCss.includes('.support-call-sticky') || !supportCss.includes('right: max(12px, env(safe-area-inset-right));') || !supportCss.includes('bottom: calc(12px + env(safe-area-inset-bottom));') || !supportCss.includes('width: max-content;')) {
   fail('Responsive flight inline/sticky CTA rules are incomplete.');
 }
 if (carPage.includes('className="car-mobile-cta"') || !carPage.includes('data-support-call-primary')) {

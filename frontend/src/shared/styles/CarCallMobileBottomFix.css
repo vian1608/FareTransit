@@ -117,12 +117,13 @@ body.car-call-landing-active .tfs-customer-back {
   .car-call-sticky {
     position: fixed;
     z-index: 100;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: min(340px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
     min-height: 0;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 8px;
+    border-radius: var(--ft-radius-lg, 12px);
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 10px;
     box-sizing: border-box;
@@ -186,6 +187,6 @@ body.car-call-landing-active .tfs-customer-back {
 
   .car-call-sticky__button {
     min-height: 40px;
-    padding: 0 11px;
+    padding: 0 9px;
   }
 }

@@ -202,8 +202,10 @@
    primary inline phone option has been passed and no inline CTA is visible. */
 .support-call-sticky {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  left: auto;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  max-width: calc(100% - 40px);
   z-index: 4600;
   display: inline-flex;
   align-items: center;
@@ -211,7 +213,7 @@
   min-height: 58px;
   padding: 0.52rem 0.62rem;
   border: 1px solid rgba(var(--call-accent-rgb), 0.26);
-  border-radius: 15px;
+  border-radius: var(--ft-radius-lg, 12px);
   background: #fff;
   color: var(--call-ink);
   box-shadow: 0 14px 38px rgba(15, 23, 42, 0.2);
@@ -255,7 +257,7 @@
 
 @media (max-width: 760px) {
   body:has(.support-call-sticky) .App {
-    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 
   .product-search-card__support .support-call-cta--card,
@@ -295,18 +297,19 @@
   }
 
   .support-call-sticky {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    min-height: 62px;
-    padding: 0.45rem max(12px, env(safe-area-inset-right)) calc(0.45rem + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-    border-width: 1px 0 0;
-    border-radius: 0;
-    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.16);
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
+    min-height: 58px;
+    padding: 6px;
+    border-width: 1px;
+    border-radius: var(--ft-radius-lg, 12px);
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
   }
 
-  .support-call-sticky .support-call-cta__copy small {
+  .support-call-sticky .support-call-cta__copy {
     display: none;
   }
 
