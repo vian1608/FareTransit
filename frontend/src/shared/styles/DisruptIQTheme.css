@@ -236,3 +236,35 @@ html[data-ft-theme] .footer a:hover {color:var(--ft-accent)!important;}
 html[data-ft-theme] .footer :is(.footer-bottom,.footer-section--collapsible) {border-color:var(--ft-border)!important;}
 @media(max-width:768px){html[data-ft-theme] .hero-slider__ui{padding:12px 16px 8px!important;}html[data-ft-theme] .travel-home-hero{padding-top:18px!important;}html[data-ft-theme] .airport-autocomplete-container .autocomplete-input{font-size:16px!important;}html[data-ft-theme] .traveldate-popover .traveldate-day{height:34px!important;}}
 @media(prefers-reduced-motion:reduce){html[data-ft-theme] :is(.autocomplete-suggestions-list,.traveldate-popover){animation:none!important;}}
+
+/* Public corner contract: match the header navigation's square geometry.
+   Important declarations in this layer take precedence over unlayered legacy
+   important radius rules, including page-specific styles. Preserve circular
+   functional indicators, native selection controls and vector graphics. */
+html[data-ft-corners="square"] {
+  --ft-corner-radius: 0px;
+  --ft-radius-sm: var(--ft-corner-radius);
+  --ft-radius: var(--ft-corner-radius);
+  --ft-radius-lg: var(--ft-corner-radius);
+  --tfs-radius-sm: var(--ft-corner-radius);
+  --tfs-radius-md: var(--ft-corner-radius);
+  --tfs-radius-lg: var(--ft-corner-radius);
+  --tfs-radius-xl: var(--ft-corner-radius);
+}
+@layer ft-public-corner-contract {
+  html[data-ft-corners="square"] body,
+  html[data-ft-corners="square"] body :where(*):not(
+    svg, svg *, canvas,
+    input[type="checkbox"], input[type="radio"], input[type="range"],
+    [role="radio"], [role="radio"] *,
+    [role="switch"], [role="switch"] *,
+    [class*="spinner"], [class*="spinner"] *,
+    [class*="avatar"], [class*="avatar"] *,
+    [class*="-dot"], [class*="__dot"],
+    [class*="-radio"], [class*="-radio"] *,
+    [class*="switch-thumb"], [class*="switch-knob"],
+    [class*="toggle-thumb"], [class*="toggle-knob"]
+  ) {
+    border-radius: var(--ft-corner-radius) !important;
+  }
+}
