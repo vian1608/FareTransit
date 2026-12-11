@@ -5,7 +5,7 @@ import './HeroSliderMobileOverrides.css';
 
 const ROTATE_MS = 5000;
 
-function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag }) {
+function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, showControls = true }) {
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const count = slides ? slides.length : 0;
@@ -139,37 +139,39 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
               </div>
             </div>
 
-            <div className="hero-slider__controls">
-              <button
-                type="button"
-                className="hero-slider__arrow"
-                onClick={goPrev}
-                aria-label="Previous slide"
-              >
-                <i className="fas fa-chevron-left" aria-hidden="true" />
-              </button>
-              <div className="hero-slider__dots" role="tablist" aria-label="Hero slides">
-                {slides.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === current}
-                    aria-label={`Slide ${index + 1} of ${count}`}
-                    className={`hero-slider__dot ${index === current ? 'hero-slider__dot--active' : ''}`}
-                    onClick={() => goTo(index)}
-                  />
-                ))}
+            {showControls && (
+              <div className="hero-slider__controls">
+                <button
+                  type="button"
+                  className="hero-slider__arrow"
+                  onClick={goPrev}
+                  aria-label="Previous slide"
+                >
+                  <i className="fas fa-chevron-left" aria-hidden="true" />
+                </button>
+                <div className="hero-slider__dots" role="tablist" aria-label="Hero slides">
+                  {slides.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === current}
+                      aria-label={`Slide ${index + 1} of ${count}`}
+                      className={`hero-slider__dot ${index === current ? 'hero-slider__dot--active' : ''}`}
+                      onClick={() => goTo(index)}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="hero-slider__arrow"
+                  onClick={goNext}
+                  aria-label="Next slide"
+                >
+                  <i className="fas fa-chevron-right" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                className="hero-slider__arrow"
-                onClick={goNext}
-                aria-label="Next slide"
-              >
-                <i className="fas fa-chevron-right" aria-hidden="true" />
-              </button>
-            </div>
+            )}
           </div>
         </div>
       </section>

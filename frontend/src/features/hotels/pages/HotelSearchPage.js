@@ -215,7 +215,7 @@ export default function HotelSearchPage() {
       <meta name="description" content="Search hotels and resorts by destination and dates, then submit a trackable hotel booking request to FareTransit travel team."/>
       <link rel="canonical" href="https://www.faretransit.com/hotels"/>
     </Helmet>
-    <HeroSlider slides={hotelHeroSlides} variant="flights" serviceNavActive="hotels" offerTag={heroOffer}/>
+    <HeroSlider slides={hotelHeroSlides} variant="flights" serviceNavActive="hotels" offerTag={heroOffer} showControls={false}/>
     <section className="hotel-search-section">
       <div className="container">
         <ProductSearchCard
