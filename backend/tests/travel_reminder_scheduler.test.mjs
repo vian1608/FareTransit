@@ -49,3 +49,14 @@ test('reminder workspace excludes cancelled, refunded, voided and deleted CRM re
  for(const status of ['PENDING','TICKETED','CONFIRMED','BOOKED'])assert.equal(isCurrentBookingSource({...base,status}),true);
  assert.ok(planMilestones(normalize({...base,status:'PENDING'}),config,now).every(x=>x.status==='skipped'));
 });
+
+test('only TICKETED CRM bookings can schedule reminders, never confirmed or booked alone',()=>{
+ for(const status of ['CONFIRMED','BOOKED','PENDING','AWAITING_AUTHORIZATION','CANCELLED','REFUNDED','VOIDED']){
+  const j=normalize({...base,status});assert.notEqual(j.status,'active');assert.ok(planMilestones(j,config,now).every(x=>x.status==='skipped'));
+ }
+ assert.ok(planMilestones(normalize(base),config,now).some(x=>x.status==='scheduled'));
+ const direct=normalize({...base,revision:1,current_revision:1,sent_at:new Date(now).toISOString()},'direct');
+ assert.ok(planMilestones(direct,config,now).every(x=>x.status==='skipped'));
+ const stale={...normalize(base),source_status:'CONFIRMED'};
+ assert.ok(planMilestones(stale,config,now).every(x=>x.status==='skipped'));
+});

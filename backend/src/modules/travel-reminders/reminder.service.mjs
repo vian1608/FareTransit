@@ -141,7 +141,16 @@ async function blockedRecipient(email){
  const rows=check(await supabase.from('travel_reminder_attempts').select('id').eq('recipient_email',email).in('delivery_status',['bounced','complained','suppressed']).limit(1));
  return rows.length>0;
 }
+async function hasTicketedBooking(j){
+ if(!j||j.source_type!=='booking'||String(j.source_status||'').toUpperCase()!=='TICKETED')return false;
+ const b=check(await supabase.from('bookings').select('id,status,deleted_at').eq('id',j.source_id).maybeSingle());
+ return Boolean(b&&!b.deleted_at&&String(b.status||'').trim().toUpperCase()==='TICKETED');
+}
 async function submitAttempt(attempt){
+ const live=await journey(attempt.journey_id);
+ if(!await hasTicketedBooking(live)||live.status!=='active'||live.opted_out||!Number.isFinite(Date.parse(live.departure_at))||Date.parse(live.departure_at)<=Date.now()){
+  return check(await supabase.from('travel_reminder_attempts').update({status:'failed',last_error:'Booking no longer eligible for travel reminders'}).eq('id',attempt.id).select('id,status,provider_message_id,accepted_at,last_error').single());
+ }
  // Never automatically retry an uncertain network response. The persisted request
  // ID is also used as the provider idempotency key; provider acceptance is not delivery.
  let outcome;
@@ -162,7 +171,7 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
  // Restrict to the verified primary contact. Alternate addresses need a separate
  // recipient authorization workflow; a text field is not proof of authorization.
  if(!validEmail(email)||email!==j.customer_email||await blockedRecipient(email))throw Error('Primary recipient is unavailable or suppressed');
- if(j.source_type!=='booking'||!await journey(j.id)||j.status!=='active'||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
+ if(!await hasTicketedBooking(j)||!await journey(j.id)||j.status!=='active'||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
  const content=renderReminder(j,stage);
  const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf}).select('*').single();
  if(r.error?.code==='23505'){
@@ -174,7 +183,7 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
 }
 export async function manualSend(id,body,actor){
  if(!sendConfigured())throw Error('Email delivery is not activated');
- const config=await settings();if(config.dry_run)throw Error('Dry-run mode prevents email delivery');
+ const config=await settings();if(config.dry_run||!config.allow_booking)throw Error('CRM reminder delivery is disabled');
  if(body.confirm!==true||!validId(body.requestId))throw Error('Explicit recipient confirmation and request ID required');
  await syncJourneys();
  const j=await journey(id);if(!j)throw Error('Journey not found');
@@ -203,7 +212,7 @@ export async function runWorker({max=5,now=Date.now()}={}){
    // Refresh source facts immediately before sending, preserving exclusion/opt-out.
    await syncJourneys(Date.now());
    const [j,current]=await Promise.all([journey(r.journey_id),settings()]);
-   if(!j||j.excluded||j.opted_out||j.status!=='active'||departureIdentity(j)!==r.departure_identity||!current.enabled||current.dry_run||!current.stages.includes(r.milestone)||(j.source_type==='booking'?!current.allow_booking:!current.allow_direct)||Date.parse(j.departure_at)<=Date.now()+2*H||await blockedRecipient(j.customer_email)){
+   if(!j||!await hasTicketedBooking(j)||j.excluded||j.opted_out||j.status!=='active'||departureIdentity(j)!==r.departure_identity||!current.enabled||current.dry_run||!current.stages.includes(r.milestone)||(j.source_type==='booking'?!current.allow_booking:!current.allow_direct)||Date.parse(j.departure_at)<=Date.now()+2*H||await blockedRecipient(j.customer_email)){
     check(await supabase.from('travel_reminders').update({status:'skipped',skip_reason:'Eligibility changed before send'}).eq('id',r.id).eq('status','processing'));continue;
    }
    const a=await insertAttempt(j,r.milestone,'auto:'+r.id,'automatic',null,null,j.customer_email,r.id);
