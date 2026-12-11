@@ -1,4 +1,4 @@
-// Use reachable left-aligned snap points instead of the viewport center.
+// Reachable card-aligned destinations, with a single meaningful final stop.
 export function getRouteSnapPoints(offsets, maxScroll) {
   const max = Math.max(0, maxScroll);
   const points = [];
@@ -8,6 +8,16 @@ export function getRouteSnapPoints(offsets, maxScroll) {
       points.push({ left, index });
     }
   });
+  // A sliver at the right boundary is not a separate card step. Replace the
+  // penultimate destination with the real end so Previous moves visibly.
+  if (points.length > 2) {
+    const end = points[points.length - 1];
+    const prev = points[points.length - 2];
+    const step = prev.left - points[points.length - 3].left;
+    if (Math.abs(end.left - max) <= 1 && end.left - prev.left < step / 2) {
+      points.splice(points.length - 2, 2, { left: end.left, index: prev.index });
+    }
+  }
   return points;
 }
 
@@ -18,6 +28,10 @@ export function nearestRouteSnap(points, left) {
 
 export function nextRouteSnap(points, left, direction) {
   if (!points.length) return null;
-  if (direction > 0) return points.find(point => point.left > left + 1) || points[0];
-  return [...points].reverse().find(point => point.left < left - 1) || points[points.length - 1];
+  const nearest = nearestRouteSnap(points, left);
+  // Treat small layout rounding or an incomplete native snap as the same
+  // position, and always advance to a different meaningful destination.
+  const index = points.indexOf(nearest);
+  const next = (index + (direction > 0 ? 1 : -1) + points.length) % points.length;
+  return points[next];
 }

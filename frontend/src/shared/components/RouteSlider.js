@@ -8,6 +8,7 @@ const AUTO_INTERVAL_MS = 4500;
 const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, title = 'Popular Flight Options' }) => {
   const sliderRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [manualNavigation, setManualNavigation] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
   // Track a requested destination independently of scroll events fired
@@ -19,8 +20,8 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
     const el = sliderRef.current;
     if (!el) return null;
     const cards = Array.from(el.querySelectorAll('.route-slider-card'));
-    const origin = el.getBoundingClientRect().left + el.clientLeft;
-    const offsets = cards.map(card => card.getBoundingClientRect().left - origin + el.scrollLeft);
+    // offsetLeft is unaffected by the page's entrance animation or card hover.
+    const offsets = cards.map(card => card.offsetLeft - (cards[0]?.offsetLeft || 0));
     const max = Math.max(0, el.scrollWidth - el.clientWidth);
     return { el, offsets, max, points: getRouteSnapPoints(offsets, max) };
   }, []);
@@ -81,6 +82,7 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
   }, [scheduleSettle, syncIndex]);
 
   const onNativeInput = useCallback(() => {
+    setManualNavigation(true);
     clearPending();
     syncIndex();
   }, [clearPending, syncIndex]);
@@ -98,11 +100,11 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
   }, [routes.length, clearPending, syncIndex]);
 
   useEffect(() => {
-    if (!autoPlay || isPaused || routes.length < 2 ||
+    if (!autoPlay || isPaused || manualNavigation || routes.length < 2 ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setInterval(() => scrollByCard(1), AUTO_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [autoPlay, isPaused, routes.length, scrollByCard]);
+  }, [autoPlay, isPaused, manualNavigation, routes.length, scrollByCard]);
 
   return (
     <div
@@ -115,10 +117,10 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
       <div className="route-slider-header">
         <h2 className={`${btnClassPrefix}-section__title route-slider-title`}>{title}</h2>
         <div className="route-slider-controls">
-          <button type="button" className="slider-control-btn" onClick={() => scrollByCard(-1)} aria-label="Previous route">
+          <button type="button" className="slider-control-btn" onClick={() => { setManualNavigation(true); scrollByCard(-1); }} aria-label="Previous route">
             <i className="fas fa-chevron-left" aria-hidden="true" />
           </button>
-          <button type="button" className="slider-control-btn" onClick={() => scrollByCard(1)} aria-label="Next route">
+          <button type="button" className="slider-control-btn" onClick={() => { setManualNavigation(true); scrollByCard(1); }} aria-label="Next route">
             <i className="fas fa-chevron-right" aria-hidden="true" />
           </button>
         </div>
@@ -150,7 +152,7 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
 
       {routes.length > 1 && (
         <div className="route-slider-mobile-nav" aria-label="Route navigation controls">
-          <button type="button" className="route-slider-mobile-arrow" onClick={() => scrollByCard(-1)} aria-label="Previous route">
+          <button type="button" className="route-slider-mobile-arrow" onClick={() => { setManualNavigation(true); scrollByCard(-1); }} aria-label="Previous route">
             <i className="fas fa-chevron-left" aria-hidden="true" />
           </button>
           <div className="route-slider-mobile-dots" role="tablist" aria-label="Routes">
@@ -162,11 +164,11 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
                 aria-selected={index === activeIndex}
                 aria-label={`Route ${index + 1}: ${route.title}`}
                 className={`route-slider-mobile-dot ${index === activeIndex ? 'route-slider-mobile-dot--active' : ''}`}
-                onClick={() => scrollToIndex(index)}
+                onClick={() => { setManualNavigation(true); scrollToIndex(index); }}
               />
             ))}
           </div>
-          <button type="button" className="route-slider-mobile-arrow" onClick={() => scrollByCard(1)} aria-label="Next route">
+          <button type="button" className="route-slider-mobile-arrow" onClick={() => { setManualNavigation(true); scrollByCard(1); }} aria-label="Next route">
             <i className="fas fa-chevron-right" aria-hidden="true" />
           </button>
         </div>

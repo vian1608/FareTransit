@@ -46,7 +46,7 @@ export function installMomentumScroll() {
 
   function wheel(e) {
     if (!e.cancelable || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented ||
-        !Number.isFinite(e.deltaY) || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
+        !Number.isFinite(e.deltaY) || !e.deltaY || Math.abs(e.deltaX) >= Math.abs(e.deltaY) ||
         blocked() || !(e.target instanceof Element) || scrollsInside(e.target, e.deltaY)) {
       stop();
       return;

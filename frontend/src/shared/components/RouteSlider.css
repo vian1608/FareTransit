@@ -39,10 +39,11 @@
 }
 
 .route-slider {
+  position: relative;
   display: flex;
   gap: 1.5rem;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 14px; /* compact breathing room above the scrollbar */
