@@ -5,7 +5,7 @@ const columns='id,kind,recipient,actor,subject,details,provider_id,last_error,cr
 const database=async()=> (await import('../../integrations/supabase/supabase.client.mjs')).default;
 const withOpenPixel=(html,token)=>uuid.test(token||'')?html.replace('</body>','<img src="https://www.faretransit.com/api/customer-service-email-open/'+token+'.gif" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px"/></body>'):html;
 const statuses=new Set(['processing','accepted','sent','delivered','engaged','delivery_delayed','failed','uncertain','bounced','complained','suppressed','opened','clicked']);
-const kinds=new Set(['feedback','refund']);
+const kinds=new Set(['feedback','refund','manual']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(res,status,message)=>res.status(status).json({success:false,error:{code:'CUSTOMER_SERVICE_EMAIL',message}});
 const actorOf=req=>String(req.user?.email||req.user?.id||'admin').slice(0,254);
