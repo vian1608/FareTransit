@@ -473,6 +473,8 @@ html[data-ft-corners="travel-risk"] {
     .hero-trust-badge,
     .ft-theme-switch,
     .service-nav,
+    .how-helps-tablist,
+    .how-helps-icon,
     .mobile-service-switcher,
     .search-tabs-header) { border-radius: var(--ft-radius-sm) !important; }
   html[data-ft-corners="travel-risk"] :is(.flights-btn--cta,
@@ -508,6 +510,7 @@ html[data-ft-corners="travel-risk"] {
     .tfs-flight-search-retry) { border-radius: var(--ft-radius-cta) !important; }
   html[data-ft-corners="travel-risk"] :is(.ft-theme-switch button,
     .service-nav__item,
+    .how-helps-tab,
     .mobile-service-switcher__item,
     .search-tabs-header .tab-btn,
     .tab-btn,

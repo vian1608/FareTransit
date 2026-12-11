@@ -292,3 +292,89 @@
     font-size: 0.88rem;
   }
 }
+
+
+/* Use the same shared palette and segmented-control geometry as the rest of
+   the public site. Layered important declarations also cover the mobile
+   GlobalSliderControls overrides, without changing carousel behavior. */
+@layer ft-how-helps-theme {
+  html[data-ft-theme] .how-helps-section {
+    background: var(--ft-bg) !important;
+    color: var(--ft-ink) !important;
+    border-color: var(--ft-border) !important;
+  }
+  html[data-ft-theme] .how-helps-section :is(.how-helps-header h2,.how-helps-card h3) {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+  }
+  html[data-ft-theme] .how-helps-section :is(.how-helps-sub,.how-helps-card p) {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-card-counter {
+    color: var(--ft-ink-3) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-tablist {
+    background: var(--ft-surface-1) !important;
+    border-color: var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-sm) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-tab {
+    background: var(--ft-button-bg) !important;
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+    border-radius: var(--ft-radius-segment,5px) !important;
+    box-shadow: 0 0 0 1px var(--ft-button-border) inset !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-tab:hover {
+    background: var(--ft-button-hover) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-tab[aria-selected="true"] {
+    background: var(--ft-selected) !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+    box-shadow: 0 0 0 1px var(--ft-selected-ring) inset !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-tab span {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-card {
+    background: var(--ft-surface-1) !important;
+    border-color: var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-lg) !important;
+    box-shadow: var(--ft-shadow) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-card-stage {
+    border-radius: var(--ft-radius-lg) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-icon {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border-color: var(--ft-border) !important;
+    border-radius: var(--ft-radius-sm) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-arrow {
+    background: transparent !important;
+    color: var(--ft-ink-2) !important;
+    border-color: var(--ft-border-strong) !important;
+    box-shadow: none !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-arrow:hover {
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-dot {
+    background: var(--ft-border-strong) !important;
+  }
+  html[data-ft-theme] .how-helps-section .how-helps-dot[aria-selected="true"] {
+    background: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .how-helps-section :is(.how-helps-tab,.how-helps-arrow,.how-helps-dot):focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-ft-theme] .how-helps-section .how-helps-card {
+      animation: none !important;
+    }
+  }
+}
