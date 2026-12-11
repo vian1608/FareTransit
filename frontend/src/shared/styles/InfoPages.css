@@ -836,3 +836,121 @@
     transition: none !important;
   }
 }
+
+
+/* Shared informational/contact surfaces must follow the active public theme.
+   The previous white card and burgundy hero declarations were independent of
+   the theme switch. Preserve the responsive layout and existing actions. */
+html[data-ft-theme] .info-page {
+  --info-burgundy: var(--ft-accent);
+  --info-burgundy-deep: var(--ft-accent-2);
+  --info-gold: var(--ft-accent);
+  --info-teal: var(--ft-accent-2);
+  --info-navy: var(--ft-ink);
+  --info-copy: var(--ft-ink-2);
+  --info-muted: var(--ft-ink-3);
+  --info-border: var(--ft-border-strong);
+  --info-surface: var(--ft-surface-1);
+  --info-background: var(--ft-bg);
+  background: var(--info-background);
+  color: var(--info-copy);
+}
+html[data-ft-theme] .info-page .info-hero {
+  background: var(--ft-bg);
+  color: var(--ft-ink);
+  border-bottom: 1px solid var(--ft-border);
+}
+html[data-ft-theme] .info-page .info-hero::after {
+  border-color: var(--ft-border);
+  box-shadow: none;
+}
+html[data-ft-theme] .info-page .info-hero__glow--one {
+  background: color-mix(in srgb, var(--ft-accent) 7%, transparent);
+}
+html[data-ft-theme] .info-page .info-hero__glow--two {
+  background: color-mix(in srgb, var(--ft-accent-2) 7%, transparent);
+}
+html[data-ft-theme] .info-page .info-hero h1 {
+  font: 750 clamp(28px, 4vw, 42px)/1.1 var(--ft-display);
+  letter-spacing: -.025em;
+  background: var(--ft-hero-grad);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+html[data-ft-theme] .info-page :is(.info-breadcrumbs,.info-breadcrumbs a,.info-hero__copy > p) {
+  color: var(--ft-ink-2);
+}
+html[data-ft-theme] .info-page :is(.info-breadcrumbs i,.info-eyebrow,.info-breadcrumbs a:hover) {
+  color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page :is(.info-hero__icon,.contact-method-card .contact-method-card__icon,.info-section__number,.info-support__icon) {
+  background: var(--ft-surface-3);
+  border: 1px solid var(--ft-border);
+  color: var(--ft-accent);
+  box-shadow: none;
+}
+html[data-ft-theme] .info-page :is(.info-toc__card,.info-section,.info-card,.contact-method-card,.contact-business-card,.info-support__card) {
+  background: var(--ft-surface-1);
+  border: 1px solid var(--ft-border-strong);
+  box-shadow: var(--ft-shadow);
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page .contact-method-card:hover {
+  border-color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page :is(.contact-business-detail,.contact-payment-card,.info-updated-pill) {
+  background: var(--ft-surface-3);
+  color: var(--ft-ink-2);
+  border: 1px solid var(--ft-border);
+}
+html[data-ft-theme] .info-page :is(.contact-payment-card h3,.info-support__copy h2,.info-updated-pill strong) {
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page :is(.contact-payment-card p,.info-support__copy p,.info-toc a) {
+  color: var(--ft-ink-2);
+}
+html[data-ft-theme] .info-page .contact-payment-card > i {
+  color: var(--ft-accent-2);
+}
+html[data-ft-theme] .info-page .info-support__card::after {
+  background: color-mix(in srgb, var(--ft-accent) 5%, transparent);
+}
+html[data-ft-theme] .info-page :is(.info-toc a:hover,.info-toc a:focus-visible) {
+  background: var(--ft-surface-3);
+  color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page .info-button--primary {
+  background: var(--ft-cta);
+  color: var(--ft-accent-ink);
+  border: 1px solid transparent;
+  box-shadow: var(--ft-cta-shadow);
+}
+html[data-ft-theme] .info-page .info-button--secondary {
+  background: var(--ft-button-bg);
+  color: var(--ft-ink);
+  border: 1px solid var(--ft-button-border);
+}
+html[data-ft-theme] .info-page .info-button--secondary:hover {
+  background: var(--ft-button-hover);
+}
+html[data-ft-theme] .info-page .info-button i {
+  color: inherit;
+  margin: 0;
+  font-size: 1em;
+}
+html[data-ft-theme] .info-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),textarea,select) {
+  background: var(--ft-surface-2);
+  border: 1px solid var(--ft-border-strong);
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
+  color: var(--ft-placeholder);
+}
+@media (max-width: 980px) {
+  html[data-ft-theme] .info-page .info-toc a {
+    background: var(--ft-surface-2);
+    border-color: var(--ft-border);
+  }
+}
