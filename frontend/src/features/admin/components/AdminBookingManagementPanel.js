@@ -199,6 +199,7 @@ function PaymentMerchantSelect({ split, options, onSelect, onManualChange }) {
 export default function AdminBookingManagementPanel() {
   const { code } = useParams();
   const [booking, setBooking] = useState(null);
+  const [savedReservations,setSavedReservations]=useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState({});
@@ -228,6 +229,7 @@ export default function AdminBookingManagementPanel() {
   const hydrate = useCallback(next => {
     if (!next) return;
     setBooking(next);
+    setSavedReservations(false);
     setStatusForm({ status: normalizeStatus(next.status || next.bookingStatus), notes: next.internal_notes || next.internalNotes || '' });
     const loadedSegments = extractSegments(next).map(normalizeSegment);
     setSegments(loadedSegments);
@@ -779,8 +781,8 @@ export default function AdminBookingManagementPanel() {
 
       <details className="abm-section" open>
         <summary><strong>7. Airline Ticket / PNR</strong><span>Carrier confirmation and ticket details</span></summary>
-        <AirlineReservationEditor booking={booking} />
-        <div className="abm-body abm-grid abm-grid--4">
+        <AirlineReservationEditor key={booking.id} booking={booking} autoOpen={new Set(extractSegments(booking).map(normalizeSegment).map(s=>s.carrier_code).filter(Boolean)).size>1} onGrouped={setSavedReservations} />
+        {!savedReservations&&new Set(extractSegments(booking).map(normalizeSegment).map(s=>s.carrier_code).filter(Boolean)).size<=1&&<><div className="abm-body abm-grid abm-grid--4">
           <label><span>Airline name</span><input value={ticketForm.airlineName} onChange={event => setTicketForm(current => ({ ...current, airlineName: event.target.value }))} /></label>
           <label><span>Airline code</span><input maxLength={3} value={ticketForm.airlineCode} onChange={event => setTicketForm(current => ({ ...current, airlineCode: event.target.value.toUpperCase() }))} /></label>
           <label><span>PNR (6 chars)</span><input maxLength={6} value={ticketForm.airlineConfirmationNumber} onChange={event => setTicketForm(current => ({ ...current, airlineConfirmationNumber: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) }))} /></label>
@@ -790,7 +792,7 @@ export default function AdminBookingManagementPanel() {
           <label className="abm-span-2"><span>Ticket notes</span><textarea value={ticketForm.ticketNotes} onChange={event => setTicketForm(current => ({ ...current, ticketNotes: event.target.value }))} /></label>
           <SectionMessage state={messages.ticket} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={busy.ticket}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={busy.ticket}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div></>}
       </details>
 
       <details className="abm-section" open>
