@@ -41,7 +41,7 @@
           "url": "https://www.faretransit.com/",
           "logo": "https://www.faretransit.com/favicon.png",
           "description": "Travel-search and reservation assistance for flights, hotels and car rentals with real human support.",
-          "telephone": "+1-888-780-8855",
+          "telephone": "+1-800-952-3332",
           "email": "support@faretransit.com",
           "address": {
             "@type": "PostalAddress",
@@ -57,7 +57,7 @@
           },
           "contactPoint": {
             "@type": "ContactPoint",
-            "telephone": "+1-888-780-8855",
+            "telephone": "+1-800-952-3332",
             "contactType": "customer service",
             "areaServed": "US",
             "availableLanguage": "English"
@@ -83,8 +83,8 @@
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag = window.gtag || gtag;
 
-    window.__fareTransitOriginalPhoneDisplay = '+1 (888) 780-8855';
-    window.__fareTransitOriginalPhoneDigits = '18887808855';
+    window.__fareTransitOriginalPhoneDisplay = '+1 (800) 952-3332';
+    window.__fareTransitOriginalPhoneDigits = '18009523332';
 
     window.fareTransitReplacePhoneText = function (link, formatted) {
       var dedicatedNodes = link.querySelectorAll('[data-support-phone-text="true"]');
@@ -95,7 +95,7 @@
 
       var walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
       var node;
-      var pattern = /\+?1?\s*\(?888\)?[\s-]*780[\s-]*8855/;
+      var pattern = /\+?1?\s*\(?800\)?[\s-]*952[\s-]*3332/;
       while ((node = walker.nextNode())) {
         if (pattern.test(node.nodeValue || '')) {
           node.nodeValue = String(node.nodeValue || '').replace(pattern, formatted);
@@ -112,7 +112,7 @@
       var mobileHref = String(mobile).replace(/^tel:/i, '');
       document.querySelectorAll('a[href^="tel:"]').forEach(function (link) {
         var hrefDigits = (link.getAttribute('href') || '').replace(/\D/g, '');
-        if (hrefDigits !== window.__fareTransitOriginalPhoneDigits && hrefDigits !== '8887808855') return;
+        if (hrefDigits !== window.__fareTransitOriginalPhoneDigits && hrefDigits !== '8009523332') return;
 
         link.setAttribute('href', 'tel:' + mobileHref);
         window.fareTransitReplacePhoneText(link, formatted);
@@ -157,7 +157,7 @@
       var attribution = window.fareTransitGetCallAttribution();
       var label = (link.getAttribute('aria-label') || link.textContent || 'Phone CTA').replace(/\s+/g, ' ').trim().slice(0, 100);
       var forwardingActive = !!window.__fareTransitGoogleForwardingMobile &&
-        digits !== window.__fareTransitOriginalPhoneDigits && digits !== '8887808855';
+        digits !== window.__fareTransitOriginalPhoneDigits && digits !== '8009523332';
 
       window.gtag('event', 'phone_click', {
         send_to: 'G-TBWQGCGY6B',
@@ -199,7 +199,7 @@
     window.gtag('config', 'AW-18364862445');
     window.gtag('config', 'AW-18445776391');
     window.gtag('config', 'AW-18445776391/npW0CKTQwfwcEIfs0NtE', {
-      'phone_conversion_number': '+1 (888) 780-8855',
+      'phone_conversion_number': '+1 (800) 952-3332',
       'phone_conversion_callback': window.fareTransitPhoneConversionCallback
     });
     window.gtag('config', 'G-TBWQGCGY6B');
