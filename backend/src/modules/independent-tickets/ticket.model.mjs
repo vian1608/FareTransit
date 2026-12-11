@@ -120,21 +120,42 @@ function importedFlightClocks(s){
   }
   return {departureDate,arrivalDate,departureTime:departure.clock,arrivalTime:arrival.clock};
 }
+// Sort imported source flights, never the editor's existing draft or seat assignments.
+export function orderImportedSegments(segments){
+ const compare=(a,b)=>String(a.departureDate||'').localeCompare(String(b.departureDate||''))||String(a.departureTime||'').localeCompare(String(b.departureTime||''))||String(a.carrier||'').localeCompare(String(b.carrier||''))||String(a.flight||'').localeCompare(String(b.flight||''));
+ return ['outbound','inbound'].flatMap(direction=>{
+  const journey=segments.filter(s=>s.direction===direction).sort(compare);
+  if(journey.every((s,i)=>!i||journey[i-1].to===s.from))return journey;
+  // A date-line crossing may make local calendar order misleading. Only use
+  // an unambiguous connected chain; leave ambiguous/disconnected data to validation.
+  const starts=journey.filter(s=>!journey.some(other=>other!==s&&other.to===s.from));
+  if(starts.length!==1)return journey;
+  const chain=[starts[0]],remaining=journey.filter(s=>s!==starts[0]);
+  while(remaining.length){
+   const next=remaining.filter(s=>s.from===chain[chain.length-1].to);
+   if(next.length!==1)return journey;
+   chain.push(next[0]);remaining.splice(remaining.indexOf(next[0]),1);
+  }
+  return chain;
+ });
+}
 export function mapBooking(b){
   const pp=rows(b.travellers||b.passengers);
   const seg=rows(b.itinerary_segments?.length?b.itinerary_segments:b.flights,60);
   const pm=b.payment_method||b.paymentMethod||{};
   const sourcePnr=b.airline_confirmation_number||b.airline_pnr||b.pnr;
-  const first=seg[0]||{};
   const grouped=Array.isArray(b.reservationGroups)&&b.reservationGroups.length>0;
   const context=grouped?reservationContext(b):null;
   const sourceById=new Map((context?.segments||[]).map(s=>[s.id,s.source]));
+  const mappedSegments=orderImportedSegments(seg.map(s=>({...(grouped?{id:s.id,source:sourceById.get(s.id)}:{}),direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})));
+  const first=mappedSegments[0]||{};
   return normalizeTicket({
     ...(grouped?{reservationGroups:b.reservationGroups}:{}),
     customer:{name:b.passenger_name,email:b.email||b.contacts?.[0]?.email,phone:b.phone},
     passengers:pp.length?pp.map((p,i)=>({...(grouped?{id:p.id}:{}),name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||(pp.length===1?b.ticket_number:'')})):[{name:b.passenger_name,ticketNumber:b.ticket_number}],
-    references:sourcePnr?[{carrier:first.carrier_code||first.marketing_carrier_code||b.airline_code,pnr:sourcePnr}]:[],
-    segments:seg.map(s=>({...(grouped?{id:s.id,source:sourceById.get(s.id)}:{}),direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
+    references:sourcePnr?[{carrier:first.carrier||b.airline_code,pnr:sourcePnr}]:[],
+    segments:mappedSegments,
+
     payment:{show:Boolean(b.payment_splits?.length),merchants:rows(b.payment_splits).map(s=>({merchant:s.merchant_name||s.merchantName,amount:s.amount,currency:s.currency||b.currency,cardBrand:pm.card_brand,cardLast4:pm.card_last4,status:'pending'}))},
     documentType:'itinerary'
   });
