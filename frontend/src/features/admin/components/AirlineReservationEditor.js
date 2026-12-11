@@ -4,18 +4,18 @@ import AirlineLogo from '../../../shared/components/AirlineLogo';
 import {getAirlineName} from '../../../shared/utils/airlineCatalog';
 
 // The reservation editor is separate from the legacy single-PNR fields.
-export default function AirlineReservationEditor({booking,onSaved}){
- const [open,setOpen]=useState(false),[state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+export default function AirlineReservationEditor({booking,onSaved,autoOpen=false,onGrouped}){
+ const [open,setOpen]=useState(autoOpen),[state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const endpoint='/admin/bookings/'+encodeURIComponent(booking.id)+'/ticket-reservations';
- const load=async()=>{setBusy(true);setError('');setNotice('');try{const r=await api.get(endpoint);setState(r.data.data);}catch(e){setError(getApiErrorMessage(e,'Could not load airline reservations.'));}finally{setBusy(false);}};
- useEffect(()=>{setOpen(false);setState(null);setError('');setNotice('');},[booking.id]);
+ const load=React.useCallback(async()=>{setBusy(true);setError('');setNotice('');try{const r=await api.get(endpoint);setState(r.data.data);onGrouped?.(Boolean(r.data.data.saved));}catch(e){setError(getApiErrorMessage(e,'Could not load airline reservations.'));}finally{setBusy(false);}},[endpoint,onGrouped]);
+ useEffect(()=>{setOpen(autoOpen);setState(null);setError('');setNotice('');load();},[endpoint,autoOpen,load]);
  const change=(i,fn)=>setState(s=>({...s,groups:s.groups.map((g,j)=>i===j?fn(g):g)}));
  const add=()=>setState(s=>({...s,groups:[...s.groups,{carrier:'',pnr:'',segments:[],tickets:s.passengers.map(p=>({passengerId:p.id,ticketNumber:'',issuingCarrier:''}))}]}));
  const toggle=(i,segment,checked)=>setState(s=>({...s,groups:s.groups.map((g,j)=>({...g,segments:j===i&&checked?[...g.segments.filter(x=>x.id!==segment.id),{id:segment.id,source:segment.source}]:g.segments.filter(x=>x.id!==segment.id)}))}));
- const save=async()=>{setBusy(true);setError('');setNotice('');try{const r=await api.put(endpoint,{revision:state.revision,bookingVersion:state.bookingVersion,groups:state.groups});setState(r.data.data);setNotice('Airline reservations saved. Fetch this booking in the E-Ticket Generator.');onSaved?.();}catch(e){setError(getApiErrorMessage(e,'Could not save airline reservations.'));}finally{setBusy(false);}};
+ const save=async()=>{setBusy(true);setError('');setNotice('');try{const r=await api.put(endpoint,{revision:state.revision,bookingVersion:state.bookingVersion,groups:state.groups});setState(r.data.data);setNotice('Airline reservations saved. Fetch this booking in the E-Ticket Generator.');onGrouped?.(true);onSaved?.();}catch(e){setError(getApiErrorMessage(e,'Could not save airline reservations.'));}finally{setBusy(false);}};
  return <div className="abm-body">
-  <div className="abm-toolbar"><button type="button" className="abm-button abm-button--secondary" onClick={()=>{setOpen(v=>!v);if(!open)load();}}>{open?'Hide multiple reservations':'Manage multiple airline reservations'}</button></div>
-  {open&&<div style={{display:'grid',gap:12}}>
+  <div className="abm-toolbar">{!autoOpen&&!state?.saved&&<button type="button" className="abm-button abm-button--secondary" onClick={()=>{setOpen(v=>!v);if(!open&&!state)load();}}>{open?'Hide multiple reservations':'Manage multiple airline reservations'}</button>}</div>
+  {(open||autoOpen||state?.saved)&&<div style={{display:'grid',gap:12}}>
    <p>Use separate reservations when supplier records have different PNRs or tickets. Select the actual flights for each reservation. Saving here does not issue airline tickets or change payment status.</p>
    {state?.legacy?.pnr&&<p role="status">An existing single-PNR record is present. Verify and enter the real supplier records; no legacy number is automatically copied.</p>}
    {state?.groups.map((g,i)=><div key={i} style={{border:'1px solid #dce3ec',borderRadius:10,padding:12}}>
