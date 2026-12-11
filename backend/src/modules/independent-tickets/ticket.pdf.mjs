@@ -5,7 +5,7 @@ import {localCarrierLogo,localBrandMark} from './ticket.branding.mjs';
 import {flightDisplay,connectionDisplay} from './ticket.flight-display.mjs';
 import {displayUsd,merchantAmount,paymentLabel,maskedCard} from './ticket.payment-display.mjs';
 import {passengerSeatBadges} from './ticket.seats.mjs';
-const burgundy='#8b1236',ink='#23334b';
+const burgundy='#8b1236',ink='#23334b',muted='#64748b',border='#e1e5eb',surface='#f7f8fa',rose='#fbf3f5';
 import {ticketTitle,ticketConfirmationLine} from './ticket.header.mjs';
 import {supportPhone,supportPhoneUri} from './ticket.support.mjs';
 import {reviewUrl,reviewTitle,reviewLinkLabel,offerTitle,offerCode,offerTerms} from './ticket.customer-footer.mjs';
@@ -20,24 +20,27 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
   try{
    const width=doc.page.width-88;
    const ensure=h=>{if(doc.y+h>doc.page.height-58)doc.addPage();};
-   const title=(t,keep=0)=>{ensure(32+keep);doc.font('Helvetica-Bold').fontSize(13).fillColor(burgundy);doc.x=44;doc.y+=8;doc.text(t,44,doc.y,{width});doc.x=44;doc.y+=5;};
+   const title=(t,keep=0)=>{ensure(32+keep);const sy=doc.y+8;doc.roundedRect(44,sy+1,3,13,1.5).fill(burgundy);doc.font('Helvetica-Bold').fontSize(13).fillColor(ink).text(t,55,sy,{width:width-11});doc.x=44;doc.y=sy+20;};
    const para=t=>{doc.font('Helvetica').fontSize(10).fillColor(ink).text(String(t??''),44,doc.y,{width,lineGap:2});doc.x=44;};
    const logo=(file,x,y,w=28)=>{if(file)try{doc.image(file,x,y,{fit:[w,w]});}catch{/* Fall back to printed name */}};
    // Single compact header row. Airline branding is informational, not a partnership claim.
    const brand=localBrandMark(),right=44+width;
-   logo(brand,44,44,38);
-   doc.font('Helvetica-Bold').fillColor(burgundy).fontSize(23).text('FareTransit',brand?90:44,51,{lineBreak:false});
+   doc.rect(44,36,width,2).fill(burgundy);
+   logo(brand,44,45,34);
+   doc.font('Helvetica-Bold').fillColor(burgundy).fontSize(22).text('FareTransit',brand?86:44,50,{lineBreak:false});
    const carriers=[...new Set(d.segments.map(s=>s.carrier).filter(Boolean))];
    // Header is logo-only; airline names remain in the detailed itinerary.
    const marks=carriers.map(localCarrierLogo).filter(Boolean).slice(0,5);
-   const markSize=36,markGap=8;
+   const markSize=32,markGap=8;
    marks.forEach((file,i)=>logo(file,right-marks.length*markSize-(marks.length-1)*markGap+i*(markSize+markGap),45,markSize));
-   doc.x=44;doc.y=94;
-   const y=doc.y;doc.roundedRect(44,y,width,34,8).fill(burgundy);
-   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(15).text(ticketTitle(d),58,y+9,{width:width-28,lineBreak:false});
-   doc.x=44;doc.y=y+43;
-   const confirmationLine=ticketConfirmationLine(d);if(confirmationLine)para(confirmationLine);
-   if(draft)para('DRAFT — NOT VALID FOR TRAVEL');
+   doc.x=44;doc.y=88;
+   const y=doc.y;
+   doc.roundedRect(44,y,width,36,6).fill(burgundy);
+   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text(ticketTitle(d),56,y+9,{width:width-24,lineBreak:false});
+   doc.x=44;doc.y=y+42;
+   const confirmationLine=ticketConfirmationLine(d);
+   if(confirmationLine){const cy=doc.y;doc.roundedRect(44,cy,width,23,4).fill(rose);doc.font('Helvetica-Bold').fontSize(10).fillColor(burgundy).text(confirmationLine,54,cy+7,{width:width-20,lineBreak:false});doc.x=44;doc.y=cy+27;}
+   if(draft){const dy=doc.y;doc.roundedRect(44,dy,width,21,4).fill('#fff2dc');doc.font('Helvetica-Bold').fontSize(9).fillColor('#845817').text('DRAFT — NOT VALID FOR TRAVEL',54,dy+6,{width:width-20,lineBreak:false});doc.x=44;doc.y=dy+25;}
    const smallLabel=(s,x,y,w,align='left')=>doc.font('Helvetica-Bold').fontSize(8).fillColor('#64748b').text(s,x,y,{width:w,align,lineBreak:false});
    title('Passenger details',d.passengers.length?85:0);
    for(const [i,p] of d.passengers.entries()){
@@ -52,8 +55,8 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
     for(const chunk of chunks){
      const extra=chunk.length?5+Math.ceil(chunk.length/perRow)*rowH:0;
      const h=60+Math.max(nameH+extra,ticketH);ensure(h+8);const yy=doc.y,x=44;
-     doc.roundedRect(x,yy,width,h,7).lineWidth(.7).stroke('#dce3ec');doc.rect(x+1,yy+1,width-2,22).fill('#f4f6fa');
-     smallLabel('PASSENGER '+String(i+1).padStart(2,'0'),x+12,yy+7,width-24);
+     doc.roundedRect(x,yy,width,h,7).lineWidth(.7).stroke(border);doc.roundedRect(x+5,yy+5,width-10,19,4).fill(surface);
+     smallLabel('PASSENGER '+String(i+1).padStart(2,'0'),x+12,yy+10,width-24);
      smallLabel('PASSENGER NAME',x+12,yy+33,left);doc.font('Helvetica-Bold').fontSize(13).fillColor(ink).text(name,x+12,yy+46,{width:left});
      if(ticket){const xx=x+width*.51;doc.moveTo(xx,yy+23).lineTo(xx,yy+h-1).stroke('#e5eaf0');smallLabel('E-TICKET NUMBER',xx+12,yy+33,right,'right');doc.font('Helvetica-Bold').fontSize(13).fillColor(ink).text(ticket,xx+12,yy+46,{width:right,align:'right'});}
      chunk.forEach((l,j)=>{
@@ -73,8 +76,8 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
      const h=Math.max(68,35+doc.heightOfString(name,{width:nameWidth}));ensure(h+8);const yy=doc.y,x=44;
      doc.roundedRect(x,yy,width,h,7).lineWidth(.7).stroke('#dce3ec');logo(logoFile,x+12,yy+18,24);
      smallLabel('AIRLINE',nameX,yy+15,nameWidth);doc.font('Helvetica-Bold').fontSize(12).fillColor(ink).text(name,nameX,yy+29,{width:nameWidth});
-     const rx=x+width-right-9;doc.roundedRect(rx,yy+9,right,h-18,5).fill('#f4f6fa');smallLabel('CONFIRMATION CODE (PNR)',rx+4,yy+17,right-8,'center');
-     doc.font('Helvetica-Bold').fontSize(20).fillColor(burgundy).text(r.pnr||'—',rx+4,yy+32,{width:right-8,align:'center',lineBreak:false,ellipsis:true});
+     const rx=x+width-right-9;doc.roundedRect(rx,yy+9,right,h-18,5).fill(rose);smallLabel('CONFIRMATION CODE (PNR)',rx+4,yy+17,right-8,'center');
+     doc.font('Helvetica-Bold').fontSize(23).fillColor(burgundy).text(r.pnr||'—',rx+4,yy+32,{width:right-8,align:'center',lineBreak:false,ellipsis:true});
      doc.x=44;doc.y=yy+h+8;
     }
    }
@@ -97,35 +100,39 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
      doc.font('Helvetica').fontSize(9);const metaHeight=meta?doc.heightOfString(meta,{width:width-24})+18:0;
      const cardHeight=146+metaHeight;
      ensure(cardHeight+10);const yy=doc.y,x=44;
-     doc.roundedRect(x,yy,width,cardHeight,7).lineWidth(0.7).stroke('#dce3ec');
-     doc.rect(x+1,yy+1,width-2,35).fill('#f4f6fa');
-     logo(localCarrierLogo(s.carrier),x+10,yy+5,25);
+     doc.roundedRect(x,yy,width,cardHeight,7).lineWidth(0.7).stroke(border);
+     doc.roundedRect(x+5,yy+5,width-10,30,4).fill(surface);
+     logo(localCarrierLogo(s.carrier),x+12,yy+8,23);
      doc.font('Helvetica-Bold').fontSize(11).fillColor(ink).text(carrierName(s.carrier)+' · '+s.carrier+' '+s.flight,x+42,yy+12,{width:width-115,lineBreak:false,ellipsis:true});
      doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('FLIGHT '+(i+1)+' OF '+seg.length,x+width-75,yy+13,{width:65,align:'right',lineBreak:false});
      const col=(width-90)/2;
      const endpoint=(airport,clock,date,shift,xx,align,caption)=>{
       const put=(v,y,size,color,bold=false)=>doc.font(bold?'Helvetica-Bold':'Helvetica').fontSize(size).fillColor(color).text(v,xx,yy+y,{width:col-12,align,lineBreak:false,ellipsis:true});
-      put(caption,43,8,'#64748b',true);put(clock,56,23,ink,true);put(airport.code+(shift?' ('+shift+')':''),85,13,burgundy,true);
-      if(airport.city)put(airport.city,102,9,ink);
-      if(airport.name)put(airport.name,114,8,'#64748b');
-      put(date,129,9,ink);
+      put(caption,43,8,muted,true);
+      put(airport.code+(shift?' ('+shift+')':''),55,23,burgundy,true);
+      put(clock,83,17,ink,true);
+      if(airport.city)put(airport.city,104,9,ink);
+      if(airport.name)put(airport.name,115,8,muted);
+      put(date,129,9,ink,true);
      };
      endpoint(f.from,f.departureTime,f.departureDate,'',x+12,'left','DEPARTURE');
      endpoint(f.to,f.arrivalTime,f.arrivalDate,f.dayShift,x+col+90,'right','ARRIVAL');
      const center=x+width/2;
-     doc.moveTo(center-25,yy+77).lineTo(center+25,yy+77).stroke('#8b1236');
-     doc.moveTo(center+19,yy+73).lineTo(center+25,yy+77).lineTo(center+19,yy+81).stroke('#8b1236');
+     doc.save().lineWidth(1).strokeColor(burgundy);
+     doc.circle(center-27,yy+70,2.5).stroke();
+     doc.moveTo(center-24,yy+70).lineTo(center+25,yy+70).stroke();
+     doc.moveTo(center+19,yy+66).lineTo(center+25,yy+70).lineTo(center+19,yy+74).stroke().restore();
      if(f.duration)doc.font('Helvetica-Bold').fontSize(10).fillColor(ink).text(f.duration,center-40,yy+85,{width:80,align:'center',lineBreak:false});
      if(meta){doc.moveTo(x+10,yy+145).lineTo(x+width-10,yy+145).stroke('#dce3ec');doc.font('Helvetica').fontSize(9).fillColor(ink).text(meta,x+12,yy+153,{width:width-24});}
      doc.x=44;doc.y=yy+cardHeight+10;
-     if(c){ensure(28);const cy=doc.y;doc.roundedRect(x,cy,width,22,5).fill('#f4f6fa');doc.font('Helvetica-Bold').fontSize(9).fillColor('#475569').text((c.duration?c.duration+' layover':'Connection')+' at '+(c.airport.city||c.airport.code)+' ('+c.airport.code+')',x+8,cy+7,{width:width-16,align:'center',lineBreak:false,ellipsis:true});doc.x=44;doc.y=cy+29;}
+     if(c){ensure(28);const cy=doc.y;doc.roundedRect(x,cy,width,22,5).fill(rose);doc.font('Helvetica-Bold').fontSize(9).fillColor('#475569').text((c.duration?c.duration+' layover':'Connection')+' at '+(c.airport.city||c.airport.code)+' ('+c.airport.code+')',x+8,cy+7,{width:width-16,align:'center',lineBreak:false,ellipsis:true});doc.x=44;doc.y=cy+29;}
     }
     para('All departure and arrival times are local to the respective airports.');
    }
    if(d.payment.show&&d.payment.merchants.length){
     title('Payment & merchant charges',104);
     const merchants=d.payment.merchants;
-    ensure(34);let yy=doc.y;doc.roundedRect(44,yy,width,24,4).fill('#f4f6fa');smallLabel('MERCHANT / PAYMENT METHOD',56,yy+8,width*.6);smallLabel('AMOUNT (USD)',44+width*.64,yy+8,width*.36-12,'right');doc.x=44;doc.y=yy+29;
+    ensure(34);let yy=doc.y;doc.roundedRect(44,yy,width,24,4).fill(surface);smallLabel('MERCHANT / PAYMENT METHOD',56,yy+8,width*.6);smallLabel('AMOUNT (USD)',44+width*.64,yy+8,width*.36-12,'right');doc.x=44;doc.y=yy+29;
     for(const m of merchants){
      const name=m.merchant||'Merchant to be confirmed',card=maskedCard(m),left=width*.62-24;
      doc.font('Helvetica-Bold').fontSize(12);const nameH=doc.heightOfString(name,{width:left});
@@ -142,7 +149,7 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
     }
     for(const status of ['charged','authorized','pending'])if(merchants.some(m=>m.status===status)){
      const valid=merchants.filter(m=>m.status===status).every(m=>cents(m.amount)!==null&&m.currency==='USD');
-     ensure(42);yy=doc.y;doc.roundedRect(44,yy,width,36,5).fill('#f4f6fa');
+     ensure(42);yy=doc.y;doc.roundedRect(44,yy,width,36,5).fill(rose);
      doc.font('Helvetica-Bold').fontSize(11).fillColor(ink).text('Total '+status,56,yy+12,{width:width*.45,lineBreak:false});
      doc.font('Helvetica-Bold').fontSize(18).fillColor(burgundy).text(valid?displayUsd(paymentTotal(d,status))+' USD':'Amount to be confirmed',44+width*.47,yy+9,{width:width*.53-12,align:'right',lineBreak:false,ellipsis:true});
      doc.x=44;doc.y=yy+41;
@@ -183,6 +190,7 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
    for(let i=range.start;i<range.start+range.count;i++){
     doc.switchToPage(i);
     const text='FareTransit · '+(i-range.start+1)+' / '+range.count;
+    doc.save().lineWidth(.5).strokeColor(border).moveTo(44,doc.page.height-39).lineTo(44+width,doc.page.height-39).stroke().restore();
     doc.font('Helvetica').fontSize(8).fillColor('#65758b');
     const x=44+width-doc.widthOfString(text);
     doc.text(text,x,doc.page.height-32,{lineBreak:false});
