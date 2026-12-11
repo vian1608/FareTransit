@@ -1,3 +1,4 @@
+import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../../../shared/constants/supportContact';
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useParams } from 'react-router-dom';
@@ -58,7 +59,7 @@ export default function CarRentalConfirmationPage() {
         <div className="rental-summary-line"><span>Pickup</span><strong>{order?.pickupLocation?.name || search.location_id || 'Enterprise location'}</strong><small>{search.pickup_date} at {search.pickup_time}</small></div>
         <div className="rental-summary-line"><span>Return</span><strong>{order?.returnLocation?.name || search.return_location_id || search.location_id || 'Enterprise location'}</strong><small>{search.return_date} at {search.return_time}</small></div>
         <div className="rental-summary-price"><span>{order?.paymentStatus === 'captured' ? 'Total paid' : 'Authorized amount'}</span><strong>{money(order?.amount, order?.currency)}</strong></div>
-        <p style={{ marginTop: 22, color: '#687386' }}>Need help? Call FareTransit at <a href="tel:+18887808855">+1 (888) 780-8855</a>.</p>
+        <p style={{ marginTop: 22, color: '#687386' }}>Need help? Call FareTransit at <a href={SUPPORT_PHONE_HREF}>{SUPPORT_PHONE_DISPLAY}</a>.</p>
       </div>
     </div>
   );
