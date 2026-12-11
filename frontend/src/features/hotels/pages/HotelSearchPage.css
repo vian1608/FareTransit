@@ -6,7 +6,7 @@
 .hotel-search-section {
   position: relative;
   z-index: 20;
-  margin-top: 18px;
+  margin-top: calc(-1 * var(--hotel-hero-overlap, 48px));
   padding: 0 0 28px;
 }
 
@@ -364,7 +364,7 @@
 
 @media (max-width: 760px) {
   .hotel-search-section {
-    margin-top: 14px;
+    margin-top: calc(-1 * var(--hotel-hero-overlap, 28px));
   }
 
   .hotel-search-grid {
@@ -432,13 +432,19 @@
 }
 
 
-/* The hotel landing follows the flight landing's uninterrupted canvas and
-   compact search-card geometry. Keep the hero controls in normal flow. */
+/* Overlap the photograph by the same visual amount as the flight reference.
+   Reserve that exact amount plus 16px inside the hero below its controls,
+   and keep the overlapping section transparent so the photo remains visible
+   on either side of the opaque search card. */
 @layer ft-hotel-landing {
+  html[data-ft-theme] .hotel-page {
+    --hotel-hero-overlap: 48px;
+    --hotel-hero-control-gap: 16px;
+  }
   html[data-ft-theme] .hotel-page .hero-slider__ui {
     height: auto !important;
     max-height: none !important;
-    padding-bottom: 16px !important;
+    padding-bottom: calc(var(--hotel-hero-overlap) + var(--hotel-hero-control-gap)) !important;
   }
   html[data-ft-theme] .hotel-page .hero-slider__main {
     flex: 1 0 auto !important;
@@ -460,9 +466,12 @@
     min-height: 40px;
   }
   html[data-ft-theme] .hotel-page .hotel-search-section {
-    margin-top: 0 !important;
-    padding-top: 16px !important;
+    position: relative !important;
+    z-index: 20;
+    margin-top: calc(-1 * var(--hotel-hero-overlap)) !important;
+    padding-top: 0 !important;
     padding-bottom: 24px;
+    background: transparent !important;
   }
   html[data-ft-theme] .hotel-page .product-search-card {
     padding: 18px !important;
@@ -559,8 +568,10 @@
     line-height:1;
   }
   @media(max-width:760px) {
-    html[data-ft-theme] .hotel-page .hotel-search-section {padding-top:12px !important;}
-    html[data-ft-theme] .hotel-page .hero-slider__ui {padding-bottom:12px !important;}
+    html[data-ft-theme] .hotel-page {
+      --hotel-hero-overlap: 28px;
+      --hotel-hero-control-gap: 12px;
+    }
     html[data-ft-theme] .hotel-page .product-search-card {padding:14px !important;}
     html[data-ft-theme] .hotel-page .product-search-card__support {padding-top:8px;}
     html[data-ft-theme] .hotel-page .hotel-modal {padding:16px;}
