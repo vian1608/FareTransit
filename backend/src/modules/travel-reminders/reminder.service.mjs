@@ -1,9 +1,10 @@
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
-import {normalizeSource,planMilestones,daysLeft,departureIdentity,currentTemplate,validEmail,STAGES} from './reminder.scheduler.mjs';
+import {normalizeSource,planMilestones,daysLeft,departureIdentity,currentTemplate,validEmail,STAGES,isCurrentBookingSource} from './reminder.scheduler.mjs';
 import {renderReminder} from './reminder.templates.mjs';
 const check=({data,error})=>{if(error)throw Error('Travel reminder storage operation failed: '+(error.code||'database'));return data;};
 const H=3600000;
+const CURRENT='ft_current_booking_reminder_journeys',ATTEMPTS='ft_current_booking_reminder_attempts',SCHEDULE='ft_current_booking_reminder_schedule';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const validId=v=>UUID.test(String(v||''));
 export async function settings(){return check(await supabase.from('travel_reminder_settings').select('*').eq('id',true).single());}
@@ -25,7 +26,7 @@ export async function syncJourneys(now=Date.now()){
  try{reservationRows=await all('booking_airline_reservations','id,booking_id');}
  catch(e){if(!/42P01|PGRST205|PGRST204/.test(e.message))throw e;}
  const grouped=new Set(reservationRows.map(r=>r.booking_id));
- const normalized=bookings.map(b=>normalizeSource({...b,multi_reservation:grouped.has(b.id)},'booking',now));
+ const normalized=bookings.filter(isCurrentBookingSource).map(b=>normalizeSource({...b,multi_reservation:grouped.has(b.id)},'booking',now));
  const bookingMap=new Map(normalized.map(x=>[x.record.source_id,x]));
  const directRows=directs.map(t=>normalizeSource(t,'direct',now));
  // Explicitly linked tickets never form an independent schedule. The CRM lifecycle
@@ -34,7 +35,7 @@ export async function syncJourneys(now=Date.now()){
   const b=bookingMap.get(d.linkedBooking);
   if(b&&d.record.last_communication_at&&(!b.record.last_communication_at||d.record.last_communication_at>b.record.last_communication_at))b.record.last_communication_at=d.record.last_communication_at;
  }
- normalized.push(...directRows.filter(x=>!x.linkedBooking));
+ // Standalone e-tickets are historical only. Linked ticket communications still inform their CRM booking.
  const groups=new Map();
  for(const x of normalized){
   if(!x.weak||x.record.status==='cancelled'||x.record.status==='completed')continue;
@@ -74,7 +75,7 @@ export async function syncJourneys(now=Date.now()){
  }
  return {scanned:normalized.length,active:normalized.filter(x=>x.record.status==='active').length,review:normalized.filter(x=>x.record.status==='needs_review').length};
 }
-export async function journey(id){if(!validId(id))return null;return check(await supabase.from('travel_journeys').select('*').eq('id',id).maybeSingle());}
+export async function journey(id){if(!validId(id))return null;return check(await supabase.from(CURRENT).select('*').eq('id',id).maybeSingle());}
 export async function journeyDetail(id){
  const j=await journey(id);if(!j)return null;
  const [reminders,attempts,sources]=await Promise.all([
@@ -85,13 +86,13 @@ export async function journeyDetail(id){
  return {...j,days_left:daysLeft(j),reminders:check(reminders),attempts:check(attempts),sources:check(sources)};
 }
 export async function listJourneys({source='',status='',search='',offset=0,limit=25}={}){
- let q=supabase.from('travel_journeys').select('*',{count:'exact'});
- if(['booking','direct'].includes(source))q=q.eq('source_type',source);
+ let q=supabase.from(CURRENT).select('*',{count:'exact'});
+ if(source==='direct'||status==='cancelled')return {data:[],total:0,settings:await settings()};
  if(status==='excluded')q=q.eq('excluded',true);
  else if(status==='active')q=q.eq('status','active').eq('excluded',false);
  else if(status==='upcoming')q=q.eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+7*24*H).toISOString());
  else if(status==='issues'){
-  const issues=await supabase.from('travel_reminder_attempts').select('journey_id').or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)').limit(1000);
+  const issues=await supabase.from(ATTEMPTS).select('journey_id').or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)').limit(1000);
   const ids=[...new Set(check(issues).map(x=>x.journey_id))];
   if(!ids.length)return {data:[],total:0,settings:await settings()};
   q=q.in('id',ids);
@@ -106,27 +107,28 @@ export async function listJourneys({source='',status='',search='',offset=0,limit
  return {data:rows.map(j=>({...j,days_left:daysLeft(j),reminders:reminders.filter(r=>r.journey_id===j.id&&r.departure_identity===departureIdentity(j))})),total:result.count||0,settings:await settings()};
 }
 export async function metrics(){
- const statuses=['active','needs_review','pending','completed','cancelled'];
- const counts=await Promise.all(statuses.map(s=>supabase.from('travel_journeys').select('id',{count:'exact',head:true}).eq('status',s).eq('excluded',false)));
+ const statuses=['active','needs_review','pending','completed'];
+ const counts=await Promise.all(statuses.map(s=>supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('status',s).eq('excluded',false)));
  for(const r of counts)check(r);
- const excluded=await supabase.from('travel_journeys').select('id',{count:'exact',head:true}).eq('excluded',true);
- const accepted=await supabase.from('travel_reminder_attempts').select('id',{count:'exact',head:true}).eq('status','accepted');
- const issues=await supabase.from('travel_reminder_attempts').select('id',{count:'exact',head:true}).or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)');
- const scheduled=await supabase.from('travel_reminders').select('id',{count:'exact',head:true}).in('status',['scheduled','queued']);
- const upcoming=await supabase.from('travel_journeys').select('id',{count:'exact',head:true}).eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+168*H).toISOString());
+ const excluded=await supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('excluded',true);
+ const accepted=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).eq('status','accepted');
+ const issues=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)');
+ const scheduled=await supabase.from(SCHEDULE).select('id',{count:'exact',head:true}).in('status',['scheduled','queued']);
+ const upcoming=await supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+168*H).toISOString());
  for(const r of [excluded,accepted,issues,scheduled,upcoming])check(r);
  return {...Object.fromEntries(statuses.map((s,i)=>[s,counts[i].count||0])),excluded:excluded.count||0,accepted:accepted.count||0,issues:issues.count||0,scheduled:scheduled.count||0,upcoming:upcoming.count||0};
 }
 export async function setPreference(id,action,actor,reason){
- if(!validId(id)||!['exclude','restore','cancel','opt_out'].includes(action))throw Error('Invalid journey or action');
+ if(!validId(id)||!['exclude','restore','opt_out'].includes(action))throw Error('Invalid journey or action');
+ if(!await journey(id))throw Error('Current CRM booking not found');
  const ok=check(await supabase.rpc('ft_set_travel_preference',{p_id:id,p_action:action,p_actor:actor,p_reason:String(reason||'').slice(0,500)||null}));
  if(!ok)throw Error('Preference could not be changed');
  if(action==='restore')await syncJourneys();
  return journeyDetail(id);
 }
 export async function updateSettings(body){
- const patch={updated_at:new Date().toISOString()};
- for(const k of ['enabled','dry_run','allow_booking','allow_direct','allow_late'])if(typeof body[k]==='boolean')patch[k]=body[k];
+ const patch={updated_at:new Date().toISOString(),allow_direct:false};
+ for(const k of ['enabled','dry_run','allow_booking','allow_late'])if(typeof body[k]==='boolean')patch[k]=body[k];
  if(Array.isArray(body.stages))patch.stages=STAGES.filter(s=>body.stages.includes(s));
  if(/^(08|09|10|12):00$/.test(body.local_send_time||''))patch.local_send_time=body.local_send_time;
  // Independent deployment-level kill switch: never activate delivery from an
@@ -160,7 +162,7 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
  // Restrict to the verified primary contact. Alternate addresses need a separate
  // recipient authorization workflow; a text field is not proof of authorization.
  if(!validEmail(email)||email!==j.customer_email||await blockedRecipient(email))throw Error('Primary recipient is unavailable or suppressed');
- if(j.status!=='active'||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
+ if(j.source_type!=='booking'||!await journey(j.id)||j.status!=='active'||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
  const content=renderReminder(j,stage);
  const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf}).select('*').single();
  if(r.error?.code==='23505'){
