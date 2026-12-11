@@ -59,7 +59,7 @@ export function validateTicket(d,{sending=false}={}){
 
   }
   d.passengers.forEach((p,i)=>{
-    const number=p.ticketNumber.replace(/[- ]/g,'');
+    const number=String(p.ticketNumber??'').replace(/[- ]/g,'');
     if(d.documentType==='ticket'&&!number)errors.push('Passenger '+(i+1)+': enter the issued 13-digit ticket number, or select Flight itinerary for ticketless travel.');
     else if(number&&!/^\d{13}$/.test(number))errors.push('Passenger '+(i+1)+': ticket number has '+number.replace(/\D/g,'').length+' digits; expected exactly 13 digits. Check the original airline receipt.');
   });
