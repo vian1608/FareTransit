@@ -69,7 +69,7 @@
     100deg,
     rgba(7, 26, 44, 0.86) 0%,
     rgba(13, 43, 69, 0.72) 42%,
-    rgba(30, 136, 229, 0.28) 72%,
+    rgba(var(--ft-brand-rgb, 37,99,235), 0.28) 72%,
     rgba(7, 26, 44, 0.38) 100%
   ) !important;
 }
@@ -94,7 +94,7 @@
 .car-rentals-home-page .hero-trust-badge {
   color: #f7fbff;
   background: rgba(7, 26, 44, 0.66);
-  border-color: rgba(30, 136, 229, 0.42);
+  border-color: rgba(var(--ft-brand-rgb, 37,99,235), 0.42);
 }
 
 .car-rentals-home-page .service-nav {
@@ -174,7 +174,7 @@
 
 .car-results-summary-bar {
   background: linear-gradient(110deg, var(--tfs-car-navy-deep), var(--tfs-car-navy));
-  border-bottom-color: rgba(30, 136, 229, 0.35);
+  border-bottom-color: rgba(var(--ft-brand-rgb, 37,99,235), 0.35);
 }
 
 .summary-title-line i {
@@ -292,7 +292,7 @@
 }
 
 .car-deal-btn:hover {
-  background: linear-gradient(135deg, #3496ec, var(--tfs-car-blue));
+  background: linear-gradient(135deg, var(--ft-brand, #2563eb), var(--tfs-car-blue));
 }
 
 .car-card-disclosure {
@@ -383,7 +383,7 @@
 }
 
 :is(.car-rentals-home-page, .car-results-page) .car-search-submit-btn:hover {
-  background: linear-gradient(135deg, #3496ec 0%, var(--tfs-car-blue) 100%) !important;
+  background: linear-gradient(135deg, var(--ft-brand, #2563eb) 0%, var(--tfs-car-blue) 100%) !important;
   box-shadow: 0 10px 26px rgba(var(--tfs-car-blue-rgb), 0.34) !important;
 }
 
@@ -419,6 +419,6 @@
 
 @media (max-width: 767px) {
   .car-rentals-home-page .hero-slider__slide-bg--overlay {
-    background: linear-gradient(105deg, rgba(7, 26, 44, 0.9), rgba(13, 43, 69, 0.76), rgba(30, 136, 229, 0.3)) !important;
+    background: linear-gradient(105deg, rgba(7, 26, 44, 0.9), rgba(13, 43, 69, 0.76), rgba(var(--ft-brand-rgb, 37,99,235), 0.3)) !important;
   }
 }

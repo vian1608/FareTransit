@@ -631,9 +631,9 @@ html[data-ft-theme="dark"] :is(.status-badge--failed,
 html[data-ft-theme="dark"] :is(.status-badge--info,
   .email-notice-box--info,
   .airline-prefill-banner) {
-  background: #14253b !important;
-  color: #a8ceff !important;
-  border-color: #335781 !important;
+  background: var(--ft-accent-soft) !important;
+  color: var(--ft-accent) !important;
+  border-color: var(--ft-accent-border) !important;
 }
 html[data-ft-theme="dark"] :is(.rental-form-error,
   .st-field-error,

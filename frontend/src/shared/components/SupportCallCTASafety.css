@@ -78,12 +78,12 @@
 }
 
 
-/* Use the same blue/teal action and theme-aware surface on every public page. */
+/* Use the same solid brand-blue action and theme-aware surface on every public page. */
 html[data-ft-theme] .support-call-cta {
   --call-ink: var(--ft-ink);
-  --call-accent: #2355b3;
-  --call-accent-dark: #105d6c;
-  --call-accent-rgb: 35,85,179;
+  --call-accent: var(--ft-brand);
+  --call-accent-dark: var(--ft-brand-hover);
+  --call-accent-rgb: var(--ft-brand-rgb);
   --call-soft: var(--ft-surface-2);
   background: var(--ft-surface-1) !important;
   border-color: var(--ft-border-strong) !important;
@@ -102,7 +102,7 @@ html[data-ft-theme] .support-call-cta > .support-call-cta__icon {
   background: var(--call-accent) !important;
 }
 html[data-ft-theme] .support-call-cta > .support-call-cta__action {
-  background: linear-gradient(135deg,var(--call-accent),var(--call-accent-dark)) !important;
+  background: var(--ft-brand) !important;
 }
 html[data-ft-theme] .support-call-cta:focus-visible {
   outline: 2px solid var(--ft-focus) !important;

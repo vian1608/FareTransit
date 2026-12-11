@@ -49,23 +49,23 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: rgba(30, 136, 229, 0.28);
+    background: rgba(var(--ft-brand-rgb, 37,99,235), 0.28);
     transition: width 180ms ease, background-color 180ms ease, transform 180ms ease;
   }
 
   .car-vehicle-carousel-dot:hover::before,
   .car-vehicle-carousel-dot:focus-visible::before {
-    background: rgba(30, 136, 229, 0.58);
+    background: rgba(var(--ft-brand-rgb, 37,99,235), 0.58);
     transform: scale(1.08);
   }
 
   .car-vehicle-carousel-dot.is-active::before {
     width: 20px;
-    background: var(--car-blue, #1e88e5);
+    background: var(--ft-accent, #2563eb);
   }
 
   .car-vehicle-carousel-dot:focus-visible {
-    outline: 2px solid rgba(30, 136, 229, 0.55) !important;
+    outline: 2px solid rgba(var(--ft-brand-rgb, 37,99,235), 0.55) !important;
     outline-offset: 1px !important;
     box-shadow: none !important;
   }
