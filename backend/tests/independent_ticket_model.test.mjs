@@ -346,3 +346,21 @@ test('multi-reservation documents reject duplicate or missing stable identities 
  const d=normalizeTicket({customer:{email:'sample@example.test'},passengers:[{name:'Sample Traveler'}],references:[{carrier:'UA',pnr:'ABC123'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}],documentType:'ticket',verified:true,reservationGroups:[{carrier:'UA',pnr:'ABC123',segments:[{id:'',source:'flight'}],tickets:[]}]});
  assert.ok(validateTicket(d,{sending:true}).some(e=>e.includes('saved flight and passenger identities')));
 });
+
+test('intentional resend validates explicit request, recipient and current archived facts',async()=>{
+ const {normalizeResend,currentArchiveMatches,blockedBookingStatus}=await import('../src/modules/independent-tickets/ticket.resend.mjs');
+ const {prepareCustomerDocument}=await import('../src/modules/independent-tickets/ticket.model.mjs');
+ const draft=normalizeTicket({customer:{email:'test@example.test',name:'Traveler'},notes:'Original',payment:{show:true,merchants:[{merchant:'Airline',amount:'450.00',status:'charged',externalReference:'receipt-1',externalVerified:true}]}});
+ const {document}=prepareCustomerDocument(draft);
+ assert.equal(currentArchiveMatches(document,draft),true);
+ assert.equal(currentArchiveMatches(document,{...draft,verified:!draft.verified}),true);
+ assert.equal(currentArchiveMatches(document,{...draft,notes:'Updated'}),false);
+ assert.equal(blockedBookingStatus(' cancelled '),true);
+ assert.equal(blockedBookingStatus('TICKETED'),false);
+ const req={recipient:' TEST@example.test ',reason:'Passenger requested another copy',requestId:'11111111-1111-4111-8111-111111111111',recipientsVerified:true};
+ assert.equal(normalizeResend(req).recipient,'test@example.test');
+ assert.throws(()=>normalizeResend({...req,recipientsVerified:false}));
+ assert.throws(()=>normalizeResend({...req,requestId:'invalid'}));
+ assert.throws(()=>normalizeResend({...req,reason:' '}));
+ assert.throws(()=>normalizeResend({...req,recipient:'x@example.test,y@example.test'}));
+});
