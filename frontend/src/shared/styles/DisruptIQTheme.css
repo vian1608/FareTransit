@@ -318,3 +318,54 @@ html[data-ft-corners="square"] {
     border-radius: var(--ft-corner-radius) !important;
   }
 }
+
+
+/* Keep search foreground and background colors paired in both themes. The
+   legacy #inquiry :has(...) rules use !important and higher specificity;
+   layered important declarations take precedence over those unlayered rules. */
+@layer ft-search-contrast {
+  html[data-ft-theme] :is(.flights-inquiry-card,.product-search-card) {
+    --psc-ink: var(--ft-ink) !important;
+    --psc-accent: var(--ft-accent) !important;
+    --psc-accent-dark: var(--ft-accent-2) !important;
+    --psc-soft: var(--ft-surface-3) !important;
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+    border-color: var(--ft-border-strong) !important;
+  }
+  html[data-ft-theme] :is(.flights-inquiry-card h2,.flight-search-title,.product-search-card__heading h2) {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+  }
+  html[data-ft-theme] .flights-inquiry-card > h2::before {
+    color: var(--ft-accent) !important;
+    -webkit-text-fill-color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] :is(.flights-inquiry-card,.product-search-card,.flight-search-panel-wrapper) :is(.flights-btn--cta,.btn-primary-search,.product-search-primary,.hotel-search-button,.car-search-submit-btn) {
+    background: var(--ft-cta) !important;
+    color: var(--ft-accent-ink) !important;
+    -webkit-text-fill-color: var(--ft-accent-ink) !important;
+    border-color: transparent !important;
+    box-shadow: var(--ft-cta-shadow) !important;
+    text-shadow: none !important;
+  }
+  html[data-ft-theme] :is(.flights-inquiry-card,.product-search-card,.flight-search-panel-wrapper) :is(.flights-btn--cta,.btn-primary-search,.product-search-primary,.hotel-search-button,.car-search-submit-btn) :is(span,i,svg) {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html[data-ft-theme] .flights-inquiry-card .search-urgent-hint {
+    background: var(--ft-surface-3) !important;
+    border-color: var(--ft-border-strong) !important;
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .flights-inquiry-card .search-urgent-hint i {
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .flights-inquiry-card .airport-swap-button {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border-color: var(--ft-border-strong) !important;
+  }
+}
