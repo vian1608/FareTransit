@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeSource,planMilestones,daysLeft,departureIdentity,summarizeRoute} from '../src/modules/travel-reminders/reminder.scheduler.mjs';
+import {normalizeSource,planMilestones,daysLeft,departureIdentity,summarizeRoute,isCurrentBookingSource} from '../src/modules/travel-reminders/reminder.scheduler.mjs';
 const now=Date.parse('2026-12-07T12:00:00Z');
 const base={id:'fixture',reference:'TEST',status:'TICKETED',customer_name:'Sample Test',customer_email:'test@example.test',pnr:'ABC123',created_at:'2026-11-01T00:00:00Z',ticketed_at:'2026-11-01T00:00:00Z',segments:[{from:'JFK',to:'ATL',carrier:'DL',flight:'123',direction:'outbound',departureDate:'2026-12-11',departureTime:'10:00'},{from:'ATL',to:'LAS',carrier:'DL',flight:'456',direction:'outbound',departureDate:'2026-12-11',departureTime:'14:00'},{from:'LAS',to:'JFK',direction:'inbound',departureDate:'2026-12-15',departureTime:'10:00'}]};
 const normalize=(data=base,type='booking')=>normalizeSource(data,type,now).record;
@@ -38,4 +38,14 @@ test('worker backlog retains the latest due stage only',()=>{
  const j=normalize();
  const plan=planMilestones(j,config,Date.parse('2026-12-10T16:00:00Z'));
  assert.deepEqual(plan.map(x=>x.status),['skipped','skipped','skipped','scheduled']);
+});
+
+test('reminder workspace excludes cancelled, refunded, voided and deleted CRM records',()=>{
+ for(const status of ['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED',' cancelled ']){
+  assert.equal(isCurrentBookingSource({...base,status}),false);
+  assert.equal(normalize({...base,status}).status,'cancelled');
+ }
+ assert.equal(isCurrentBookingSource({...base,deleted_at:'2026-12-01'}),false);
+ for(const status of ['PENDING','TICKETED','CONFIRMED','BOOKED'])assert.equal(isCurrentBookingSource({...base,status}),true);
+ assert.ok(planMilestones(normalize({...base,status:'PENDING'}),config,now).every(x=>x.status==='skipped'));
 });
