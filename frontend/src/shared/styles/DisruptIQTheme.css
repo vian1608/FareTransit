@@ -144,7 +144,7 @@ html[data-ft-theme] :is(.travel-home-service-card h3,.travel-home-process-grid h
 html[data-ft-theme] :is(.travel-home-service-card p,.travel-home-process-grid p,.travel-home-support p) {color:var(--ft-ink-2)!important;font-size:15px;}
 html[data-ft-theme] :is(.travel-home-service-card a,.travel-home-section-eyebrow,.travel-home-popular-links a:hover) {color:var(--ft-accent)!important;}
 html[data-ft-theme] :is(.travel-home-service-card__icon,.travel-home-process-grid article span) {border-radius:7px!important;background:var(--ft-surface-3)!important;color:var(--ft-accent)!important;border:1px solid var(--ft-border-strong);}
-html[data-ft-theme] .travel-home-support {border-top:1px solid var(--ft-border);}
+html[data-ft-theme] .travel-home-support {border-top:0;}
 html[data-ft-theme] :is(.travel-home-button--primary,.travel-home-support .travel-home-button--primary,.hotel-request-button,.hotel-load-more,.car-search-submit-btn,.car-deal-btn,.load-more-btn,.tfs-flight-select,.booking-v3-primary) {
   background:var(--ft-cta)!important;color:var(--ft-accent-ink)!important;border:0!important;border-radius:9px!important;box-shadow:var(--ft-cta-shadow)!important;font:700 15px var(--ft-sans);min-height:46px;
 }
@@ -652,4 +652,16 @@ html[data-ft-theme="light"] {
     border-color: var(--ft-button-border) !important;
   }
   html[data-ft-theme] .header .nav-toggle i {color: inherit !important;}
+}
+
+
+/* Continuous landing-page canvas: section spacing provides separation.
+   Do not affect card borders, form controls, header/footer, or itinerary dividers. */
+@layer ft-continuous-landing-canvas {
+  html[data-ft-theme] :is(.flights-page,.travel-home-page,.hotel-page,.car-rentals-home-page) > section:not(.hero-slider):not(.flights-hero) {
+    border-block: 0 !important;
+  }
+  html[data-ft-theme] :is(.flights-page,.travel-home-page,.hotel-page,.car-rentals-home-page) :is(.flights-section,.who-we-help-section,.why-choose-section,.compare-more-section,.how-helps-section,.seamless-advisory,.travel-home-services,.travel-home-process,.travel-home-popular,.travel-home-support) {
+    border-block: 0 !important;
+  }
 }

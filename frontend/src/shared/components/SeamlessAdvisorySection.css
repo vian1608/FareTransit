@@ -211,7 +211,7 @@
   html[data-ft-theme] .seamless-advisory {
     background: var(--ft-bg) !important;
     color: var(--ft-ink) !important;
-    border-block: 1px solid var(--ft-border) !important;
+    border-block: 0 !important;
     padding: 28px 0 !important;
   }
   html[data-ft-theme] .seamless-advisory__heading {

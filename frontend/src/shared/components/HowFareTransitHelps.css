@@ -2,8 +2,6 @@
 .how-helps-section {
   padding: 3rem 0;
   background-color: #f8fafc;
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
   box-sizing: border-box;
   overflow-x: clip;
 }
@@ -301,7 +299,7 @@
   html[data-ft-theme] .how-helps-section {
     background: var(--ft-bg) !important;
     color: var(--ft-ink) !important;
-    border-color: var(--ft-border) !important;
+    border-block: 0 !important;
   }
   html[data-ft-theme] .how-helps-section :is(.how-helps-header h2,.how-helps-card h3) {
     color: var(--ft-ink) !important;
