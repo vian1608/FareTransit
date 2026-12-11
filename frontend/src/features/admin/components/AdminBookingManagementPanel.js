@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AdminEmailPreviewModal from '../../../shared/components/admin/AdminEmailPreviewModal';
 import AdminGdsImportModalV2 from './AdminGdsImportModalV2';
+import AirlineReservationEditor from './AirlineReservationEditor';
 import AirlineLogo from '../../../shared/components/AirlineLogo';
 import { MAJOR_AIRLINES, getAirlineName, getAirlineLogoUrl } from '../../../shared/utils/airlineCatalog';
 import { canonicalizeSegments, inferLegacyItineraryType, itineraryTypeLabel, normalizeItineraryType, validateJourneyContinuity } from '../../../shared/utils/itineraryArchitecture';
@@ -778,6 +779,7 @@ export default function AdminBookingManagementPanel() {
 
       <details className="abm-section" open>
         <summary><strong>7. Airline Ticket / PNR</strong><span>Carrier confirmation and ticket details</span></summary>
+        <AirlineReservationEditor booking={booking} />
         <div className="abm-body abm-grid abm-grid--4">
           <label><span>Airline name</span><input value={ticketForm.airlineName} onChange={event => setTicketForm(current => ({ ...current, airlineName: event.target.value }))} /></label>
           <label><span>Airline code</span><input maxLength={3} value={ticketForm.airlineCode} onChange={event => setTicketForm(current => ({ ...current, airlineCode: event.target.value.toUpperCase() }))} /></label>
