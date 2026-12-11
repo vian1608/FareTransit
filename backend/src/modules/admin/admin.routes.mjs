@@ -16,6 +16,7 @@ import adminAssistanceController from './admin.assistance.controller.mjs';
 import voucherController from '../vouchers/voucher.controller.mjs';
 import '../bookings/booking.repository.runtime-repair.mjs';
 import '../bookings/booking.repository.egress-hardening.mjs';
+import {getReservations,saveReservations} from '../independent-tickets/reservation.repository.mjs';
 import independentTicketRoutes from '../independent-tickets/ticket.routes.mjs';
 import travelReminderRoutes from '../travel-reminders/reminder.routes.mjs';
 import authenticate from '../../middleware/authenticate.mjs';
@@ -116,6 +117,8 @@ router.put('/bookings/:id/save-all', adminWriteRateLimiter, authenticate, author
 router.put('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updateBooking);
 router.put('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
 router.patch('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
+router.get('/bookings/:id/ticket-reservations', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, getReservations);
+router.put('/bookings/:id/ticket-reservations', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, saveReservations);
 router.put('/bookings/:id/ticket-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.saveTicketDetails);
 router.post('/bookings/:id/send-final-ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.sendFinalTicketEmail);
 router.post('/bookings/:id/resend-admin-email', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.resendAdminAcknowledgement);
