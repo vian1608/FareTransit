@@ -20,6 +20,7 @@ import './shared/styles/SitewideInteractionPolish.css';
 import './shared/styles/ResponsiveTravelRedundancy.css';
 import './shared/styles/CarCallMobileBottomFix.css';
 import './features/backoffice/AdminLegacyCompatibility.css';
+import './shared/styles/DisruptIQTheme.css';
 import App from './app/App';
 import BackOfficeRouter from './features/backoffice/BackOfficeRouter';
 import SecurePaymentPage from './features/secure-payments/SecurePaymentPage';
@@ -72,6 +73,14 @@ const isAdminPath = /^\/admin(?:\/|$)/.test(pathname) && !/^\/admin\/login\/?$/.
 const isSecurePaymentPath = /^\/secure-payment\/[^/]+\/?$/.test(pathname);
 const isBaggagePaymentPath = /^\/addons\/pay\/[^/]+\/?$/.test(pathname);
 
+// Apply the public-site theme without changing secure-payment or CRM surfaces.
+if (!/^\/admin(?:\/|$)/.test(pathname) && !isSecurePaymentPath && !isBaggagePaymentPath) {
+  let theme = 'light';
+  try {
+    if (window.localStorage.getItem('faretransit-ui-theme') === 'dark') theme = 'dark';
+  } catch (_) { /* storage may be unavailable */ }
+  document.documentElement.dataset.ftTheme = theme;
+}
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

@@ -1,0 +1,119 @@
+/* DisruptIQ visual tokens, ported from travel-risk/static/styles.css.
+   Public website only; keep payment and admin workflows on their existing styles. */
+:root[data-ft-theme] {
+  color-scheme: dark;
+  --ft-bg: #000000; --ft-surface-1: #0b0b0c; --ft-surface-2: #111113;
+  --ft-surface-3: #19191c; --ft-surface-4: #222226;
+  --ft-border: #1f1f23; --ft-border-strong: #2e2e34;
+  --ft-ink: #eef1f6; --ft-ink-2: #b3bac7; --ft-ink-3: #848c9b;
+  --ft-accent: #5b9dff; --ft-accent-2: #3fd0e0; --ft-accent-ink: #06101f; --ft-focus: #9cc4ff;
+  --ft-low: #0aac23; --ft-moderate: #fbb315; --ft-high: #f18a59; --ft-severe: #dc3c3d; --ft-info: #7d8696;
+  --ft-radius-lg: 12px; --ft-radius: 10px; --ft-radius-sm: 7px;
+  --ft-ease: cubic-bezier(.2,.7,.2,1); --ft-pop: cubic-bezier(.3,1.4,.5,1);
+  --ft-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 12px 32px -16px rgba(0,0,0,.7);
+  --ft-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ft-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, sans-serif;
+  --ft-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --ft-cta: linear-gradient(135deg,#6aa8ff,#44d1e2);
+  --ft-hero-grad: linear-gradient(90deg,#7fb2ff,#4fd6e4);
+  --ft-cta-shadow: 0 10px 30px -10px rgba(91,157,255,.8);
+  --ft-search-shadow: 0 30px 60px -30px rgba(0,0,0,.8),0 0 0 1px rgba(91,157,255,.05) inset;
+  --ft-button-bg: #1a1a1e; --ft-button-hover: #232329; --ft-button-border: #303037;
+  --ft-selected: #2a62d6; --ft-selected-ring: #4f86f0;
+  --ft-placeholder: #5d6575;
+}
+:root[data-ft-theme="light"] {
+  color-scheme: light;
+  --ft-bg: #f3f4f6; --ft-surface-1: #ffffff; --ft-surface-2: #ffffff;
+  --ft-surface-3: #eff1f4; --ft-surface-4: #e4e7ec;
+  --ft-border: #e2e5ea; --ft-border-strong: #cfd4dc;
+  --ft-ink: #111418; --ft-ink-2: #464d5a; --ft-ink-3: #69707d;
+  --ft-accent: #2563eb; --ft-accent-2: #0e7f8f; --ft-accent-ink: #ffffff; --ft-focus: #2563eb;
+  --ft-low: #15803d; --ft-moderate: #b45309; --ft-high: #c2410c; --ft-severe: #c62828; --ft-info: #6b7280;
+  --ft-shadow: 0 1px 2px rgba(16,24,40,.05),0 8px 24px -16px rgba(16,24,40,.18);
+  --ft-cta: linear-gradient(135deg,#2563eb,#0e7f8f);
+  --ft-hero-grad: linear-gradient(90deg,#2563eb,#0891b2);
+  --ft-cta-shadow: 0 8px 22px -10px rgba(37,99,235,.7);
+  --ft-search-shadow: 0 1px 2px rgba(16,24,40,.05),0 18px 40px -28px rgba(16,24,40,.25);
+  --ft-button-bg: color-mix(in srgb,var(--ft-accent) 11%,#fff);
+  --ft-button-hover: color-mix(in srgb,var(--ft-accent) 22%,#fff);
+  --ft-button-border: color-mix(in srgb,var(--ft-accent) 40%,var(--ft-border));
+  --ft-selected: color-mix(in srgb,var(--ft-accent) 80%,#1b2a4a);
+  --ft-selected-ring: var(--ft-selected); --ft-placeholder: #9aa1ad;
+}
+:root[data-ft-theme] {
+  --tfs-font-ui: var(--ft-sans); --tfs-ink: var(--ft-ink); --tfs-text: var(--ft-ink-2);
+  --tfs-muted: var(--ft-ink-3); --tfs-border: var(--ft-border); --tfs-border-strong: var(--ft-border-strong);
+  --tfs-surface: var(--ft-surface-1); --tfs-surface-soft: var(--ft-bg); --tfs-surface-warm: var(--ft-surface-2);
+  --tfs-primary: var(--ft-accent); --tfs-primary-strong: var(--ft-accent-2);
+  --tfs-wine-950: var(--ft-ink); --tfs-wine-900: var(--ft-accent-2); --tfs-wine-800: var(--ft-accent-2);
+  --tfs-wine-700: var(--ft-accent); --tfs-wine-600: var(--ft-accent); --tfs-wine-500: var(--ft-accent);
+  --tfs-wine-100: var(--ft-surface-4); --tfs-wine-50: var(--ft-surface-3);
+  --tfs-focus: var(--ft-focus); --tfs-radius-sm: var(--ft-radius-sm);
+  --tfs-radius-md: var(--ft-radius); --tfs-radius-lg: var(--ft-radius-lg); --tfs-radius-xl: var(--ft-radius-lg);
+  --tfs-public-shell: 1240px; --tfs-shadow-xs: var(--ft-shadow); --tfs-shadow-sm: var(--ft-shadow); --tfs-shadow-md: var(--ft-shadow);
+  --tfs-ease: var(--ft-ease);
+  --qa-burgundy: var(--ft-accent); --qa-burgundy-dark: var(--ft-accent-2); --qa-burgundy-light: var(--ft-accent);
+  --qa-gradient-primary: var(--ft-cta); --qa-gradient-hero: var(--ft-cta);
+  --qa-text-dark: var(--ft-ink); --qa-text-medium: var(--ft-ink-2); --qa-text-light: var(--ft-ink-3);
+  --qa-grey-light: var(--ft-surface-3); --qa-grey-medium: var(--ft-border); --qa-grey-dark: var(--ft-ink-3);
+}
+html[data-ft-theme], html[data-ft-theme] body, html[data-ft-theme] #root {
+  background: var(--ft-bg); color: var(--ft-ink); font-family: var(--ft-sans);
+}
+html[data-ft-theme] body {font-size:15px; line-height:1.55;}
+html[data-ft-theme] :is(h1,h2,h3) {font-family:var(--ft-display);letter-spacing:-.015em;}
+html[data-ft-theme] :focus-visible {outline:2px solid var(--ft-focus);outline-offset:2px;}
+html[data-ft-theme] body .container {max-width:1240px;}
+html[data-ft-theme] .header:not(.header--admin-route) {
+  background:var(--ft-bg)!important; color:var(--ft-ink)!important;
+  border-bottom:1px solid var(--ft-border);box-shadow:none!important;
+}
+html[data-ft-theme] .header .container {max-width:1240px;}
+html[data-ft-theme] .header .logo h1 {color:var(--ft-ink)!important;-webkit-text-fill-color:var(--ft-ink)!important;font-size:18px;font-weight:750;letter-spacing:-.02em;text-shadow:none!important;}
+html[data-ft-theme] .header .logo .logo-icon {color:var(--ft-accent)!important;filter:none!important;font-size:25px;}
+html[data-ft-theme] .header .header-nav-link {color:var(--ft-ink-2)!important;border-bottom-color:transparent;font-weight:550;}
+html[data-ft-theme] .header .header-nav-link:hover,html[data-ft-theme] .header .header-nav-link--active {color:var(--ft-accent)!important;border-bottom-color:var(--ft-accent)!important;}
+html[data-ft-theme] .header .nav-toggle {color:var(--ft-ink);border-color:var(--ft-border-strong);}
+html[data-ft-theme] .ft-theme-switch {display:inline-flex; flex:none;gap:3px;padding:3px;background:var(--ft-surface-1);border:1px solid var(--ft-border-strong);border-radius:7px;align-items:center;}
+html[data-ft-theme] .ft-theme-switch button {display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:5px!important;background:var(--ft-button-bg);color:var(--ft-ink);padding:5px 10px;min-height:30px;font:550 12.5px var(--ft-sans);cursor:pointer;box-shadow:0 0 0 1px var(--ft-button-border) inset;transition:background-color .2s ease,color .2s ease;white-space:nowrap;}
+html[data-ft-theme] .ft-theme-switch button svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+html[data-ft-theme] .ft-theme-switch button:hover {background:var(--ft-button-hover);}
+html[data-ft-theme] .ft-theme-switch button[aria-pressed="true"] {background:var(--ft-selected);color:#fff;box-shadow:0 0 0 1px var(--ft-selected-ring) inset,0 2px 8px -3px var(--ft-accent);}
+html[data-ft-theme] :is(.flights-page,.flights-section,.flights-section--muted,.route-slider-section) {background:var(--ft-bg)!important;color:var(--ft-ink);}
+html[data-ft-theme] .flights-hero {background:var(--ft-bg)!important;color:var(--ft-ink)!important;box-shadow:none!important;padding-top:28px;}
+html[data-ft-theme] .flights-hero h1 {font-size:clamp(28px,4vw,42px);font-weight:750;line-height:1.1;letter-spacing:-.025em;background:var(--ft-hero-grad);background-clip:text;-webkit-background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;text-shadow:none!important;}
+html[data-ft-theme] .flights-hero :is(.flights-hero__lead,.flights-hero__eyebrow) {color:var(--ft-ink-2)!important;text-shadow:none!important;}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.support-inquiry-card,.search-form,.flight-card,.car-result-card,.car-card,.flights-card,.who-we-help-card,.compare-card,.expectation-card,.policy-card,.auth-card,.booking-itinerary-top-panel__inner,.booking-form-area,.accordion-section,.card-details-box,.billing-address-box,.passenger-card-block) {
+  background:var(--ft-surface-1)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-border-strong)!important;border-radius:12px!important;box-shadow:var(--ft-shadow)!important;
+}
+html[data-ft-theme] :is(.product-search-card,#inquiry .inquiry-main-panel > .flights-inquiry-card) {
+  --psc-accent:var(--ft-accent);--psc-accent-dark:var(--ft-accent-2);--psc-soft:var(--ft-surface-3);--psc-ink:var(--ft-ink);
+  padding:18px!important;box-shadow:var(--ft-search-shadow)!important;
+}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.support-inquiry-card,.flights-card,.who-we-help-card,.compare-card,.expectation-card) :is(h2,h3,h4,label) {color:var(--ft-ink)!important;}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.support-inquiry-card,.flights-card,.who-we-help-card,.compare-card,.expectation-card) p {color:var(--ft-ink-2)!important;}
+html[data-ft-theme] :is(.flights-section__title,.flights-inquiry-card h2,.product-search-card__heading h2) {font-size:17px!important;font-weight:650!important;color:var(--ft-ink)!important;}
+html[data-ft-theme] .flights-form__group label {font-size:11.5px!important;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--ft-ink-3)!important;}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.search-form,.booking-form-area) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea,.custom-select-trigger,.passenger-trigger-btn) {
+  background:var(--ft-surface-1)!important;color:var(--ft-ink)!important;border-color:var(--ft-border-strong)!important;border-radius:10px!important;
+  transition:border-color .15s,box-shadow .15s;box-shadow:none!important;
+}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.search-form,.booking-form-area) :is(input,select,textarea)::placeholder {color:var(--ft-placeholder);}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.search-form,.booking-form-area) :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.custom-select-trigger,.passenger-trigger-btn):focus {border-color:var(--ft-accent)!important;box-shadow:0 0 0 4px rgba(91,157,255,.15)!important;}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.search-form) :is(input[type=checkbox],input[type=radio]) {accent-color:var(--ft-accent)!important;}
+html[data-ft-theme] :is(.product-search-card,.flights-inquiry-card,.search-form) :is(.product-search-primary,.flights-btn--cta,.hotel-search-button,.car-search-submit-btn,.btn-primary-search),
+html[data-ft-theme] :is(.flights-btn--primary,.btn-primary) {background:var(--ft-cta)!important;color:var(--ft-accent-ink)!important;border:0!important;border-radius:9px!important;box-shadow:var(--ft-cta-shadow)!important;font:700 15px var(--ft-sans);min-height:46px;transition:transform .12s,filter .15s;}
+html[data-ft-theme] :is(.product-search-primary,.flights-btn--cta,.hotel-search-button,.car-search-submit-btn,.flights-btn--primary,.btn-primary):hover:not(:disabled) {filter:brightness(1.08);transform:translateY(-1px);}
+html[data-ft-theme] :is(.search-tabs-header,.search-meta-left) {color:var(--ft-ink);}
+html[data-ft-theme] .search-tabs-header {background:var(--ft-surface-1)!important;border:1px solid var(--ft-border-strong)!important;border-radius:7px!important;padding:3px!important;gap:3px;}
+html[data-ft-theme] .search-tabs-header .tab-btn {background:var(--ft-button-bg)!important;color:var(--ft-ink)!important;border:0!important;border-radius:5px!important;box-shadow:0 0 0 1px var(--ft-button-border) inset;font-size:13.5px;font-weight:550;}
+html[data-ft-theme] .search-tabs-header .tab-btn.active {background:var(--ft-selected)!important;color:#fff!important;box-shadow:0 0 0 1px var(--ft-selected-ring) inset;}
+html[data-ft-theme] :is(.passenger-popover,.custom-select-dropdown,.custom-select-menu,.airport-suggestions,.airport-dropdown,.react-datepicker) {background:var(--ft-surface-2)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-border-strong)!important;border-radius:10px!important;box-shadow:var(--ft-shadow)!important;animation:ft-pop-in .34s cubic-bezier(.22,.9,.3,1) both;}
+html[data-ft-theme] :is(.passenger-type,.counter-value,.custom-select-option,.passenger-label) {color:var(--ft-ink)!important;}
+html[data-ft-theme] :is(.passenger-age-desc,.airport-search-help) {color:var(--ft-ink-3)!important;}
+html[data-ft-theme] :is(.counter-btn,.passenger-popup-close) {background:var(--ft-button-bg)!important;color:var(--ft-ink)!important;border:1px solid var(--ft-button-border)!important;border-radius:7px!important;}
+html[data-ft-theme] :is(.custom-select-option.selected,.custom-select-option:hover) {background:var(--ft-surface-3)!important;color:var(--ft-accent)!important;}
+@keyframes ft-pop-in {from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:768px){html[data-ft-theme] .header .nav{background:var(--ft-surface-2)!important;}html[data-ft-theme] .ft-theme-switch button{padding:5px 7px;}html[data-ft-theme] .ft-theme-switch button span{display:none;}}
+@media(prefers-reduced-motion:reduce){html[data-ft-theme] .ft-theme-switch button,html[data-ft-theme] :is(.passenger-popover,.custom-select-dropdown,.custom-select-menu,.airport-suggestions,.airport-dropdown,.react-datepicker){animation:none;transition:none;}}
