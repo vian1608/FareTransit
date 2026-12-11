@@ -7,6 +7,7 @@ create unique index if not exists ft_travellers_booking_id_id on public.travelle
 create table public.booking_airline_reservations (
  id uuid primary key default gen_random_uuid(),
  booking_id uuid not null references public.bookings(id) on delete restrict,
+ revision integer not null check(revision>0),
  airline_code text not null check (airline_code ~ '^[A-Z0-9]{2,3}$'),
  confirmation_code text check (confirmation_code is null or confirmation_code ~ '^[A-Z0-9]{6}$'),
  reservation_status text not null default 'draft' check (reservation_status in ('draft','verified','cancelled')),
@@ -16,7 +17,7 @@ create table public.booking_airline_reservations (
  unique(booking_id,id),
  check (reservation_status <> 'verified' or (confirmation_code is not null and verified_at is not null))
 );
-create index ft_reservations_booking on public.booking_airline_reservations(booking_id);
+create index ft_reservations_booking on public.booking_airline_reservations(booking_id,revision);
 
 -- The CRM uses canonical itinerary rows when available and legacy flights otherwise.
 -- Exactly one source is required. Composite foreign keys prohibit cross-booking links.
@@ -27,8 +28,8 @@ create table public.reservation_segments (
  flight_id uuid,
  segment_id uuid,
  foreign key(booking_id,reservation_id) references public.booking_airline_reservations(booking_id,id) on delete restrict,
- foreign key(booking_id,flight_id) references public.flights(booking_id,id) on delete restrict,
- foreign key(booking_id,segment_id) references public.booking_itinerary_segments(booking_id,id) on delete restrict,
+ foreign key(booking_id,flight_id) references public.flights(booking_id,id) on delete cascade,
+ foreign key(booking_id,segment_id) references public.booking_itinerary_segments(booking_id,id) on delete cascade,
  check ((flight_id is not null) <> (segment_id is not null)),
  unique(reservation_id,flight_id),
  unique(reservation_id,segment_id)
@@ -45,7 +46,7 @@ create table public.reservation_tickets (
  ticket_status text not null default 'issued' check(ticket_status in ('issued','voided','refunded','exchanged')),
  created_at timestamptz not null default now(),
  foreign key(booking_id,reservation_id) references public.booking_airline_reservations(booking_id,id) on delete restrict,
- foreign key(booking_id,passenger_id) references public.travellers(booking_id,id) on delete restrict,
+ foreign key(booking_id,passenger_id) references public.travellers(booking_id,id) on delete cascade,
  unique(reservation_id,passenger_id,ticket_number)
 );
 create unique index ft_active_ticket_per_reservation_passenger on public.reservation_tickets(reservation_id,passenger_id) where ticket_status='issued';
@@ -72,7 +73,8 @@ revoke all on public.booking_airline_reservation_revisions from public,anon,auth
 grant select,insert on public.booking_airline_reservation_revisions to service_role;
 
 -- Service-role only, single transaction, booking lock and optimistic revision.
--- Old relational rows can be superseded but every saved revision is retained.
+-- Append new relational rows and retain every saved revision. Source links removed
+-- by an itinerary repair remain in the immutable revision snapshot for review.
 create function public.ft_save_airline_reservations(p_booking uuid,p_expected_revision integer,p_expected_booking_version integer,p_actor text,p_reservations jsonb)
 returns integer language plpgsql security invoker set search_path='' as $fn$
 declare
@@ -89,12 +91,9 @@ begin
  select coalesce(max(revision),0) into v_revision from public.booking_airline_reservation_revisions where booking_id=p_booking;
  if v_revision is distinct from p_expected_revision then raise exception 'Reservations changed; reload' using errcode='40001'; end if;
  if jsonb_typeof(p_reservations) is distinct from 'array' or jsonb_array_length(p_reservations) not between 1 and 30 then raise exception 'Invalid reservation count' using errcode='22023'; end if;
- delete from public.reservation_tickets where booking_id=p_booking;
- delete from public.reservation_segments where booking_id=p_booking;
- delete from public.booking_airline_reservations where booking_id=p_booking;
  for v_group in select value from jsonb_array_elements(p_reservations) loop
-  insert into public.booking_airline_reservations(booking_id,airline_code,confirmation_code,reservation_status,verified_at)
-  values(p_booking,v_group->>'carrier',nullif(v_group->>'pnr',''),'draft',null) returning id into v_reservation;
+  insert into public.booking_airline_reservations(booking_id,revision,airline_code,confirmation_code,reservation_status,verified_at)
+  values(p_booking,v_revision+1,v_group->>'carrier',nullif(v_group->>'pnr',''),'draft',null) returning id into v_reservation;
   for v_link in select value from jsonb_array_elements(v_group->'segments') loop
    insert into public.reservation_segments(booking_id,reservation_id,flight_id,segment_id)
    values(p_booking,v_reservation,case when v_link->>'source'='flight' then (v_link->>'id')::uuid end,case when v_link->>'source'='segment' then (v_link->>'id')::uuid end);
