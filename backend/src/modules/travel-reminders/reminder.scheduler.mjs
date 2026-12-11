@@ -30,14 +30,15 @@ export function normalizeSource(row,type,now=Date.now()){
  const date=str(first?.departureDate),time=str(first?.departureTime),origin=airport(first?.from);
  const zone=airportTimeZone(origin),depart=first?scheduledInstant(date,time,origin):null;
  const back=segs.find(s=>s.direction==='inbound');
- const pnr=upper(type==='booking'?row.pnr:row.refs?.find(r=>upper(r.carrier)===upper(first?.carrier)&&str(r.pnr))?.pnr||row.refs?.[0]?.pnr);
+ const pnr=upper(type==='booking'?(row.multi_reservation?'':row.pnr):row.refs?.find(r=>upper(r.carrier)===upper(first?.carrier)&&str(r.pnr))?.pnr||row.refs?.[0]?.pnr);
  const name=str(row.customer_name),email=str(row.customer_email).toLowerCase();
  const carrier=upper(first?.carrier),flight=upper(first?.flight).replace(/\s+/g,'');
  const route=summarizeRoute(segs);
  const status=upper(row.status),sourceStatus=type==='direct'?'SENT':status;
  const positive=type==='direct'||['TICKETED','CONFIRMED','BOOKED'].includes(status);
  const cancelled=type==='booking'&&(row.deleted_at||['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED'].includes(status));
- const issue=type==='direct'&&Number(row.current_revision)!==Number(row.revision)?'Unsent ticket revision needs review':
+ const issue=type==='booking'&&row.multi_reservation?'Multiple airline reservations require reminder review':
+  type==='direct'&&Number(row.current_revision)!==Number(row.revision)?'Unsent ticket revision needs review':
   type==='direct'&&['bounced','complained','suppressed','failed'].includes(str(row.provider_status))?'Primary ticket delivery needs attention':
   !first||!validDate(date)?'Missing outbound departure date':
   !zone?'Unknown departure airport timezone':
