@@ -1,5 +1,6 @@
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
+import {validateReservationGroups,reservationContext} from './reservation-groups.mjs';
 import {normalizePassengerSeats,seatErrors} from './ticket.seats.mjs';
 const str=(v,n=160)=>String(v??'').trim().slice(0,n);
 const upper=(v,n)=>str(v,n).toUpperCase();
@@ -14,14 +15,16 @@ export function cents(v) {
   return Number(a)*100+Number(b.padEnd(2,'0'));
 }
 export function normalizeTicket(raw={}) {
+  const grouped=Array.isArray(raw.reservationGroups)&&raw.reservationGroups.length>0;
   const seatEnabled=raw.seatAssignmentsEnabled===true;
-  const passengers=rows(raw.passengers).map(p=>{const seats=normalizePassengerSeats(p,seatEnabled);return {name:str(p.name),ticketNumber:str(p.ticketNumber,40),...(seats.length?{seats}:{})};});
+  const passengers=rows(raw.passengers).map(p=>{const seats=normalizePassengerSeats(p,seatEnabled);return {name:str(p.name),ticketNumber:grouped?'':str(p.ticketNumber,40),...(grouped?{id:str(p.id,40)}:{}),...(seats.length?{seats}:{})};});
   return {
     customer:{name:str(raw.customer?.name),email:str(raw.customer?.email,254),phone:str(raw.customer?.phone,40)},
     passengers,
     ...(seatEnabled&&passengers.some(p=>p.seats?.length)?{seatAssignmentsEnabled:true}:{}),
-    references:rows(raw.references).map(r=>({carrier:upper(r.carrier,3),pnr:upper(r.pnr,12)})).filter(r=>r.carrier||r.pnr),
-    segments:rows(raw.segments,60).map(s=>({direction:s.direction==='inbound'?'inbound':'outbound',carrier:upper(s.carrier,3),flight:upper(s.flight,8),from:upper(s.from,3),to:upper(s.to,3),departureDate:date(s.departureDate),arrivalDate:date(s.arrivalDate),departureTime:time(s.departureTime),arrivalTime:time(s.arrivalTime),cabin:str(s.cabin,60),operatingCarrier:upper(s.operatingCarrier,3),baggage:str(s.baggage,100)})),
+    references:grouped?raw.reservationGroups.slice(0,31).map(r=>({carrier:upper(r?.carrier,3),pnr:upper(r?.pnr,12)})).filter(r=>r.pnr):rows(raw.references).map(r=>({carrier:upper(r.carrier,3),pnr:upper(r.pnr,12)})).filter(r=>r.carrier||r.pnr),
+    ...(grouped?{reservationGroups:raw.reservationGroups.slice(0,31).map(r=>({carrier:str(r?.carrier,10).toUpperCase(),pnr:str(r?.pnr,20).toUpperCase(),segments:rows(r?.segments,61).map(x=>({id:str(x?.id,40),source:str(x?.source,10)})),tickets:rows(r?.tickets,31).map(t=>({passengerId:str(t?.passengerId,40),ticketNumber:str(t?.ticketNumber,40).replace(/[- ]/g,''),issuingCarrier:str(t?.issuingCarrier,10).toUpperCase()}))}))}:{}),
+    segments:rows(raw.segments,60).map(s=>({...(grouped?{id:str(s.id,40),source:str(s.source,10)}:{}),direction:s.direction==='inbound'?'inbound':'outbound',carrier:upper(s.carrier,3),flight:upper(s.flight,8),from:upper(s.from,3),to:upper(s.to,3),departureDate:date(s.departureDate),arrivalDate:date(s.arrivalDate),departureTime:time(s.departureTime),arrivalTime:time(s.arrivalTime),cabin:str(s.cabin,60),operatingCarrier:upper(s.operatingCarrier,3),baggage:str(s.baggage,100)})),
     gds:{outbound:str(raw.gds?.outbound,10000),inbound:str(raw.gds?.inbound,10000)},
     payment:{show:raw.payment?.show===true,merchants:rows(raw.payment?.merchants).map(m=>({merchant:str(m.merchant),amount:str(m.amount,16),currency:upper(m.currency,3)||'USD',cardBrand:str(m.cardBrand,40),cardLast4:digits(m.cardLast4),status:['charged','authorized','pending'].includes(m.status)?m.status:'pending',...(m.status==='charged'&&(m.externalReference||m.externalVerified===true)?{externalReference:str(m.externalReference,100),externalVerified:m.externalVerified===true}:{})}))},
     notes:str(raw.notes,4000),
@@ -58,7 +61,9 @@ export function validateTicket(d,{sending=false}={}){
     if(!d.references.length)errors.push('An actual airline PNR is required.');
 
   }
-  d.passengers.forEach((p,i)=>{
+  if(d.reservationGroups?.length){
+    try{validateReservationGroups(d.reservationGroups,{segments:d.segments,passengers:d.passengers},{issued:d.documentType==='ticket'});}catch(e){errors.push(e.message);}
+  }else d.passengers.forEach((p,i)=>{
     const number=String(p.ticketNumber??'').replace(/[- ]/g,'');
     if(d.documentType==='ticket'&&!number)errors.push('Passenger '+(i+1)+': enter the issued 13-digit ticket number, or select Flight itinerary for ticketless travel.');
     else if(number&&!/^\d{13}$/.test(number))errors.push('Passenger '+(i+1)+': ticket number has '+number.replace(/\D/g,'').length+' digits; expected exactly 13 digits. Check the original airline receipt.');
@@ -117,15 +122,19 @@ function importedFlightClocks(s){
 }
 export function mapBooking(b){
   const pp=rows(b.travellers||b.passengers);
-  const seg=rows(b.itinerary_segments||b.flights,60);
+  const seg=rows(b.itinerary_segments?.length?b.itinerary_segments:b.flights,60);
   const pm=b.payment_method||b.paymentMethod||{};
   const sourcePnr=b.airline_confirmation_number||b.airline_pnr||b.pnr;
   const first=seg[0]||{};
+  const grouped=Array.isArray(b.reservationGroups)&&b.reservationGroups.length>0;
+  const context=grouped?reservationContext(b):null;
+  const sourceById=new Map((context?.segments||[]).map(s=>[s.id,s.source]));
   return normalizeTicket({
+    ...(grouped?{reservationGroups:b.reservationGroups}:{}),
     customer:{name:b.passenger_name,email:b.email||b.contacts?.[0]?.email,phone:b.phone},
-    passengers:pp.length?pp.map((p,i)=>({name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||(pp.length===1?b.ticket_number:'')})):[{name:b.passenger_name,ticketNumber:b.ticket_number}],
+    passengers:pp.length?pp.map((p,i)=>({...(grouped?{id:p.id}:{}),name:[p.first_name||p.firstName,p.middle_name||p.middleName,p.last_name||p.lastName].filter(Boolean).join(' '),ticketNumber:p.ticket_number||(pp.length===1?b.ticket_number:'')})):[{name:b.passenger_name,ticketNumber:b.ticket_number}],
     references:sourcePnr?[{carrier:first.carrier_code||first.marketing_carrier_code||b.airline_code,pnr:sourcePnr}]:[],
-    segments:seg.map(s=>({direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
+    segments:seg.map(s=>({...(grouped?{id:s.id,source:sourceById.get(s.id)}:{}),direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})),
     payment:{show:Boolean(b.payment_splits?.length),merchants:rows(b.payment_splits).map(s=>({merchant:s.merchant_name||s.merchantName,amount:s.amount,currency:s.currency||b.currency,cardBrand:pm.card_brand,cardLast4:pm.card_last4,status:'pending'}))},
     documentType:'itinerary'
   });

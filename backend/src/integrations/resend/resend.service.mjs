@@ -1178,6 +1178,8 @@ export const sendFinalTicketEmail = async (bookingInput) => {
     const booking = integrityResult.booking || (await bookingRepository.getCompleteBookingById(bookingId));
     if (!booking) return { success: false, error: 'Booking not found' };
 
+    const {readReservationRevision}=await import('../../modules/independent-tickets/reservation.repository.mjs');
+    if(await readReservationRevision(booking.id,{optional:true}))return {success:false,error:'This booking uses airline reservations. Send the grouped itinerary using the E-Ticket Generator.'};
     const airlinePnr = (booking.airline_confirmation_number || booking.airline_pnr || booking.pnr || '').trim().toUpperCase();
     if (!airlinePnr || !/^[A-Z0-9]{6}$/.test(airlinePnr)) {
       return { success: false, error: 'Final ticket email cannot be sent because the airline PNR is missing or invalid.' };

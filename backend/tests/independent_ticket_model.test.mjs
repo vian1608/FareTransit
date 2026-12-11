@@ -296,3 +296,53 @@ test('payment details are optional for linked e-ticket delivery',async()=>{
  assert.ok(validateLinkedBooking(source,{...draft,customer:{...draft.customer,email:'other@example.test'}}).length);
  assert.doesNotMatch(renderTicket(prepareCustomerDocument(withReceipt).document),/RECEIPT-TEST-/);
 });
+
+
+test('multi-airline linked booking preserves PNRs and eight passenger ticket numbers by saved flight identity',async()=>{
+ const {reservationContext,suggestReservationGroups,validateReservationGroups}=await import('../src/modules/independent-tickets/reservation-groups.mjs');
+ const {mapBooking,normalizeTicket,validateTicket}=await import('../src/modules/independent-tickets/ticket.model.mjs');
+ const {validateLinkedBooking}=await import('../src/modules/independent-tickets/ticket.source-validation.mjs');
+ const {ticketJourneys,reservationPassengerRows}=await import('../src/modules/independent-tickets/ticket.reservation-display.mjs');
+ const {renderTicket,ticketText}=await import('../src/modules/independent-tickets/ticket.renderer.mjs');
+ const {generateTicketPdf}=await import('../src/modules/independent-tickets/ticket.pdf.mjs');
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const travellers=Array.from({length:4},(_,i)=>({id:id(i+1),first_name:'Example',last_name:'Traveler '+(i+1)}));
+ const flights=[
+  {id:id(11),leg:'outbound',carrier_code:'AS',flight_number:'123',departure_airport:'JFK',arrival_airport:'SEA',departure_date:'2027-01-01',arrival_date:'2027-01-01',departure_time_str:'09:00',arrival_time_str:'12:00'},
+  {id:id(12),leg:'return',carrier_code:'DL',flight_number:'456',departure_airport:'SEA',arrival_airport:'JFK',departure_date:'2027-01-08',arrival_date:'2027-01-08',departure_time_str:'09:00',arrival_time_str:'17:30'}
+ ];
+ const booking={id:id(20),passenger_name:'Example Traveler 1',email:'example@example.test',travellers,flights,version:1};
+ const context=reservationContext(booking),suggestions=suggestReservationGroups(context);
+ assert.deepEqual(suggestions.map(g=>g.carrier),['AS','DL']);assert.ok(suggestions.every(g=>!g.pnr&&g.tickets.length===4));
+ const complete=suggestions.map((g,i)=>({...g,pnr:i?'DEF456':'ABC123',tickets:g.tickets.map((t,j)=>({...t,ticketNumber:(i?'006':'027')+String(j+1).padStart(10,'0')}))}));
+ const groups=validateReservationGroups(complete,context,{issued:true});
+ assert.equal(groups.flatMap(g=>g.tickets).length,8);
+ assert.throws(()=>validateReservationGroups([{...groups[0],segments:[{id:id(999),source:'flight'}]},groups[1]],context),/current flight/);
+ assert.throws(()=>validateReservationGroups([groups[0],{...groups[1],segments:groups[0].segments}],context),/current flight/);
+ assert.throws(()=>validateReservationGroups([{...groups[0],tickets:groups[0].tickets.slice(1)},groups[1]],context,{issued:true}),/Every passenger/);
+ const source=mapBooking({...booking,reservationGroups:groups});
+ const d=normalizeTicket({...source,documentType:'ticket',verified:true});
+ assert.equal(d.references.length,2);assert.ok(d.passengers.every(p=>!p.ticketNumber));
+ assert.deepEqual(validateTicket(d,{sending:true}),[]);
+ assert.deepEqual(validateLinkedBooking(source,d),[]);
+ assert.ok(validateLinkedBooking(source,normalizeTicket({...d,reservationGroups:[groups[1],groups[0]]})).length);
+ assert.ok(validateLinkedBooking(source,normalizeTicket({...d,reservationGroups:[]})).length);
+ const sections=ticketJourneys(d);
+ assert.deepEqual(sections.map(s=>[s.direction,s.reservation.carrier,s.reservation.pnr]),[['outbound','AS','ABC123'],['inbound','DL','DEF456']]);
+ assert.equal(reservationPassengerRows(d,groups[1])[3].ticketNumber,'0060000000004');
+ const html=renderTicket(d),plain=ticketText(d);
+ assert.match(html,/Outbound journey/);assert.match(html,/Inbound journey/);
+ const out=html.slice(html.indexOf('Outbound journey'),html.indexOf('Inbound journey')),back=html.slice(html.indexOf('Inbound journey'));
+ assert.match(out,/ABC123/);assert.match(out,/0270000000004/);assert.doesNotMatch(out,/0060000000004|DEF456/);
+ assert.match(back,/DEF456/);assert.match(back,/0060000000004/);assert.doesNotMatch(back,/0270000000004|ABC123/);
+ assert.match(plain,/0270000000004/);assert.match(plain,/0060000000004/);
+ const pdf=await generateTicketPdf(d,{draft:true});
+ assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(pdf.length>1000&&pdf.length<5*1024*1024);
+ assert.ok((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>=2);
+});
+
+test('multi-reservation documents reject duplicate or missing stable identities and incomplete ticket sets',async()=>{
+ const {normalizeTicket,validateTicket}=await import('../src/modules/independent-tickets/ticket.model.mjs');
+ const d=normalizeTicket({customer:{email:'sample@example.test'},passengers:[{name:'Sample Traveler'}],references:[{carrier:'UA',pnr:'ABC123'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}],documentType:'ticket',verified:true,reservationGroups:[{carrier:'UA',pnr:'ABC123',segments:[{id:'',source:'flight'}],tickets:[]}]});
+ assert.ok(validateTicket(d,{sending:true}).some(e=>e.includes('saved flight and passenger identities')));
+});

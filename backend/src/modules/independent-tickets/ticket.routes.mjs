@@ -6,6 +6,7 @@ import {validateLinkedBooking,validExternalPaymentReference} from './ticket.sour
 import {normalizeTicket,mapBooking,validateTicket,prepareCustomerDocument} from './ticket.model.mjs';
 import {renderTicket,ticketText} from './ticket.renderer.mjs';
 import {recipientEntries} from './ticket.recipients.mjs';
+import {readReservationRevision} from './reservation.repository.mjs';
 import {ticketSubject} from './ticket.subject.mjs';
 const router=express.Router();
 const table='independent_tickets';
@@ -15,9 +16,15 @@ const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){next(e);}};
 const check=({data,error})=>{if(error)throw new Error('Independent ticket storage operation failed.');return data;};
 const one=async id=>check(await supabase.from(table).select('*').eq('id',id).maybeSingle());
 const hash=o=>createHash('sha256').update(JSON.stringify(o)).digest('hex');
+const loadLinked=async id=>{
+ const b=await adminService.getBookingDetails(id);
+ if(!b?.id||b.deleted_at)return null;
+ const saved=await readReservationRevision(b.id,{optional:true});
+ return {...b,...(saved?{reservationGroups:saved.snapshot}:{})};
+};
 const sourceErrors=async(sourceId,draft)=>{
  if(!sourceId)return [];
- const booking=await adminService.getBookingDetails(sourceId);
+ const booking=await loadLinked(sourceId);
  return validateLinkedBooking(booking?.id?mapBooking(booking):null,draft);
 };
 router.use((req,res,next)=>{
@@ -28,7 +35,7 @@ router.use((req,res,next)=>{
  next();
 });
 router.get('/bookings/:id',wrap(async(req,res)=>{
- const b=await adminService.getBookingDetails(req.params.id);
+ const b=await loadLinked(req.params.id);
  if(!b?.id)return fail(res,404,'Booking not found.');
  res.json({success:true,data:mapBooking(b),sourceBookingId:b.id,reference:b.confirmation_code});
 }));

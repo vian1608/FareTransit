@@ -19,7 +19,13 @@ export async function syncJourneys(now=Date.now()){
  const config=await settings();
  const [bookings,directs,existing]=await Promise.all([all('ft_travel_booking_sources'),all('ft_travel_direct_sources'),all('travel_journeys')]);
  const previous=new Map(existing.map(j=>[j.source_type+':'+j.source_id,j]));
- const normalized=bookings.map(b=>normalizeSource(b,'booking',now));
+ // The current reminder engine schedules outbound journeys only. Until it can
+ // verify a reservation-specific flight association, do not use a legacy PNR.
+ let reservationRows=[];
+ try{reservationRows=await all('booking_airline_reservations','id,booking_id');}
+ catch(e){if(!/42P01|PGRST205|PGRST204/.test(e.message))throw e;}
+ const grouped=new Set(reservationRows.map(r=>r.booking_id));
+ const normalized=bookings.map(b=>normalizeSource({...b,multi_reservation:grouped.has(b.id)},'booking',now));
  const bookingMap=new Map(normalized.map(x=>[x.record.source_id,x]));
  const directRows=directs.map(t=>normalizeSource(t,'direct',now));
  // Explicitly linked tickets never form an independent schedule. The CRM lifecycle

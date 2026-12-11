@@ -14,6 +14,9 @@ export function validExternalPaymentReference(value){
 export function validateLinkedBooking(source, draft) {
   if(!source) return ['Original booking is unavailable. Restore it from Trash if applicable, then fetch it again.'];
   const errors=[];
+  if(source.reservationGroups?.length||draft.reservationGroups?.length){
+    if(!same(source.reservationGroups||[],draft.reservationGroups||[])||!same(source.passengers.map(p=>p.id),draft.passengers.map(p=>p.id))||!same(source.segments.map(s=>[s.id,s.source]),draft.segments.map(s=>[s.id,s.source])))errors.push('Saved airline reservations or their passenger/flight associations changed. Correct the CRM booking and fetch it again.');
+  }
   if(!source.customer.email || !same(source.customer,draft.customer)) errors.push('Customer or primary recipient differs from the original booking. Correct the booking and fetch it again.');
   if(!source.passengers.length || source.passengers.length!==draft.passengers.length || source.passengers.some((p,i)=>!p.name||p.name!==draft.passengers[i]?.name)) {
     errors.push('Passenger names or count differ from the original booking. Correct the booking and fetch it again.');

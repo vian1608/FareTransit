@@ -16,6 +16,7 @@ import adminAssistanceController from './admin.assistance.controller.mjs';
 import voucherController from '../vouchers/voucher.controller.mjs';
 import '../bookings/booking.repository.runtime-repair.mjs';
 import '../bookings/booking.repository.egress-hardening.mjs';
+import {getReservations,saveReservations,guardLegacyTicketing} from '../independent-tickets/reservation.repository.mjs';
 import independentTicketRoutes from '../independent-tickets/ticket.routes.mjs';
 import travelReminderRoutes from '../travel-reminders/reminder.routes.mjs';
 import authenticate from '../../middleware/authenticate.mjs';
@@ -81,8 +82,8 @@ router.post('/bookings/operational-flags', adminReadRateLimiter, authenticate, a
 router.get('/bookings', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookings);
 router.get('/bookings/by-request/:clientRequestId', adminReadRateLimiter, authenticate, authorize(['admin']), adminController.getBookingByClientRequestId);
 router.post('/bookings', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.createBooking);
-router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.emailPreview);
-router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminEmailManualController.markEmailManuallySent);
+router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminController.emailPreview);
+router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminEmailManualController.markEmailManuallySent);
 router.get('/bookings/:id/service-requests', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.getOperationalDetails);
 router.patch('/bookings/:id/service-requests', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.updateAssistance);
 router.get('/bookings/:id', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingDetail);
@@ -94,7 +95,7 @@ router.patch('/bookings/:id/passenger-details', adminWriteRateLimiter, authentic
 router.patch('/bookings/:id/contact-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateContactDetails);
 router.patch('/bookings/:id/itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminRepairController.updateItinerary);
 router.patch('/bookings/:id/pricing', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminDashboardV2Controller.updatePricing);
-router.patch('/bookings/:id/airline-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.saveTicketDetails);
+router.patch('/bookings/:id/airline-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminBookingMutationController.saveTicketDetails);
 router.patch('/bookings/:id/authorization', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateAuthorizationSettings);
 router.patch('/bookings/:id/authorization-settings', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updateAuthorizationSettings);
 router.patch('/bookings/:id/payment', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updatePaymentAuthorization);
@@ -104,7 +105,7 @@ router.patch('/bookings/:id/billing-details', adminWriteRateLimiter, authenticat
 router.post('/itineraries/parse', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.parseItinerary);
 router.post('/parse-itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), adminController.parseItinerary);
 router.post('/bookings/:id/import-itinerary', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.importItineraryText);
-router.patch('/bookings/:id/ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.updateTicket);
+router.patch('/bookings/:id/ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, bookingController.updateTicket);
 router.patch('/bookings/:id/notes', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, bookingController.updateNotes);
 router.patch('/bookings/:id/restore', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.restoreBooking);
 
@@ -116,8 +117,10 @@ router.put('/bookings/:id/save-all', adminWriteRateLimiter, authenticate, author
 router.put('/bookings/:id', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.updateBooking);
 router.put('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
 router.patch('/bookings/:id/payment-splits', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.updatePaymentSplits);
-router.put('/bookings/:id/ticket-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminBookingMutationController.saveTicketDetails);
-router.post('/bookings/:id/send-final-ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.sendFinalTicketEmail);
+router.get('/bookings/:id/ticket-reservations', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, getReservations);
+router.put('/bookings/:id/ticket-reservations', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, saveReservations);
+router.put('/bookings/:id/ticket-details', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminBookingMutationController.saveTicketDetails);
+router.post('/bookings/:id/send-final-ticket', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminController.sendFinalTicketEmail);
 router.post('/bookings/:id/resend-admin-email', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.resendAdminAcknowledgement);
 router.get('/bookings/:id/diagnostic', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingDiagnosticData);
 router.post('/bookings/:id/process-authorized', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.processAuthorizedBooking);

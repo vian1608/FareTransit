@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import {carrierName,cents,money,paymentTotal} from './ticket.model.mjs';
 import {localCarrierLogo,localBrandMark} from './ticket.branding.mjs';
 
+import {ticketJourneys,journeyHeading,reservationPassengerRows} from './ticket.reservation-display.mjs';
 import {flightDisplay,connectionDisplay} from './ticket.flight-display.mjs';
 import {displayUsd,merchantAmount,paymentLabel,maskedCard} from './ticket.payment-display.mjs';
 import {passengerSeatBadges} from './ticket.seats.mjs';
@@ -65,7 +66,7 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
      doc.x=44;doc.y=yy+h+8;
     }
    }
-   if(d.references.length){
+   if(d.references.length&&!d.reservationGroups?.length){
     title('Airline confirmation',76);
     for(const r of d.references){
      const name=carrierName(r.carrier),logoFile=localCarrierLogo(r.carrier),nameX=logoFile?86:56,right=width*.40;
@@ -78,9 +79,36 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
      doc.x=44;doc.y=yy+h+8;
     }
    }
-   for(const direction of ['outbound','inbound']){
-    const seg=d.segments.filter(s=>s.direction===direction);if(!seg.length)continue;
-    title(direction==='outbound'?'Outbound journey':'Inbound journey',190);
+   if(d.reservationGroups?.length)para('Use the corresponding airline confirmation for each reservation. Separate reservations may have separate check-in and baggage requirements.');
+   for(const section of ticketJourneys(d)){
+    const seg=section.segments,group=section.reservation;
+    title(journeyHeading(section),group?120:190);
+    if(group){
+     const gy=doc.y;
+     doc.roundedRect(44,gy,width,58,7).fill('#fbf3f5');
+     const mark=localCarrierLogo(group.carrier);logo(mark,56,gy+14,30);
+     const gx=mark?96:56;
+     smallLabel('RESERVATION AIRLINE',gx,gy+9,width*.47);
+     doc.font('Helvetica-Bold').fontSize(12).fillColor(ink).text(carrierName(group.carrier),gx,gy+23,{width:width*.47,ellipsis:true,lineBreak:false});
+     smallLabel('AIRLINE CONFIRMATION (PNR)',44+width*.62,gy+9,width*.38-12,'right');
+     doc.font('Helvetica-Bold').fontSize(20).fillColor(burgundy).text(group.pnr||'Not entered',44+width*.55,gy+23,{width:width*.45-12,align:'right',lineBreak:false,ellipsis:true});
+     doc.x=44;doc.y=gy+66;
+     for(const p of reservationPassengerRows(d,group)){
+      const nameWidth=width*.57-20;
+      doc.font('Helvetica-Bold').fontSize(10);
+      const h=Math.max(40,doc.heightOfString(p.name,{width:nameWidth})+24);
+      if(doc.y+h>doc.page.height-58){doc.addPage();title('Reservation '+String(section.reservationNumber).padStart(2,'0')+' — '+group.carrier+' / '+(group.pnr||'PNR not entered'),h);}
+      const py=doc.y;
+      doc.roundedRect(44,py,width,h,5).lineWidth(.6).stroke('#dce3ec');
+      smallLabel('PASSENGER',56,py+6,nameWidth);
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(ink).text(p.name,56,py+18,{width:nameWidth});
+      smallLabel('E-TICKET · '+p.issuingCarrier,44+width*.59,py+6,width*.41-12,'right');
+      doc.font('Helvetica-Bold').fontSize(12).fillColor(ink).text(p.ticketNumber||'Not entered',44+width*.59,py+18,{width:width*.41-12,align:'right',lineBreak:false,ellipsis:true});
+      doc.x=44;doc.y=py+h+4;
+     }
+     doc.y+=4;
+    }
+
     // Draw the route arrow as a vector: built-in Helvetica uses WinAnsi,
     // which cannot encode U+2192. Keep the airport labels as searchable text.
     ensure(20);
@@ -105,7 +133,9 @@ export function generateTicketPdf(d,{reference='',createdAt,draft=false}={}){
      const col=(width-90)/2;
      const endpoint=(airport,clock,date,shift,xx,align,caption)=>{
       const put=(v,y,size,color,bold=false)=>doc.font(bold?'Helvetica-Bold':'Helvetica').fontSize(size).fillColor(color).text(v,xx,yy+y,{width:col-12,align,lineBreak:false,ellipsis:true});
-      put(caption,43,8,'#64748b',true);put(clock,56,23,ink,true);put(airport.code+(shift?' ('+shift+')':''),85,13,burgundy,true);
+      put(caption,43,8,'#64748b',true);
+      if(group){put(airport.code+(shift?' ('+shift+')':''),55,23,burgundy,true);put(clock,83,17,ink,true);}
+      else {put(clock,56,23,ink,true);put(airport.code+(shift?' ('+shift+')':''),85,13,burgundy,true);}
       if(airport.city)put(airport.city,102,9,ink);
       if(airport.name)put(airport.name,114,8,'#64748b');
       put(date,129,9,ink);
