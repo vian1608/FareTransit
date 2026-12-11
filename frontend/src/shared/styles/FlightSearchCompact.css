@@ -71,3 +71,18 @@
     margin-top: 0.7rem !important;
   }
 }
+
+
+/* Travel Risk spacing: separate the flight search card from the hero rather
+   than overlapping the photograph. Keep the existing compact card layout. */
+@layer ft-flight-hero-spacing {
+  html[data-ft-theme] .flights-page #inquiry {
+    margin-top: 0 !important;
+    padding-top: 16px !important;
+  }
+  @media (max-width: 760px) {
+    html[data-ft-theme] .flights-page #inquiry {
+      padding-top: 12px !important;
+    }
+  }
+}
