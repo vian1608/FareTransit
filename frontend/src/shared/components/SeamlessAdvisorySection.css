@@ -203,3 +203,87 @@
     text-align: center;
   }
 }
+
+
+/* Travel Risk theme: shared flight/rail advisory surfaces and step controls.
+   Keep the desktop grid and mobile carousel behavior intact. */
+@layer ft-advisory-theme {
+  html[data-ft-theme] .seamless-advisory {
+    background: var(--ft-bg) !important;
+    color: var(--ft-ink) !important;
+    border-block: 1px solid var(--ft-border) !important;
+    padding: 28px 0 !important;
+  }
+  html[data-ft-theme] .seamless-advisory__heading {
+    margin-bottom: 24px;
+  }
+  html[data-ft-theme] .seamless-advisory__heading h2 {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    font: 750 clamp(23px,3vw,30px)/1.2 var(--ft-display) !important;
+    letter-spacing: -.025em;
+  }
+  html[data-ft-theme] .seamless-advisory__heading p {
+    color: var(--ft-ink-2) !important;
+    font: 400 15px/1.55 var(--ft-sans);
+  }
+  html[data-ft-theme] .seamless-advisory__steps--desktop {
+    gap: 16px;
+  }
+  html[data-ft-theme] :is(.seamless-advisory__step,.seamless-advisory__carousel-card) {
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-lg) !important;
+    box-shadow: var(--ft-shadow) !important;
+    padding: 18px !important;
+    box-sizing: border-box;
+  }
+  html[data-ft-theme] .seamless-advisory .seamless-advisory__number {
+    width: 44px;
+    height: 44px;
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border: 1px solid var(--ft-border-strong) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    box-shadow: none !important;
+    font: 650 18px var(--ft-mono);
+    margin-bottom: 14px;
+  }
+  html[data-ft-theme] :is(.seamless-advisory__step,.seamless-advisory__carousel-card) h3 {
+    color: var(--ft-ink) !important;
+    font: 650 15px/1.4 var(--ft-display) !important;
+  }
+  html[data-ft-theme] :is(.seamless-advisory__step,.seamless-advisory__carousel-card) p {
+    color: var(--ft-ink-2) !important;
+    font: 400 14px/1.55 var(--ft-sans) !important;
+  }
+  html[data-ft-theme] .seamless-advisory__carousel-arrow {
+    color: var(--ft-ink) !important;
+    background: var(--ft-control-gradient) !important;
+    border: 1px solid var(--ft-button-border) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    box-shadow: var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] .seamless-advisory__carousel-arrow:hover {
+    background: var(--ft-control-hover-gradient) !important;
+    border-color: var(--ft-control-hover-border) !important;
+  }
+  html[data-ft-theme] .seamless-advisory__carousel-arrow i {color: inherit !important;}
+  html[data-ft-theme] .seamless-advisory__dot {background: var(--ft-border-strong) !important;}
+  html[data-ft-theme] .seamless-advisory__dot[aria-selected="true"] {background: var(--ft-accent) !important;}
+  html[data-ft-theme] :is(.seamless-advisory__carousel-arrow,.seamless-advisory__dot):focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px !important;
+  }
+  @media (max-width: 640px) {
+    html[data-ft-theme] .seamless-advisory {padding: 24px 0 !important;}
+    html[data-ft-theme] .seamless-advisory__heading {margin-bottom: 18px;}
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-ft-theme] :is(.seamless-advisory__carousel-card,.seamless-advisory__carousel-arrow,.seamless-advisory__dot) {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
