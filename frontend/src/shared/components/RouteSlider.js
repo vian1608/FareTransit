@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './RouteSlider.css';
+import { getRouteSnapPoints, nearestRouteSnap, nextRouteSnap } from '../utils/routeSliderNavigation';
 
 const AUTO_INTERVAL_MS = 4500;
 
@@ -9,47 +10,99 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
   const [isPaused, setIsPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const scrollToIndex = useCallback((index) => {
+  // Track a requested destination independently of scroll events fired
+  // during the browser's smooth animation. Rapid clicks advance predictably.
+  const pendingLeft = useRef(null);
+  const settleTimer = useRef(null);
+
+  const readGeometry = useCallback(() => {
     const el = sliderRef.current;
-    if (!el || !routes.length) return;
+    if (!el) return null;
     const cards = Array.from(el.querySelectorAll('.route-slider-card'));
-    if (!cards.length) return;
-    const nextIndex = ((index % cards.length) + cards.length) % cards.length;
-    el.scrollTo({ left: cards[nextIndex].offsetLeft, behavior: 'smooth' });
-    setActiveIndex(nextIndex);
-  }, [routes.length]);
-
-  const scrollByCard = useCallback((direction) => {
-    scrollToIndex(activeIndex + direction);
-  }, [activeIndex, scrollToIndex]);
-
-  const handleScroll = useCallback(() => {
-    const el = sliderRef.current;
-    if (!el) return;
-    const cards = Array.from(el.querySelectorAll('.route-slider-card'));
-    if (!cards.length) return;
-
-    const viewportCenter = el.scrollLeft + (el.clientWidth / 2);
-    let nearestIndex = 0;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    cards.forEach((card, index) => {
-      const cardCenter = card.offsetLeft + (card.offsetWidth / 2);
-      const distance = Math.abs(cardCenter - viewportCenter);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = index;
-      }
-    });
-
-    setActiveIndex(nearestIndex);
+    const origin = el.getBoundingClientRect().left + el.clientLeft;
+    const offsets = cards.map(card => card.getBoundingClientRect().left - origin + el.scrollLeft);
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    return { el, offsets, max, points: getRouteSnapPoints(offsets, max) };
   }, []);
 
+  const clearPending = useCallback(() => {
+    pendingLeft.current = null;
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+  }, []);
+
+  const syncIndex = useCallback(() => {
+    const geometry = readGeometry();
+    if (!geometry) return;
+    const point = nearestRouteSnap(geometry.points, geometry.el.scrollLeft);
+    if (point) setActiveIndex(point.index);
+  }, [readGeometry]);
+
+  const scheduleSettle = useCallback(() => {
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      clearPending();
+      syncIndex();
+    }, 180);
+  }, [clearPending, syncIndex]);
+
+  const moveTo = useCallback((geometry, point) => {
+    if (!point || !geometry) return;
+    const { el } = geometry;
+    pendingLeft.current = point.left;
+    setActiveIndex(point.index);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: point.left, behavior: reduce ? 'instant' : 'smooth' });
+    scheduleSettle();
+  }, [scheduleSettle]);
+
+  const scrollToIndex = useCallback((index) => {
+    const geometry = readGeometry();
+    if (!geometry || !geometry.offsets.length) return;
+    const length = geometry.offsets.length;
+    const nextIndex = ((index % length) + length) % length;
+    const left = Math.max(0, Math.min(geometry.max, geometry.offsets[nextIndex]));
+    moveTo(geometry, nearestRouteSnap(geometry.points, left));
+  }, [readGeometry, moveTo]);
+
+  const scrollByCard = useCallback((direction) => {
+    const geometry = readGeometry();
+    if (!geometry || geometry.points.length < 2) return;
+    const left = pendingLeft.current ?? geometry.el.scrollLeft;
+    moveTo(geometry, nextRouteSnap(geometry.points, left, direction));
+  }, [readGeometry, moveTo]);
+
+  const handleScroll = useCallback(() => {
+    if (pendingLeft.current !== null) {
+      scheduleSettle();
+    } else {
+      syncIndex();
+    }
+  }, [scheduleSettle, syncIndex]);
+
+  const onNativeInput = useCallback(() => {
+    clearPending();
+    syncIndex();
+  }, [clearPending, syncIndex]);
+
   useEffect(() => {
-    if (!autoPlay || isPaused || routes.length < 2) return undefined;
-    const timer = setInterval(() => scrollToIndex(activeIndex + 1), AUTO_INTERVAL_MS);
+    const el = sliderRef.current;
+    if (!el) return undefined;
+    const refresh = () => { clearPending(); syncIndex(); };
+    refresh();
+    window.addEventListener('resize', refresh);
+    return () => {
+      window.removeEventListener('resize', refresh);
+      clearPending();
+    };
+  }, [routes.length, clearPending, syncIndex]);
+
+  useEffect(() => {
+    if (!autoPlay || isPaused || routes.length < 2 ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = setInterval(() => scrollByCard(1), AUTO_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [autoPlay, isPaused, routes.length, activeIndex, scrollToIndex]);
+  }, [autoPlay, isPaused, routes.length, scrollByCard]);
 
   return (
     <div
@@ -71,7 +124,7 @@ const RouteSlider = ({ routes, btnClassPrefix = 'flights', autoPlay = true, titl
         </div>
       </div>
 
-      <div className="route-slider" ref={sliderRef} onScroll={handleScroll}>
+      <div className="route-slider" ref={sliderRef} onScroll={handleScroll} onPointerDown={onNativeInput} onWheel={onNativeInput} onKeyDown={onNativeInput}>
         {routes.map((route) => (
           <article className="route-slider-card" key={route.path}>
             <div className="route-slider-img-container">
