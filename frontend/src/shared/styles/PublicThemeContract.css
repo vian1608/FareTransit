@@ -108,9 +108,7 @@ html[data-ft-theme="dark"] :is(.bookings-main-card,
   .info-card,
   .search-card,
   .emergency-card,
-  .testimonial-card,
-  .support-call-cta--card,
-  .support-call-cta--inline) {
+  .testimonial-card) {
   background: var(--ft-surface-1) !important;
   color: var(--ft-ink) !important;
   border-color: var(--ft-border-strong) !important;
@@ -242,8 +240,6 @@ html[data-ft-theme="dark"] :is(.bookings-main-card,
   .search-card,
   .emergency-card,
   .testimonial-card,
-  .support-call-cta--card,
-  .support-call-cta--inline,
   .booking-card-top,
   .search-input-group,
   .sidebar-phone-box,
@@ -312,7 +308,7 @@ html[data-ft-theme="dark"] :is(.bookings-main-card,
   .tfs-flight-search-card,
   .contact-modern__heading,
   .info-document,
-  .info-layout) :is(h1,h2,h3,h4,h5,h6,strong,legend,label,summary,dt,dd,th,td):not([class*="badge"]):not([class*="error"]):not([class*="warning"]):not([class*="success"]) {color:var(--ft-ink) !important;}
+  .info-layout) :is(h1,h2,h3,h4,h5,h6,strong,legend,label,summary,dt,dd,th,td):not([class*="badge"]):not([class*="error"]):not([class*="warning"]):not([class*="success"]):not([data-support-call-component] *) {color:var(--ft-ink) !important;}
 html[data-ft-theme="dark"] :is(.bookings-main-card,
   .booking-card-item,
   .bookings-sidebar-card,
@@ -384,8 +380,6 @@ html[data-ft-theme="dark"] :is(.bookings-main-card,
   .search-card,
   .emergency-card,
   .testimonial-card,
-  .support-call-cta--card,
-  .support-call-cta--inline,
   .booking-card-top,
   .search-input-group,
   .sidebar-phone-box,
@@ -454,7 +448,7 @@ html[data-ft-theme="dark"] :is(.bookings-main-card,
   .tfs-flight-search-card,
   .contact-modern__heading,
   .info-document,
-  .info-layout) :is(p,small,figcaption):not([class*="error"]):not([class*="warning"]):not([class*="success"]) {color:var(--ft-ink-2) !important;}
+  .info-layout) :is(p,small,figcaption):not([class*="error"]):not([class*="warning"]):not([class*="success"]):not([data-support-call-component] *) {color:var(--ft-ink-2) !important;}
 html[data-ft-theme="dark"] :is(.ref-value,
   .info-value,
   .reservation-detail-item strong,
@@ -510,7 +504,6 @@ html[data-ft-theme="dark"] :is(.ref-label,
   .ft-baggage-leg label,
   .ft-my-baggage__item span,
   .ft-my-baggage__item small,
-  .support-call-cta__copy small,
   .tfs-route-waiter__copy span,
   .tfs-flight-search-steps span,
   .tfs-flight-search-route-label,
@@ -535,7 +528,6 @@ html[data-ft-theme="dark"] :is(.reservation-detail-eyebrow,
   .car-conversion-card__icon,
   .ft-baggage-head span,
   .ft-my-baggage__head span,
-  .support-call-cta__icon,
   .tfs-route-waiter__icon,
   .info-eyebrow,
   .hotel-eyebrow,
@@ -549,8 +541,7 @@ html[data-ft-theme="dark"] :is(.auth-icon,
   .st-benefit-icon,
   .car-how-card__icon,
   .car-benefit-icon,
-  .car-conversion-card__icon,
-  .support-call-cta__icon) {
+  .car-conversion-card__icon) {
   background: var(--ft-surface-3) !important;
   border-color: var(--ft-border) !important;
 }
@@ -597,7 +588,6 @@ html[data-ft-theme="dark"] :is(.search-submit-btn,
   .load-more-btn,
   .search-btn,
   .emergency-btn,
-  .support-call-cta__action,
   .tfs-flight-search-retry,
   .tfs-route-waiter__actions button:not(.secondary)) {
   background: var(--ft-cta) !important;
@@ -607,7 +597,7 @@ html[data-ft-theme="dark"] :is(.search-submit-btn,
   box-shadow: var(--ft-cta-shadow) !important;
   text-shadow: none !important;
 }
-html[data-ft-theme="dark"] :is(.search-submit-btn,.view-ticket-btn,.auth-submit-btn,.auth-primary-btn,.btn-confirm--primary,.btn-compact-phone,.btn-hero-primary,.btn-submit-request,.btn-call-specialist,.senior-search-action-row button,.rental-primary-btn,.consulting-payment-submit,.secure-payment-submit,.ft-my-baggage__state a,.car-ppc-button--primary,.info-button--primary,.travel-home-button--primary,.booking-v3-primary,.tfs-flight-select,.hotel-search-button,.hotel-request-button,.hotel-load-more,.car-search-submit-btn,.car-deal-btn,.load-more-btn,.search-btn,.emergency-btn,.support-call-cta__action,.tfs-flight-search-retry,.tfs-route-waiter__actions button:not(.secondary)) :is(span,strong,i) {color:var(--ft-accent-ink) !important;-webkit-text-fill-color:var(--ft-accent-ink) !important;}
+html[data-ft-theme="dark"] :is(.search-submit-btn,.view-ticket-btn,.auth-submit-btn,.auth-primary-btn,.btn-confirm--primary,.btn-compact-phone,.btn-hero-primary,.btn-submit-request,.btn-call-specialist,.senior-search-action-row button,.rental-primary-btn,.consulting-payment-submit,.secure-payment-submit,.ft-my-baggage__state a,.car-ppc-button--primary,.info-button--primary,.travel-home-button--primary,.booking-v3-primary,.tfs-flight-select,.hotel-search-button,.hotel-request-button,.hotel-load-more,.car-search-submit-btn,.car-deal-btn,.load-more-btn,.search-btn,.emergency-btn,.tfs-flight-search-retry,.tfs-route-waiter__actions button:not(.secondary)) :is(span,strong,i) {color:var(--ft-accent-ink) !important;-webkit-text-fill-color:var(--ft-accent-ink) !important;}
 html[data-ft-theme="dark"] :is(.auth-btn-secondary,
   .btn-confirm--secondary,
   .btn-confirm--outline,

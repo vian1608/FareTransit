@@ -76,3 +76,35 @@
     transform: none !important;
   }
 }
+
+
+/* Theme adaptation belongs to the CTA itself. White call-action foregrounds
+   are retained on a sufficiently dark blue/teal pair in both interaction states. */
+html[data-ft-theme="dark"] .support-call-cta {
+  --call-ink: var(--ft-ink);
+  --call-accent: #2355b3;
+  --call-accent-dark: #105d6c;
+  --call-accent-rgb: 35,85,179;
+  --call-soft: var(--ft-surface-2);
+  background: var(--ft-surface-1) !important;
+  border-color: var(--ft-border-strong) !important;
+  color: var(--ft-ink) !important;
+  box-shadow: var(--ft-shadow) !important;
+}
+html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__copy > strong {
+  color: var(--ft-ink) !important;
+  -webkit-text-fill-color: var(--ft-ink) !important;
+}
+html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__copy > small {
+  color: var(--ft-ink-2) !important;
+  -webkit-text-fill-color: var(--ft-ink-2) !important;
+}
+html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__icon {
+  background: var(--call-accent) !important;
+}
+html[data-ft-theme="dark"] .support-call-cta > .support-call-cta__action {
+  background: linear-gradient(135deg,var(--call-accent),var(--call-accent-dark)) !important;
+}
+html[data-ft-theme="dark"] .support-call-cta:focus-visible {
+  outline: 2px solid var(--ft-focus) !important;
+}
