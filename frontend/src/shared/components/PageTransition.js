@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import FlightSearchProgressOverlay from './FlightSearchProgressOverlay';
 import CustomerRouteLoadingOverlay from './CustomerRouteLoadingOverlay';
 import CustomerBackButton from './CustomerBackButton';
+import { installMomentumScroll } from '../utils/installMomentumScroll';
 import '../styles/CustomerMotionEnhancements.css';
 import '../styles/BookingFlowOverrides.css';
 
@@ -39,6 +40,12 @@ function PageTransition({ children }) {
     document.body.classList.remove('theme-flights', 'theme-rail', 'theme-admin', 'theme-cars');
     document.body.classList.add(`theme-${theme}`);
   }, [theme]);
+
+  useEffect(() => {
+    // Stop any pending momentum on navigation, including query/hash changes.
+    if (isAdmin) return undefined;
+    return installMomentumScroll();
+  }, [isAdmin, location.key]);
 
   return (
     <div className={`page-transition page-transition--${theme}`}>
