@@ -36,7 +36,7 @@ export function normalizeSource(row,type,now=Date.now()){
  const carrier=upper(first?.carrier),flight=upper(first?.flight).replace(/\s+/g,'');
  const route=summarizeRoute(segs);
  const status=upper(row.status),sourceStatus=type==='direct'?'SENT':status;
- const positive=type==='direct'||['TICKETED','CONFIRMED','BOOKED'].includes(status);
+ const positive=type==='direct'||status==='TICKETED';
  const cancelled=type==='booking'&&!isCurrentBookingSource(row);
  const issue=type==='booking'&&row.multi_reservation?'Multiple airline reservations require reminder review':
   type==='direct'&&Number(row.current_revision)!==Number(row.revision)?'Unsent ticket revision needs review':
@@ -76,6 +76,7 @@ export function planMilestones(j,settings={},now=Date.now(),restoredAt=null){
   let state='scheduled',reason=null;
   if(j.excluded){state='excluded';reason='Excluded by administrator';}
   else if(!stages.includes(stage)){state='skipped';reason='Milestone disabled';}
+  else if(j.source_type!=='booking'||upper(j.source_status)!=='TICKETED'){state='skipped';reason='Only ticketed CRM bookings receive reminders';}
   else if(j.status!=='active'){state='skipped';reason=j.issue||('Journey '+j.status);}
   else if(due===null||!Number.isFinite(due)||!Number.isFinite(dep)){state='skipped';reason='Departure time unavailable';}
   else if(dep-now<=2*H){state='skipped';reason='Departure cutoff reached';}
