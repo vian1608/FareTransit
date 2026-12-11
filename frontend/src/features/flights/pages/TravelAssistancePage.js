@@ -151,14 +151,14 @@ function TravelAssistancePage() {
         </div>
       </section>
 
-      <section className="ta-section" id="inquiry" style={{ backgroundColor: 'var(--ft-bg)', padding: '3rem 0' }}>
+      <section className="ta-section" id="inquiry" style={{ backgroundColor: '#f8fafc', padding: '3rem 0' }}>
         <div className="container" style={{ maxWidth: '720px' }}>
           <div className="ta-section__header" style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
             <h2>Request Travel Assistance</h2>
             <p>Submit your travel details and a specialist can help review your options.</p>
           </div>
 
-          <div className="ta-inquiry-card" style={{ backgroundColor: 'var(--ft-surface-1)', borderRadius: '12px', padding: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
             {submitStatus === 'success' && <div role="status" style={{ padding: '1rem', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', borderRadius: '8px', marginBottom: '1.5rem' }}>{submitMessage}</div>}
             {submitStatus === 'error' && <div role="alert" style={{ padding: '1rem', backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px', marginBottom: '1.5rem' }}>{submitMessage}</div>}
 
@@ -184,7 +184,7 @@ function TravelAssistancePage() {
                 <textarea name="notes" rows={3} value={formData.notes} onChange={handleChange} style={{ width: '100%', padding: '0.75rem' }} />
               </div>
 
-              <button className="ta-inquiry-submit" type="submit" disabled={submitStatus === 'submitting'} style={{ width: '100%', padding: '0.875rem', backgroundColor: 'var(--ft-brand)', color: '#fff', fontWeight: 700, borderRadius: '8px', border: 0, cursor: submitStatus === 'submitting' ? 'not-allowed' : 'pointer', opacity: submitStatus === 'submitting' ? 0.7 : 1 }}>
+              <button type="submit" disabled={submitStatus === 'submitting'} style={{ width: '100%', padding: '0.875rem', backgroundColor: '#8b1538', color: '#fff', fontWeight: 700, borderRadius: '8px', border: 0, cursor: submitStatus === 'submitting' ? 'not-allowed' : 'pointer', opacity: submitStatus === 'submitting' ? 0.7 : 1 }}>
                 {submitStatus === 'submitting' ? 'Submitting Request...' : 'Submit Assistance Inquiry'}
               </button>
             </form>

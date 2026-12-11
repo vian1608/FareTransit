@@ -8,7 +8,7 @@
 
 :root {
   --tfs-interaction-ease: cubic-bezier(.2, .8, .2, 1);
-  --tfs-focus-ring: rgba(var(--ft-brand-rgb, 37,99,235), .24);
+  --tfs-focus-ring: rgba(30, 136, 229, .24);
 }
 
 /*
@@ -142,9 +142,9 @@ a[href][class*="action"]:focus-visible {
 
   .car-rentals-home-page .car-ppc-button--primary:hover {
     color: #fff;
-    background: var(--ft-brand-hover, #1d4ed8);
+    background: linear-gradient(135deg, #167fd9, #075fac);
     border-color: rgba(255, 255, 255, .18);
-    box-shadow: 0 20px 42px rgba(var(--ft-brand-rgb, 37,99,235), .42);
+    box-shadow: 0 20px 42px rgba(30, 136, 229, .42);
   }
 
   .car-rentals-home-page .car-ppc-button--secondary:hover {
@@ -155,16 +155,16 @@ a[href][class*="action"]:focus-visible {
   }
 
   .car-rentals-home-page .car-ppc-button--outline:hover {
-    color: var(--ft-accent, #2563eb);
-    background: var(--ft-surface-3, #eff1f4);
-    border-color: rgba(var(--ft-brand-rgb, 37,99,235), .58);
+    color: #075fac;
+    background: #eef7ff;
+    border-color: rgba(30, 136, 229, .58);
     box-shadow: 0 14px 30px rgba(13, 43, 69, .14);
   }
 
   .car-rentals-home-page .car-brand-card:hover {
     transform: translateY(-6px);
-    border-color: rgba(var(--ft-brand-rgb, 37,99,235), .34);
-    background: var(--ft-surface-2, #ffffff);
+    border-color: rgba(30, 136, 229, .34);
+    background: #fbfdff;
     box-shadow: 0 18px 38px rgba(13, 43, 69, .14);
   }
 
@@ -175,35 +175,35 @@ a[href][class*="action"]:focus-visible {
   .car-rentals-home-page .car-how-card:hover,
   .car-rentals-home-page .car-benefit-card:hover {
     transform: translateY(-6px);
-    border-color: rgba(var(--ft-brand-rgb, 37,99,235), .34);
-    background: var(--ft-surface-2, #ffffff);
+    border-color: rgba(30, 136, 229, .34);
+    background: #fbfdff;
     box-shadow: 0 18px 38px rgba(13, 43, 69, .13);
   }
 
   .car-rentals-home-page .car-how-card:hover .car-how-card__icon,
   .car-rentals-home-page .car-benefit-card:hover .car-benefit-icon {
     transform: translateY(-2px) scale(1.07);
-    background: var(--ft-brand, #2563eb);
+    background: #1e88e5;
     color: #fff;
-    box-shadow: 0 9px 20px rgba(var(--ft-brand-rgb, 37,99,235), .25);
+    box-shadow: 0 9px 20px rgba(30, 136, 229, .25);
   }
 
   .car-rentals-home-page .car-how-card:hover .car-how-card__number {
     transform: scale(1.08);
-    background: var(--ft-brand, #2563eb);
+    background: #1e88e5;
     color: #fff;
   }
 
   .car-rentals-home-page .car-vehicle-card:hover {
     transform: translateY(-6px);
-    border-color: rgba(var(--ft-brand-rgb, 37,99,235), .38);
-    background: var(--ft-surface-3, #eff1f4);
+    border-color: rgba(30, 136, 229, .38);
+    background: #f5faff;
     box-shadow: 0 17px 34px rgba(13, 43, 69, .13);
   }
 
   .car-rentals-home-page .car-vehicle-card:hover > i {
     transform: translateY(-2px) scale(1.12);
-    color: var(--ft-accent, #2563eb);
+    color: #0d6fca;
   }
 
   .car-rentals-home-page .car-faq-item summary:hover {
@@ -218,7 +218,7 @@ a[href][class*="action"]:focus-visible {
 
 .car-rentals-home-page .car-ppc-button:focus-visible,
 .car-rentals-home-page .car-faq-item summary:focus-visible {
-  outline: 3px solid rgba(var(--ft-brand-rgb, 37,99,235), .25);
+  outline: 3px solid rgba(30, 136, 229, .25);
   outline-offset: 3px;
 }
 

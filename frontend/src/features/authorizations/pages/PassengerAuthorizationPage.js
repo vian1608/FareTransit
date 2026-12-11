@@ -85,8 +85,8 @@ function PassengerAuthorizationPage() {
     return (
       <div className="auth-page-container">
         <div className="auth-card-shell" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-          <i className="fas fa-circle-notch fa-spin fa-2x" style={{ color: 'var(--auth-accent, #9f1239)', marginBottom: '1rem' }}></i>
-          <p style={{ color: 'var(--auth-muted, #5f4a53)', fontSize: '1.05rem', fontWeight: '600' }}>
+          <i className="fas fa-circle-notch fa-spin fa-2x" style={{ color: '#9f1239', marginBottom: '1rem' }}></i>
+          <p style={{ color: '#5f4a53', fontSize: '1.05rem', fontWeight: '600' }}>
             Loading secure passenger authorization details...
           </p>
         </div>
@@ -108,9 +108,9 @@ function PassengerAuthorizationPage() {
         <Helmet><title>{lifecycle.title} | FareTransit</title></Helmet>
         <div className="auth-card-shell">
           <div className="auth-error-banner">
-            <i className="fas fa-exclamation-triangle fa-2x" style={{ color: 'var(--auth-error, #991b1b)', marginBottom: '0.75rem' }}></i>
-            <h2 style={{ color: 'var(--auth-error, #991b1b)', margin: '0 0 0.5rem', fontSize: '1.4rem' }}>{lifecycle.title}</h2>
-            <p style={{ color: 'var(--auth-error, #7f1d1d)', margin: 0, fontSize: '0.98rem', lineHeight: '1.5' }}>{lifecycle.message}</p>
+            <i className="fas fa-exclamation-triangle fa-2x" style={{ color: '#991b1b', marginBottom: '0.75rem' }}></i>
+            <h2 style={{ color: '#991b1b', margin: '0 0 0.5rem', fontSize: '1.4rem' }}>{lifecycle.title}</h2>
+            <p style={{ color: '#7f1d1d', margin: 0, fontSize: '0.98rem', lineHeight: '1.5' }}>{lifecycle.message}</p>
           </div>
           <div style={{ textAlign: 'center', marginTop: '1.5rem' }}><Link to="/contact" className="auth-btn-secondary">Contact 24/7 Support Desk</Link></div>
         </div>
@@ -124,9 +124,9 @@ function PassengerAuthorizationPage() {
       <div className="auth-page-container">
         <Helmet><title>Reservation Already Authorized | FareTransit</title></Helmet>
         <div className="auth-card-shell" style={{ textAlign: 'center', padding: '2.5rem 2rem' }}>
-          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--auth-success-bg, #dcfce7)', color: 'var(--auth-success, #166534)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>✓</div>
-          <h2 style={{ color: 'var(--auth-ink, #7f0d2f)', fontSize: '1.65rem', margin: '0 0 0.65rem' }}>Reservation Already Authorized</h2>
-          <p style={{ color: 'var(--auth-muted, #5f4a53)', lineHeight: '1.6' }}>This exact reservation revision has already been authorized. No further action is required.</p>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#dcfce7', color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>✓</div>
+          <h2 style={{ color: '#7f0d2f', fontSize: '1.65rem', margin: '0 0 0.65rem' }}>Reservation Already Authorized</h2>
+          <p style={{ color: '#5f4a53', lineHeight: '1.6' }}>This exact reservation revision has already been authorized. No further action is required.</p>
           <Link to={/^FT[0-9]{6}$/i.test(authData.confirmationCode) && authData.bookingId ? `/reservation/${encodeURIComponent(authData.bookingId)}` : `/my-bookings?code=${encodeURIComponent(authData.confirmationCode)}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem', marginTop: '1rem' }}>View My Booking →</Link>
         </div>
       </div>
@@ -138,21 +138,21 @@ function PassengerAuthorizationPage() {
       <div className="auth-page-container">
         <Helmet><title>Reservation Authorized | FareTransit</title></Helmet>
         <div className="auth-card-shell" style={{ textAlign: 'center', padding: '2.5rem 2rem' }}>
-          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--auth-success-bg, #dcfce7)', color: 'var(--auth-success, #166534)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#dcfce7', color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>
             ✓
           </div>
-          <h2 style={{ color: 'var(--auth-ink, #7f0d2f)', fontSize: '1.75rem', fontWeight: '800', margin: '0 0 0.5rem' }}>
+          <h2 style={{ color: '#7f0d2f', fontSize: '1.75rem', fontWeight: '800', margin: '0 0 0.5rem' }}>
             Reservation Authorized Successfully!
           </h2>
-          <p style={{ color: 'var(--auth-muted, #5f4a53)', fontSize: '1.05rem', lineHeight: '1.6', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
+          <p style={{ color: '#5f4a53', fontSize: '1.05rem', lineHeight: '1.6', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
             Thank you for confirming your itinerary. Our travel specialists have received your authorization and are securing your airline tickets.
           </p>
 
-          <div style={{ background: 'var(--auth-soft, #fffaf0)', border: '2px dashed var(--auth-border, #e2b84d)', borderRadius: '12px', padding: '1.25rem', display: 'inline-block', minWidth: '280px', marginBottom: '1.75rem' }}>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--auth-muted, #8b6b16)', fontWeight: '700' }}>
+          <div style={{ background: '#fffaf0', border: '2px dashed #e2b84d', borderRadius: '12px', padding: '1.25rem', display: 'inline-block', minWidth: '280px', marginBottom: '1.75rem' }}>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#8b6b16', fontWeight: '700' }}>
               Confirmation Number
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--auth-ink, #7f0d2f)', letterSpacing: '1px', margin: '0.35rem 0' }}>
+            <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#7f0d2f', letterSpacing: '1px', margin: '0.35rem 0' }}>
               {authData.confirmationCode}
             </div>
           </div>
@@ -194,7 +194,7 @@ function PassengerAuthorizationPage() {
         <div className="auth-card-body">
           {/* Top Notice */}
           <div className="auth-notice-banner">
-            <i className="fas fa-lock" style={{ marginRight: '0.5rem', color: 'var(--auth-accent, #9f1239)' }}></i>
+            <i className="fas fa-lock" style={{ marginRight: '0.5rem', color: '#9f1239' }}></i>
             <span>
               Please review your flight details below. Your saved card {renderCardLabel} will be used ONLY after you confirm and authorize this reservation.
             </span>
@@ -240,7 +240,7 @@ function PassengerAuthorizationPage() {
                     : (journey.role === 'RETURN' ? 'Return Journey' : (authData.snapshot?.itinerary?.tripType === 'ONE_WAY' ? 'One Way Journey' : 'Outbound Journey'));
                   return <div className="auth-flight-card" style={{ marginTop: journeyIdx ? '0.85rem' : 0 }} key={`journey-${journeyIdx}`}>
                     <div className="auth-flight-tag">{label} ({connectionCount ? `${connectionCount} Connection Stop${connectionCount > 1 ? 's' : ''}` : 'Nonstop'})</div>
-                    {segs.map((seg, idx) => <div key={`seg-${journeyIdx}-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : 0, paddingTop: idx > 0 ? '0.75rem' : 0, borderTop: idx > 0 ? '1px dashed var(--auth-border, #cbd5e1)' : 'none' }}>
+                    {segs.map((seg, idx) => <div key={`seg-${journeyIdx}-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : 0, paddingTop: idx > 0 ? '0.75rem' : 0, borderTop: idx > 0 ? '1px dashed #cbd5e1' : 'none' }}>
                       <div className="auth-flight-airline">Flight #{idx + 1}: {seg.airlineName || seg.carrierCode || 'Airline'} {seg.carrierCode || ''} {seg.flightNumber || ''}</div>
                       <div className="auth-flight-route">{seg.originName || seg.originCode} ({seg.originCode}) → {seg.destinationName || seg.destinationCode} ({seg.destinationCode})</div>
                       <div className="auth-flight-details"><span><strong>Departure:</strong> {seg.departureDate} {seg.departureTime}</span><span><strong>Cabin:</strong> {seg.cabinClass || 'Economy'}</span></div>
@@ -254,7 +254,7 @@ function PassengerAuthorizationPage() {
 
               if (outboundList.length === 0 && returnList.length === 0) {
                 return (
-                  <div className="auth-flight-card" style={{ textAlign: 'center', color: 'var(--auth-muted, #64748b)', fontSize: '0.9rem', padding: '1.25rem' }}>
+                  <div className="auth-flight-card" style={{ textAlign: 'center', color: '#64748b', fontSize: '0.9rem', padding: '1.25rem' }}>
                     <i className="fas fa-info-circle" style={{ marginRight: '0.5rem' }}></i>
                     Flight itinerary details will be updated upon final airline confirmation.
                   </div>
@@ -269,7 +269,7 @@ function PassengerAuthorizationPage() {
                         Outbound Journey ({outboundList.length > 1 ? `${outboundList.length - 1} Connection Stop(s)` : 'Nonstop'})
                       </div>
                       {outboundList.map((seg, idx) => (
-                        <div key={`out-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : '0', paddingTop: idx > 0 ? '0.75rem' : '0', borderTop: idx > 0 ? '1px dashed var(--auth-border, #cbd5e1)' : 'none' }}>
+                        <div key={`out-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : '0', paddingTop: idx > 0 ? '0.75rem' : '0', borderTop: idx > 0 ? '1px dashed #cbd5e1' : 'none' }}>
                           <div className="auth-flight-airline">Flight #{idx + 1}: {seg.carrier_name || seg.airline || seg.airlineName || 'Airline'} {seg.flight_number || seg.flightNumber}</div>
                           <div className="auth-flight-route">
                             {seg.origin_city || seg.originCity || seg.origin_airport || seg.originCode} ({seg.origin_airport || seg.originCode}) &rarr; {seg.destination_city || seg.destinationCity || seg.destination_airport || seg.destinationCode} ({seg.destination_airport || seg.destinationCode})
@@ -286,11 +286,11 @@ function PassengerAuthorizationPage() {
                   {/* Return Journey */}
                   {returnList.length > 0 && (
                     <div className="auth-flight-card" style={{ marginTop: '0.85rem' }}>
-                      <div className="auth-flight-tag" style={{ background: 'var(--auth-brand, #9f1239)' }}>
+                      <div className="auth-flight-tag" style={{ background: '#9f1239' }}>
                         Return Journey ({returnList.length > 1 ? `${returnList.length - 1} Connection Stop(s)` : 'Nonstop'})
                       </div>
                       {returnList.map((seg, idx) => (
-                        <div key={`ret-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : '0', paddingTop: idx > 0 ? '0.75rem' : '0', borderTop: idx > 0 ? '1px dashed var(--auth-border, #cbd5e1)' : 'none' }}>
+                        <div key={`ret-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : '0', paddingTop: idx > 0 ? '0.75rem' : '0', borderTop: idx > 0 ? '1px dashed #cbd5e1' : 'none' }}>
                           <div className="auth-flight-airline">Flight #{idx + 1}: {seg.carrier_name || seg.airline || seg.airlineName || 'Airline'} {seg.flight_number || seg.flightNumber}</div>
                           <div className="auth-flight-route">
                             {seg.origin_city || seg.originCity || seg.origin_airport || seg.originCode} ({seg.origin_airport || seg.originCode}) &rarr; {seg.destination_city || seg.destinationCity || seg.destination_airport || seg.destinationCode} ({seg.destination_airport || seg.destinationCode})
@@ -316,20 +316,20 @@ function PassengerAuthorizationPage() {
                 <h4 className="auth-section-title"><i className="fas fa-credit-card"></i> Payment Authorization Breakdown</h4>
                 <div className="auth-fare-card">
                   {splits.length > 0 && (
-                    <div style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px dashed var(--auth-border, #cbd5e1)' }}>
+                    <div style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px dashed #cbd5e1' }}>
                       {splits.map((s, idx) => (
                         <div key={`split-${idx}`} className="auth-fare-row" style={{ marginBottom: '0.35rem', fontSize: '0.95rem' }}>
-                          <span style={{ color: 'var(--auth-muted, #334155)', fontWeight: '600' }}>{s.merchant_name || s.merchantName || 'Merchant Split'}</span>
-                          <strong style={{ color: 'var(--auth-ink, #1e293b)' }}>${parseFloat(s.amount || 0).toFixed(2)} {s.currency || renderCurrency}</strong>
+                          <span style={{ color: '#334155', fontWeight: '600' }}>{s.merchant_name || s.merchantName || 'Merchant Split'}</span>
+                          <strong style={{ color: '#1e293b' }}>${parseFloat(s.amount || 0).toFixed(2)} {s.currency || renderCurrency}</strong>
                         </div>
                       ))}
                     </div>
                   )}
                   <div className="auth-fare-row">
-                    <span style={{ fontWeight: '700', color: 'var(--auth-ink, #1e293b)' }}>Total Authorized Charge</span>
-                    <strong style={{ fontSize: '1.25rem', color: 'var(--auth-ink, #7f0d2f)' }}>${renderAmount} {renderCurrency}</strong>
+                    <span style={{ fontWeight: '700', color: '#1e293b' }}>Total Authorized Charge</span>
+                    <strong style={{ fontSize: '1.25rem', color: '#7f0d2f' }}>${renderAmount} {renderCurrency}</strong>
                   </div>
-                  <div className="auth-fare-row" style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--auth-border, #e2e8f0)', fontSize: '0.9rem', color: 'var(--auth-muted, #64748b)' }}>
+                  <div className="auth-fare-row" style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0', fontSize: '0.9rem', color: '#64748b' }}>
                     <span>Saved Payment Method</span>
                     <span><strong>{cardBrand ? `${cardBrand} ` : ''}{renderCardLabel}</strong></span>
                   </div>
