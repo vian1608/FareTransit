@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AdminEmailPreviewModal from '../../../shared/components/admin/AdminEmailPreviewModal';
@@ -203,6 +203,7 @@ export default function AdminBookingManagementPanel() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState({});
+  const saveLock = useRef(null);
   const [messages, setMessages] = useState({});
   const [gdsOpen, setGdsOpen] = useState(false);
   const [previewModal, setPreviewModal] = useState({ open: false, type: 'booking_request' });
@@ -307,11 +308,12 @@ export default function AdminBookingManagementPanel() {
   useEffect(() => { load(); }, [load]);
 
   const saveAndRefresh = async (section, factory, successMessage) => {
-    if (!booking?.id || busy[section]) return null;
+    if (!booking?.id || saveLock.current) return null;
+    saveLock.current = section;
     setBusyFlag(section, true);
     setMessage(section, 'info', 'Saving…');
     try {
-      const response = await withTimeout(Promise.resolve().then(factory), 25000, successMessage || 'Save');
+      const response = await withTimeout(Promise.resolve().then(factory), 40000, 'Booking save');
       if (response?.success === false) throw new Error(response?.error?.message || 'The server rejected the update.');
       const responseBooking = unwrapBooking(response);
       // Always reload the complete booking after a mutation. Compact mutation payloads
@@ -321,9 +323,11 @@ export default function AdminBookingManagementPanel() {
       setMessage(section, 'success', response?.message || successMessage || 'Saved successfully.');
       return response;
     } catch (error) {
-      setMessage(section, 'error', getApiErrorMessage(error, 'Unable to save changes.'));
+      const uncertain = ['ECONNABORTED','ETIMEDOUT','ERR_CANCELED'].includes(error?.code) || /timed out/i.test(error?.message || '') || (!error?.response && !!error?.request);
+      setMessage(section, 'error', uncertain ? 'Save result is not confirmed. Refresh and verify the saved details before retrying; the server may already have committed the update.' : getApiErrorMessage(error, 'Unable to save changes.'));
       return null;
     } finally {
+      saveLock.current = null;
       setBusyFlag(section, false);
     }
   };
@@ -371,7 +375,7 @@ export default function AdminBookingManagementPanel() {
     setSegments(normalized);
     setItineraryType(type);
     const result = await persistItinerary(normalized, type);
-    if (!result) throw new Error('The imported itinerary could not be saved.');
+    if (!result) throw new Error('The imported itinerary could not be confirmed. Review the booking before retrying; the server may already have saved it.');
     return result;
   };
 
@@ -669,7 +673,7 @@ export default function AdminBookingManagementPanel() {
           <label><span>Internal notes</span><textarea value={statusForm.notes} onChange={event => setStatusForm(current => ({ ...current, notes: event.target.value }))} /></label>
           <SectionMessage state={messages.status} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveStatus} disabled={busy.status}>{busy.status ? 'Saving…' : 'Save Status & Notes'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveStatus} disabled={Object.values(busy).some(Boolean)}>{busy.status ? 'Saving…' : 'Save Status & Notes'}</button></div>
       </details>
 
       <details className="abm-section" open>
@@ -681,7 +685,7 @@ export default function AdminBookingManagementPanel() {
           <button className="abm-button abm-button--danger" type="button" onClick={() => {
             if (!window.confirm('Clear every saved flight segment from this booking?')) return;
             saveAndRefresh('itinerary', () => adminAPI.patchItinerary(booking.id, { clear: true }), 'Itinerary cleared.').then(result => { if (result) setSegments([]); });
-          }} disabled={busy.itinerary || !segments.length}>Clear Itinerary</button>
+          }} disabled={Object.values(busy).some(Boolean) || !segments.length}>Clear Itinerary</button>
         </div>
         <div className="abm-body">
           {!segments.length ? <div className="abm-empty">No itinerary saved. Import GDS/JSON or add a flight manually.</div> : segments.map((segment, index) => (
@@ -711,7 +715,7 @@ export default function AdminBookingManagementPanel() {
           ))}
           <SectionMessage state={messages.itinerary} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={() => persistItinerary(segments, itineraryType)} disabled={busy.itinerary || !segments.length}>{busy.itinerary ? 'Saving & verifying…' : 'Save Itinerary'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={() => persistItinerary(segments, itineraryType)} disabled={Object.values(busy).some(Boolean) || !segments.length}>{busy.itinerary ? 'Saving & verifying…' : 'Save Itinerary'}</button></div>
       </details>
 
       <div className="abm-two-column">
@@ -725,7 +729,7 @@ export default function AdminBookingManagementPanel() {
             <label className="abm-span-2"><span>Reason for pricing revision *</span><input value={pricingForm.reason} onChange={event => setPricingForm(current => ({ ...current, reason: event.target.value }))} placeholder="Required audit reason" /></label>
             <SectionMessage state={messages.pricing} />
           </div>
-          <div className="abm-footer"><button className="abm-button" type="button" onClick={savePricing} disabled={busy.pricing}>{busy.pricing ? 'Saving…' : 'Save Pricing'}</button></div>
+          <div className="abm-footer"><button className="abm-button" type="button" onClick={savePricing} disabled={Object.values(busy).some(Boolean)}>{busy.pricing ? 'Saving…' : 'Save Pricing'}</button></div>
         </details>
 
         <details className="abm-section" open>
@@ -735,7 +739,7 @@ export default function AdminBookingManagementPanel() {
             <label><span>Currency</span><input maxLength={3} value={authForm.currency} onChange={event => setAuthForm(current => ({ ...current, currency: event.target.value.toUpperCase() }))} /></label>
             <SectionMessage state={messages.authorization} />
           </div>
-          <div className="abm-footer"><button className="abm-button" type="button" onClick={saveAuthorization} disabled={busy.authorization}>{busy.authorization ? 'Saving…' : 'Save Authorization Settings'}</button></div>
+          <div className="abm-footer"><button className="abm-button" type="button" onClick={saveAuthorization} disabled={Object.values(busy).some(Boolean)}>{busy.authorization ? 'Saving…' : 'Save Authorization Settings'}</button></div>
         </details>
       </div>
 
@@ -755,7 +759,7 @@ export default function AdminBookingManagementPanel() {
           {stalePaymentSplits.length > 0 && <div className="abm-message abm-message--warning">⚠ The itinerary airlines changed after these payment splits were saved. Review {stalePaymentSplits.map(split => split.merchantName).filter(Boolean).join(', ')} before sending authorization. Existing splits were kept unchanged.</div>}
           <SectionMessage state={messages.payment} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={busy.payment}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={Object.values(busy).some(Boolean)}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
       </details>
 
       <details className="abm-section">
@@ -776,7 +780,7 @@ export default function AdminBookingManagementPanel() {
           <label><span>Country</span><input value={billingForm.country} onChange={event => setBillingForm(current => ({ ...current, country: event.target.value }))} /></label>
           <SectionMessage state={messages.billing} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveBilling} disabled={busy.billing}>{busy.billing ? 'Saving & verifying…' : 'Save Billing Details'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveBilling} disabled={Object.values(busy).some(Boolean)}>{busy.billing ? 'Saving & verifying…' : 'Save Billing Details'}</button></div>
       </details>
 
       <details className="abm-section" open>
@@ -792,7 +796,7 @@ export default function AdminBookingManagementPanel() {
           <label className="abm-span-2"><span>Ticket notes</span><textarea value={ticketForm.ticketNotes} onChange={event => setTicketForm(current => ({ ...current, ticketNotes: event.target.value }))} /></label>
           <SectionMessage state={messages.ticket} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={busy.ticket}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div></>}
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={Object.values(busy).some(Boolean)}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div></>}
       </details>
 
       <details className="abm-section" open>

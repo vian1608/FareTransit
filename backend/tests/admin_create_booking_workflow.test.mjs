@@ -268,9 +268,12 @@ test('Admin Create Booking & Email Workflow Comprehensive Tests', async (t) => {
   await t.test('29. Shared edit importer waits for the booking save and keeps errors visible', () => {
     const content = fs.readFileSync(path.join(projectRoot, 'frontend/src/features/admin/components/AdminEditBookingGdsImporter.js'), 'utf-8');
     assert.match(content, /await Promise\.resolve\(onApply/, 'Edit importer must await the actual booking itinerary save');
-    assert.match(content, /setApplyError\(error\?\.message/, 'Apply failures must remain visible in the importer');
-    assert.match(content, /savingRef\.current/, 'Duplicate confirm actions must be guarded while a save is running');
-    assert.match(content, /onClose\?\.\(\);/, 'Importer must close only from the successful persisted-save path or an explicit non-saving close');
+    const shared = fs.readFileSync(path.join(projectRoot, 'frontend/src/shared/components/admin/AdminItineraryImportModal.js'), 'utf-8');
+    const confirmation = fs.readFileSync(path.join(projectRoot, 'frontend/src/shared/components/admin/confirmItineraryImport.js'), 'utf-8');
+    assert.match(shared, /await confirmItineraryImport/, 'Shared dialog must await the save');
+    assert.match(confirmation, /onError\(error\?\.message/, 'Apply failures must remain visible in the importer');
+    assert.match(confirmation, /if\(lock\.current\)return false/, 'Duplicate confirm actions must be guarded');
+    assert.match(confirmation, /await onImport\(preview\)[\s\S]*?onClose\(\)/, 'Close must follow the awaited save');
   });
 
   await t.test('30. Price update returns complete read-after-write booking snapshot', () => {

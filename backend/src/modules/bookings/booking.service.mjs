@@ -625,8 +625,8 @@ export const bookingService = {
       throw err;
     }
 
-    await bookingRepository.saveTicketDetails(booking.id, ticketData, adminId);
-    return bookingService.getDetailsByCodeOrId(booking.id);
+    // The repository already returns the complete read-after-write booking.
+    return bookingRepository.saveTicketDetails(booking.id, ticketData, adminId);
   },
 
   /**
