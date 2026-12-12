@@ -36,12 +36,13 @@ export function normalizeSource(row,type,now=Date.now()){
  const carrier=upper(first?.carrier),flight=upper(first?.flight).replace(/\s+/g,'');
  const route=summarizeRoute(segs);
  const status=upper(row.status),sourceStatus=type==='direct'?'SENT':status;
- const positive=type==='direct'||['TICKETED','CONFIRMED','BOOKED'].includes(status);
+ const positive=type==='direct'||status==='TICKETED';
  const cancelled=type==='booking'&&!isCurrentBookingSource(row);
  const issue=type==='booking'&&row.multi_reservation?'Multiple airline reservations require reminder review':
   type==='direct'&&Number(row.current_revision)!==Number(row.revision)?'Unsent ticket revision needs review':
   type==='direct'&&['bounced','complained','suppressed','failed'].includes(str(row.provider_status))?'Primary ticket delivery needs attention':
   !first||!validDate(date)?'Missing outbound departure date':
+  back&&validDate(str(back.departureDate))&&validDate(date)&&str(back.departureDate)<date?'Return departure precedes outbound departure':
   !zone?'Unknown departure airport timezone':
   depart===null?'Missing or ambiguous departure time':
   !validEmail(email)?'Missing or invalid primary email':
@@ -67,7 +68,8 @@ export function localDue(j,days,sendTime='09:00'){
  // The origin is the first airport in the normalized route.
  return scheduledInstant(localDate,String(sendTime).slice(0,5),str(j.route).slice(0,3));
 }
-export function planMilestones(j,settings={},now=Date.now(),restoredAt=null){
+export function planMilestones(j,settings={},now=Date.now(),restoredAt=null,history=[]){
+ const latestStage=Math.max(-1,...history.filter(r=>['accepted','processing','uncertain'].includes(r.status)).map(r=>STAGES.indexOf(r.milestone)));
  const dep=epoch(j.departure_at),eligible=epoch(j.eligible_at),last=epoch(j.last_communication_at);
  const ready=Math.max(Number.isFinite(eligible)?eligible:now,Number.isFinite(epoch(restoredAt))?epoch(restoredAt):0);
  const stages=Array.isArray(settings.stages)?settings.stages:STAGES;
@@ -75,6 +77,7 @@ export function planMilestones(j,settings={},now=Date.now(),restoredAt=null){
   let due=stage==='24h'?(Number.isFinite(dep)?dep-D:null):localDue(j,Number.parseInt(stage),settings.local_send_time);
   let state='scheduled',reason=null;
   if(j.excluded){state='excluded';reason='Excluded by administrator';}
+  else if(STAGES.indexOf(stage)<=latestStage){state='skipped';reason='Earlier or repeated milestone superseded by delivery history';}
   else if(!stages.includes(stage)){state='skipped';reason='Milestone disabled';}
   else if(j.status!=='active'){state='skipped';reason=j.issue||('Journey '+j.status);}
   else if(due===null||!Number.isFinite(due)||!Number.isFinite(dep)){state='skipped';reason='Departure time unavailable';}
@@ -87,8 +90,10 @@ export function planMilestones(j,settings={},now=Date.now(),restoredAt=null){
   }else if(Number.isFinite(last)&&due<last+6*H){due=last+6*H;if(due>=dep-2*H){state='skipped';reason='Recent communication / departure cutoff';}}
   return {milestone:stage,departure_identity:departureIdentity(j),scheduled_at:iso(due??NaN),status:state,skip_reason:reason};
  });
+ // If a later milestone is already due, never let a cooldown delay an earlier stage past it.
+ for(const x of items){if(x.status!=='scheduled')continue;const later=items.find(y=>STAGES.indexOf(y.milestone)>STAGES.indexOf(x.milestone)&&y.status==='scheduled'&&epoch(y.scheduled_at)<=epoch(x.scheduled_at));if(later){x.status='skipped';x.skip_reason='Superseded by more relevant reminder';}}
  // If several due milestones have accumulated, keep only the latest relevant one.
- const due=items.filter(x=>x.status==='scheduled'&&epoch(x.scheduled_at)<=now).sort((a,b)=>epoch(b.scheduled_at)-epoch(a.scheduled_at)||STAGES.indexOf(b.milestone)-STAGES.indexOf(a.milestone));
+ const due=items.filter(x=>x.status==='scheduled'&&epoch(x.scheduled_at)<=now).sort((a,b)=>STAGES.indexOf(b.milestone)-STAGES.indexOf(a.milestone));
  for(const x of due.slice(1)){x.status='skipped';x.skip_reason='Superseded by more relevant reminder';}
  return items;
 }

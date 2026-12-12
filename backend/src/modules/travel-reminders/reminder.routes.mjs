@@ -1,6 +1,6 @@
 import express from 'express';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
-import {listJourneys,journeyDetail,settings,updateSettings,setPreference,preview,manualSend,syncJourneys,metrics,runWorker,sendConfigured,validId} from './reminder.service.mjs';
+import {listJourneys,journeyDetail,reconcileProviderStatus,settings,updateSettings,setPreference,preview,manualSend,syncJourneys,metrics,runWorker,sendConfigured,validId} from './reminder.service.mjs';
 const router=express.Router();
 const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({success:false,error:{message:String(e.message||'Travel reminder request failed').slice(0,250)}});}};
 const send=(res,data)=>res.json({success:true,data});
@@ -23,6 +23,7 @@ router.get('/sources/:type/:id',wrap(async(req,res)=>{
 router.patch('/journeys/:id/preferences',wrap(async(req,res)=>send(res,await setPreference(req.params.id,req.body?.action,req.user.email||'owner',req.body?.reason))));
 router.post('/journeys/:id/preview',wrap(async(req,res)=>send(res,await preview(req.params.id,req.body?.stage))));
 router.post('/journeys/:id/send',wrap(async(req,res)=>send(res,await manualSend(req.params.id,req.body||{},req.user.email||'owner'))));
+router.post('/attempts/:id/reconcile',wrap(async(req,res)=>send(res,await reconcileProviderStatus(req.params.id))));
 router.get('/attempts/:id/preview',wrap(async(req,res)=>{
  if(!validId(req.params.id))throw Error('Invalid attempt');
  const r=await supabase.from('travel_reminder_attempts').select('subject,html,plain_text,recipient_email').eq('id',req.params.id).maybeSingle();
