@@ -25,7 +25,7 @@ router.get('/:id',wrap(async(req,res)=>{
  const counts={};let submitted=0,opened=0,delivered=0;
  for(const row of rows){counts[row.status]=(counts[row.status]||0)+1;if(row.provider_id)submitted++;if(Number(row.open_count)>0)opened++;if(row.delivered_at)delivered++;}
  const search=String(req.query.search||'').trim().toLowerCase().slice(0,254),filter=String(req.query.status||'all');
- const match=row=>filter==='all'||(filter==='sent'?['accepted','sent'].includes(row.status)&&!Number(row.open_count):filter==='opened'?Number(row.open_count)>0&&['accepted','sent','delivered','engaged','opened'].includes(row.status):filter==='engaged'?row.status==='engaged'&&!Number(row.open_count):row.status===filter);
+ const match=row=>filter==='all'||(filter==='sent'?['accepted','sent'].includes(row.status)&&!Number(row.open_count):filter==='opened'?Number(row.open_count)>0&&['accepted','sent','delivered','engaged','opened'].includes(row.status):filter==='engaged'?row.status==='engaged'&&!Number(row.open_count):filter==='delivered'?row.status==='delivered'&&!Number(row.open_count):row.status===filter);
  const filtered=rows.map((row,i)=>({...row,serial:i+1})).filter(row=>(!search||row.email.toLowerCase().includes(search))&&match(row));
  const start=Math.min(Math.max(0,Math.floor(Number(req.query.offset)||0)),Math.max(0,Math.floor((filtered.length-1)/25)*25));
  const recipients=filtered.slice(start,start+25),historyIds=recipients.map(r=>r.history_id).filter(Boolean);
