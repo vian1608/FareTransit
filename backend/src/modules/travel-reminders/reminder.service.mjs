@@ -18,7 +18,9 @@ async function all(table,columns='*'){
 }
 export async function syncJourneys(now=Date.now()){
  const config=await settings();
- const [bookings,directs,existing]=await Promise.all([all('ft_travel_booking_sources'),all('ft_travel_direct_sources'),all('travel_journeys')]);
+ const [bookings,directs,existing,history]=await Promise.all([all('ft_travel_booking_sources'),all('ft_travel_direct_sources'),all('travel_journeys'),all('travel_reminders','id,journey_id,milestone,status')]);
+ const histories=new Map();for(const r of history){if(!histories.has(r.journey_id))histories.set(r.journey_id,[]);histories.get(r.journey_id).push(r);}
+
  const previous=new Map(existing.map(j=>[j.source_type+':'+j.source_id,j]));
  // The current reminder engine schedules outbound journeys only. Until it can
  // verify a reservation-specific flight association, do not use a legacy PNR.
@@ -57,7 +59,7 @@ export async function syncJourneys(now=Date.now()){
   const old=previous.get(key);
   if(old?.cancelled_by_admin)record.status='cancelled';
   const merged={...record,excluded:Boolean(old?.excluded||old?.opted_out)};
-  const plan=planMilestones(merged,config,now,old?.resume_at);
+  const plan=planMilestones(merged,config,now,old?.resume_at,histories.get(old?.id)||[]);
   const id=check(await supabase.rpc('ft_reconcile_travel_journey',{p_record:record,p_plan:plan}));
   ids.set(key,id);
  }
@@ -114,9 +116,25 @@ export async function metrics(){
  const accepted=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).eq('status','accepted');
  const issues=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)');
  const scheduled=await supabase.from(SCHEDULE).select('id',{count:'exact',head:true}).in('status',['scheduled','queued']);
+ const [delivered,unconfirmed,lastRun]=await Promise.all([supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).not('delivered_at','is',null),supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).eq('status','accepted').is('delivery_status',null),supabase.from('travel_reminder_worker_runs').select('scheduled_at,completed_at,status,summary').order('scheduled_at',{ascending:false}).limit(1).maybeSingle()]);
+ for(const r of [delivered,unconfirmed,lastRun])check(r);
  const upcoming=await supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+168*H).toISOString());
  for(const r of [excluded,accepted,issues,scheduled,upcoming])check(r);
- return {...Object.fromEntries(statuses.map((s,i)=>[s,counts[i].count||0])),excluded:excluded.count||0,accepted:accepted.count||0,issues:issues.count||0,scheduled:scheduled.count||0,upcoming:upcoming.count||0};
+ return {...Object.fromEntries(statuses.map((s,i)=>[s,counts[i].count||0])),excluded:excluded.count||0,accepted:accepted.count||0,issues:issues.count||0,scheduled:scheduled.count||0,upcoming:upcoming.count||0,delivered:delivered.count||0,unconfirmed:unconfirmed.count||0,lastRun:lastRun.data||null};
+}
+export async function reconcileProviderStatus(id){
+ if(!validId(id))throw Error('Invalid attempt reference');
+ const a=check(await supabase.from(ATTEMPTS).select('id,provider_message_id').eq('id',id).maybeSingle());
+ if(!a?.provider_message_id)throw Error('No provider message ID available. Do not resend until reconciled.');
+ if(!env.resendApiKey)throw Error('Email provider is not configured.');
+ check(await supabase.rpc('ft_replay_reminder_events',{p_provider_id:a.provider_message_id}));
+ const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(a.provider_message_id),{headers:{Authorization:'Bearer '+env.resendApiKey},signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('Provider status unavailable (HTTP '+response.status+'). Verify Resend read permissions.');
+ const data=await response.json(),kind=String(data.last_event||'').replace(/^email\./,'');
+ if(!['sent','delivered','delivery_delayed','bounced','failed','complained','suppressed','opened','clicked'].includes(kind))throw Error('Provider returned no recognized delivery event.');
+ const observed=new Date().toISOString();
+ check(await supabase.rpc('ft_record_travel_reminder_event',{p_provider_id:a.provider_message_id,p_kind:kind,p_occurred_at:observed,p_event_id:'status:'+a.id+':'+kind}));
+ return {kind,observed_at:observed};
 }
 export async function setPreference(id,action,actor,reason){
  if(!validId(id)||!['exclude','restore','opt_out'].includes(action))throw Error('Invalid journey or action');
@@ -146,11 +164,13 @@ async function submitAttempt(attempt){
  // ID is also used as the provider idempotency key; provider acceptance is not delivery.
  let outcome;
  try{
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.resendApiKey,'Content-Type':'application/json','Idempotency-Key':'ft-reminder-'+attempt.id},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[attempt.recipient_email],reply_to:'support@faretransit.com',subject:attempt.subject,html:attempt.html,text:attempt.plain_text})});
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.resendApiKey,'Content-Type':'application/json','Idempotency-Key':'ft-reminder-'+attempt.id},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[attempt.recipient_email],reply_to:'support@faretransit.com',tags:[{name:'category',value:'travel-reminder'},{name:'ft_delivery',value:attempt.id}],subject:attempt.subject,html:attempt.html,text:attempt.plain_text})});
   const data=await response.json().catch(()=>({}));
   outcome=response.ok&&data.id?{status:'accepted',provider_message_id:data.id,accepted_at:new Date().toISOString(),last_error:null}:response.status>=400&&response.status<500?{status:'failed',last_error:'Provider rejected request (HTTP '+response.status+')'}:{status:'uncertain',last_error:'Provider outcome requires reconciliation'};
  }catch{outcome={status:'uncertain',last_error:'Provider outcome requires reconciliation'};}
- return check(await supabase.from('travel_reminder_attempts').update(outcome).eq('id',attempt.id).select('id,status,provider_message_id,accepted_at,last_error').single());
+ const saved=check(await supabase.from('travel_reminder_attempts').update(outcome).eq('id',attempt.id).select('id,status,provider_message_id,accepted_at,last_error').single());
+ if(saved.provider_message_id){try{check(await supabase.rpc('ft_replay_reminder_events',{p_provider_id:saved.provider_message_id}));}catch{/* Preserve accepted submission; reconciliation can replay the durable inbox. */}}
+ return saved;
 }
 export async function preview(id,stage){
  const j=await journey(id);if(!j)throw Error('Journey not found');
@@ -162,7 +182,7 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
  // Restrict to the verified primary contact. Alternate addresses need a separate
  // recipient authorization workflow; a text field is not proof of authorization.
  if(!validEmail(email)||email!==j.customer_email||await blockedRecipient(email))throw Error('Primary recipient is unavailable or suppressed');
- if(j.source_type!=='booking'||!await journey(j.id)||j.status!=='active'||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
+ if(j.source_type!=='booking'||j.source_status!=='TICKETED'||!await journey(j.id)||j.status!=='active'||j.excluded||j.opted_out||!Number.isFinite(Date.parse(j.departure_at))||Date.parse(j.departure_at)<=Date.now())throw Error('Journey is not eligible');
  const content=renderReminder(j,stage);
  const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf}).select('*').single();
  if(r.error?.code==='23505'){
@@ -198,12 +218,12 @@ export async function runWorker({max=5,now=Date.now()}={}){
  let sent=0;
  for(let i=0;i<Math.min(10,max);i++){
   const rows=check(await supabase.rpc('ft_claim_travel_reminder'))||[];
-  const r=rows[0];if(!r)break;
+  const r=rows[0];if(!r)break;if(r.status!=='processing')continue;
   try{
    // Refresh source facts immediately before sending, preserving exclusion/opt-out.
    await syncJourneys(Date.now());
-   const [j,current]=await Promise.all([journey(r.journey_id),settings()]);
-   if(!j||j.excluded||j.opted_out||j.status!=='active'||departureIdentity(j)!==r.departure_identity||!current.enabled||current.dry_run||!current.stages.includes(r.milestone)||(j.source_type==='booking'?!current.allow_booking:!current.allow_direct)||Date.parse(j.departure_at)<=Date.now()+2*H||await blockedRecipient(j.customer_email)){
+   const [j,current,claimed]=await Promise.all([journey(r.journey_id),settings(),supabase.from('travel_reminders').select('status').eq('id',r.id).single().then(check)]);
+   if(claimed?.status!=='processing'||!j||j.source_status!=='TICKETED'||j.excluded||j.opted_out||j.status!=='active'||departureIdentity(j)!==r.departure_identity||!current.enabled||current.dry_run||!current.stages.includes(r.milestone)||(j.source_type==='booking'?!current.allow_booking:!current.allow_direct)||Date.parse(j.departure_at)<=Date.now()+2*H||await blockedRecipient(j.customer_email)){
     check(await supabase.from('travel_reminders').update({status:'skipped',skip_reason:'Eligibility changed before send'}).eq('id',r.id).eq('status','processing'));continue;
    }
    const a=await insertAttempt(j,r.milestone,'auto:'+r.id,'automatic',null,null,j.customer_email,r.id);

@@ -49,3 +49,15 @@ test('reminder workspace excludes cancelled, refunded, voided and deleted CRM re
  for(const status of ['PENDING','TICKETED','CONFIRMED','BOOKED'])assert.equal(isCurrentBookingSource({...base,status}),true);
  assert.ok(planMilestones(normalize({...base,status:'PENDING'}),config,now).every(x=>x.status==='skipped'));
 });
+
+test('accepted later milestone suppresses older milestones even after a departure edit',()=>{
+ const j=normalize();
+ const p=planMilestones(j,config,now,null,[{milestone:'5d',status:'accepted'}]);
+ assert.equal(p[0].status,'skipped');assert.equal(p[1].status,'skipped');
+ assert.equal(p[2].status,'scheduled');assert.equal(p[3].status,'scheduled');
+});
+test('confirmed but unticketed stays pending; reversed return date is held',()=>{
+ for(const status of ['CONFIRMED','BOOKED'])assert.equal(normalize({...base,status}).status,'pending');
+ const j=normalize({...base,segments:[...base.segments.slice(0,2),{...base.segments[2],departureDate:'2026-01-01'}]});
+ assert.equal(j.status,'needs_review');assert.match(j.issue,/precedes outbound/);
+});
