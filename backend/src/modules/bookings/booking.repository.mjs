@@ -954,11 +954,11 @@ export const bookingRepository = {
 
     // Create Immutable Append-Only Ticket Snapshot
     if (cleanPnr || cleanTkt) {
+      // getById already includes the itinerary relations; do not fetch them twice.
       const completeBooking = await bookingRepository.getById(realId);
-      const relations = await bookingRepository.getRelations(realId);
-      const finalItinerary = (relations?.itinerarySegments && relations.itinerarySegments.length > 0)
-        ? relations.itinerarySegments
-        : (completeBooking?.itinerary_segments || completeBooking?.flights || []);
+      const finalItinerary = completeBooking?.itinerary_segments?.length
+        ? completeBooking.itinerary_segments
+        : (completeBooking?.flights || []);
 
       await bookingRepository.createTicketSnapshot({
         booking_id: realId,

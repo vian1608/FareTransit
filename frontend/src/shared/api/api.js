@@ -65,7 +65,7 @@ function emitAdminApiError(error) {
   try {
     window.dispatchEvent(new CustomEvent('admin-api-error', {
       detail: {
-        message,
+        message: ['PATCH','POST','PUT','DELETE'].includes(String(error?.config?.method||'').toUpperCase()) && ['ECONNABORTED','ETIMEDOUT','ERR_CANCELED'].includes(error?.code) ? 'The save or action result is unconfirmed. Verify the current record or delivery history before retrying.' : message,
         status: error?.response?.status || null,
         code: error?.response?.data?.error?.code || error?.code || 'ADMIN_API_ERROR',
         path: error?.config?.url || null,
@@ -271,7 +271,7 @@ export const carAPI = {
 
 const ADMIN_TIMEOUTS = Object.freeze({
   read: 15000,
-  save: 20000,
+  save: 35000,
   parse: 15000,
   preview: 30000,
   email: 35000,

@@ -95,8 +95,10 @@ test('Admin dashboard button reliability contract', async t => {
     expectRegex(sharedGdsImporter, /handleParseAndPreview[\s\S]*?catch\s*\(err\)[\s\S]*?setErrorMsg/, 'Shared importer must surface parsing errors');
     expectText(sharedGdsImporter, 'Parse & Preview');
     expectRegex(gdsAdapter, /await Promise\.resolve\(onApply/, 'Edit-booking importer must wait for the persisted itinerary save');
-    expectRegex(gdsAdapter, /catch\s*\(error\)[\s\S]*?setApplyError/, 'Edit-booking save failures must remain visible');
-    expectText(gdsAdapter, 'savingRef.current', 'Duplicate edit-booking apply actions must be guarded');
+    const confirmation = read('frontend/src/shared/components/admin/confirmItineraryImport.js');
+    expectRegex(confirmation, /catch\s*\(error\)[\s\S]*?onError/, 'Edit-booking save failures must remain visible');
+    expectText(confirmation, 'if(lock.current)return false', 'Duplicate edit-booking apply actions must be guarded');
+    expectText(sharedGdsImporter, 'disabled={importing}', 'Import controls must disable during persistence');
   });
 
   await t.test('10. Email preview and manual-sent controls have visible error handling and reset loading state', () => {
