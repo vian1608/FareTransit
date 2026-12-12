@@ -28,7 +28,7 @@ begin
  ), claimed as (
   insert into public.announcement_status_checks(email_id,checked_at,outcome)
   select id,now(),'checking' from candidates
-  on conflict(email_id) do update set checked_at=excluded.checked_at,outcome='checking'
+  on conflict on constraint announcement_status_checks_pkey do update set checked_at=excluded.checked_at,outcome='checking'
   returning announcement_status_checks.email_id
  )
  select c.id,c.provider_id from candidates c join claimed x on x.email_id=c.id;
