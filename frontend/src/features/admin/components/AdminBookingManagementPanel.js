@@ -371,7 +371,7 @@ export default function AdminBookingManagementPanel() {
     setSegments(normalized);
     setItineraryType(type);
     const result = await persistItinerary(normalized, type);
-    if (!result) throw new Error('The imported itinerary could not be saved.');
+    if (!result) throw new Error('The imported itinerary could not be confirmed. Review the booking before retrying; the server may already have saved it.');
     return result;
   };
 

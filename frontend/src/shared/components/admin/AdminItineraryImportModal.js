@@ -1,5 +1,6 @@
 import { segmentDetails, arrivalDateForDisplay } from '../../utils/flightScheduleDetails';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { confirmItineraryImport } from './confirmItineraryImport';
 import { parseGdsLine, resolveAirlineName } from '../../utils/gdsItineraryHelper';
 import { canonicalizeSegments, normalizeItineraryType, validateJourneyContinuity } from '../../utils/itineraryArchitecture';
 import AirlineLogo from '../AirlineLogo';
@@ -32,6 +33,9 @@ export default function AdminItineraryImportModal({
   const [parsedPreview, setParsedPreview] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importLock = useRef(false);
+  const closeWhenIdle = () => { if (!importLock.current) onClose(); };
 
   if (!isOpen) return null;
 
@@ -183,13 +187,13 @@ export default function AdminItineraryImportModal({
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (importLock.current || !parsedPreview) return;
     if (existingItineraryHasData && !confirmReplace) {
       setConfirmReplace(true);
       return;
     }
-    onConfirmImport(parsedPreview);
-    onClose();
+    await confirmItineraryImport({lock:importLock,preview:parsedPreview,onImport:onConfirmImport,onClose,onBusy:setImporting,onError:setErrorMsg});
   };
 
   return (
@@ -200,7 +204,7 @@ export default function AdminItineraryImportModal({
         backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px'
       }}>
-        <div style={{
+        <div role="dialog" aria-modal="true" aria-label="Import Flight Itinerary from GDS" aria-busy={importing} style={{
           backgroundColor: '#ffffff', borderRadius: '12px', width: '100%', maxWidth: '720px',
           maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', padding: '24px'
         }}>
@@ -215,7 +219,7 @@ export default function AdminItineraryImportModal({
                   type="button"
                   aria-label="Itinerary import help"
                   title="Itinerary import help"
-                  onClick={() => setIsHelpOpen(true)}
+                  disabled={importing} onClick={() => setIsHelpOpen(true)}
                   style={{
                     background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '50%',
                     width: '28px', height: '28px', fontWeight: 'bold', cursor: 'pointer',
@@ -229,13 +233,14 @@ export default function AdminItineraryImportModal({
                 Paste GDS text lines (Amadeus / Sabre / Apollo) to build itinerary segments
               </div>
             </div>
-            <button onClick={onClose} style={{ border: 'none', background: 'transparent', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>
+            <button type="button" disabled={importing} onClick={closeWhenIdle} style={{ border: 'none', background: 'transparent', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>
               ✕
             </button>
           </div>
 
+        {importing && <div role="status" aria-live="polite" style={{background:'#eff6ff',border:'1px solid #bfdbfe',color:'#12345b',padding:'12px 14px',borderRadius:'6px',marginBottom:'16px'}}>Saving itinerary and refreshing the booking. Please do not submit again.</div>}
         {errorMsg && (
-          <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '16px' }}>
+          <div role="alert" style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '16px' }}>
             ⚠️ {errorMsg}
           </div>
         )}
@@ -453,18 +458,18 @@ export default function AdminItineraryImportModal({
 
         {/* Modal Footer */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '20px' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#ffffff', color: '#475569', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
+          <button type="button" disabled={importing} onClick={closeWhenIdle} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#ffffff', color: '#475569', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
             Cancel
           </button>
 
           <div>
             {step === 'preview' ? (
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={() => setStep('input')} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
+                <button type="button" disabled={importing} onClick={() => { if (!importLock.current) { setConfirmReplace(false); setStep('input'); } }} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
                   Back to Edit
                 </button>
-                <button onClick={handleConfirm} style={{ padding: '8px 18px', border: 'none', borderRadius: '6px', backgroundColor: '#8b1236', color: '#ffffff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
-                  {confirmReplace ? 'Confirm Overwrite & Import' : 'Confirm Import'}
+                <button type="button" disabled={importing} aria-busy={importing} onClick={handleConfirm} style={{ padding: '8px 18px', border: 'none', borderRadius: '6px', backgroundColor: '#8b1236', color: '#ffffff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
+                  {importing ? 'Importing…' : confirmReplace ? 'Confirm Overwrite & Import' : 'Confirm Import'}
                 </button>
               </div>
             ) : (
