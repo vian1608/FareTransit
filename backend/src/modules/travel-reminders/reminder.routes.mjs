@@ -1,4 +1,5 @@
 import express from 'express';
+import {reconcileAnnouncementStatuses} from '../admin/admin.announcement-status.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import {listJourneys,journeyDetail,reconcileProviderStatus,settings,updateSettings,setPreference,preview,manualSend,syncJourneys,metrics,runWorker,sendConfigured,validId} from './reminder.service.mjs';
 const router=express.Router();
@@ -39,8 +40,10 @@ export function mountTravelReminderCron(app){
   if(!claim.data)return res.status(401).json({success:false});
   const finish=async(status,summary)=>supabase.from('travel_reminder_worker_runs').update({status,summary,completed_at:new Date().toISOString()}).eq('id',claim.data);
   try{
-   const summary=await runWorker({max:3});
+   const started=Date.now();const summary=await runWorker({max:3});
    const done=await finish('completed',summary);if(done.error)throw Error('Worker status unavailable');
+   // Best-effort read-only fallback, with a strict budget; never delay or fail reminder processing for status checks.
+   if(Date.now()-started<35000){try{await reconcileAnnouncementStatuses(supabase,{limit:1,timeout:2500});}catch{/* Next run or the announcement UI can reconcile. */}}
    return res.json({success:true});
   }catch{
    await finish('failed',{error:'Reminder worker needs attention'});
