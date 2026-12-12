@@ -22,9 +22,9 @@ router.post('/:id/control',wrap(async(req,res)=>{const id=idOf(req),action=req.b
 router.post('/:id/process',wrap(async(req,res)=>{const id=idOf(req);if(req.body?.confirm!==true)throw Error('Confirm processing of the approved campaign.');if(!env.resendApiKey||process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production')return fail(res,503,'Campaign delivery unavailable in this environment.');const job=check(await supabase.rpc('ft_claim_announcement_recipient',{p_id:id}));if(!job)return res.json({success:true,data:{processed:false}});const finish=async(status,last_error=null)=>check(await supabase.from('announcement_recipients').update({status,last_error,finished_at:new Date().toISOString()}).eq('id',job.id).eq('status','processing').select('id').maybeSingle());
  try{
  const suppressed=check(await supabase.from('ft_announcement_suppressed').select('email').eq('email',job.email).maybeSingle());
- const c=await campaign(id);if(suppressed||c.status!=='queued'){await finish('skipped','Recipient opted out or campaign paused before submission');return res.json({success:true,data:{processed:true,status:'skipped'}});}
+ const c=await campaign(id);if(c.status!=='queued'){check(await supabase.from('announcement_recipients').update({status:'pending',claimed_at:null}).eq('id',job.id).eq('status','processing'));return res.json({success:true,data:{processed:false}});}if(suppressed){await finish('skipped','Recipient opted out or became suppressed');return res.json({success:true,data:{processed:true,status:'skipped'}});}
  const {template,headers}=announcementTemplate(c,job.token);
- let result;const capture={set(){},status(code){this.code=code;return this;},json(body){result={code:this.code||200,body};return body;}};
+ const capture={set(){},status(){return this;},json(body){return body;}};
  await deliverServiceEmail(req,capture,{kind:'announcement',key:'ft-announcement-'+job.id,recipient:job.email,template,headers,details:{campaignId:id,recipientId:job.id},tag:'customer-announcement'});
  const history=check(await supabase.from('customer_service_emails').select('status,last_error').eq('idempotency_key','ft-announcement-'+job.id).maybeSingle());
  const status=history?.status==='accepted'?'accepted':history?.status==='failed'?'failed':'uncertain';await finish(status,history?.last_error||null);
