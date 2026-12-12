@@ -127,6 +127,7 @@ export async function reconcileProviderStatus(id){
  const a=check(await supabase.from(ATTEMPTS).select('id,provider_message_id').eq('id',id).maybeSingle());
  if(!a?.provider_message_id)throw Error('No provider message ID available. Do not resend until reconciled.');
  if(!env.resendApiKey)throw Error('Email provider is not configured.');
+ check(await supabase.rpc('ft_replay_reminder_events',{p_provider_id:a.provider_message_id}));
  const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(a.provider_message_id),{headers:{Authorization:'Bearer '+env.resendApiKey},signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error('Provider status unavailable (HTTP '+response.status+'). Verify Resend read permissions.');
  const data=await response.json(),kind=String(data.last_event||'').replace(/^email\./,'');
@@ -167,7 +168,9 @@ async function submitAttempt(attempt){
   const data=await response.json().catch(()=>({}));
   outcome=response.ok&&data.id?{status:'accepted',provider_message_id:data.id,accepted_at:new Date().toISOString(),last_error:null}:response.status>=400&&response.status<500?{status:'failed',last_error:'Provider rejected request (HTTP '+response.status+')'}:{status:'uncertain',last_error:'Provider outcome requires reconciliation'};
  }catch{outcome={status:'uncertain',last_error:'Provider outcome requires reconciliation'};}
- return check(await supabase.from('travel_reminder_attempts').update(outcome).eq('id',attempt.id).select('id,status,provider_message_id,accepted_at,last_error').single());
+ const saved=check(await supabase.from('travel_reminder_attempts').update(outcome).eq('id',attempt.id).select('id,status,provider_message_id,accepted_at,last_error').single());
+ if(saved.provider_message_id){try{check(await supabase.rpc('ft_replay_reminder_events',{p_provider_id:saved.provider_message_id}));}catch{/* Preserve accepted submission; reconciliation can replay the durable inbox. */}}
+ return saved;
 }
 export async function preview(id,stage){
  const j=await journey(id);if(!j)throw Error('Journey not found');
