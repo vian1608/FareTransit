@@ -13,6 +13,7 @@ import BookingTrashPage from './BookingTrash';
 import IndependentTicketPage from '../independent-tickets/IndependentTicketPage';
 import FeedbackEmailPage from '../independent-tickets/FeedbackEmailButton';
 import RefundEmailPage from '../independent-tickets/RefundEmailPage';
+import AnnouncementsPage from '../announcements/AnnouncementsPage';
 import ManualEmailPage from '../manual-email/ManualEmailPage';
 import TravelRemindersPage from '../travel-reminders/TravelRemindersPage';
 import {
@@ -76,6 +77,7 @@ export default function BackOfficeRouter() {
     <Route path="/admin/settings" element={<Page permissions={SETTINGS_VIEW}><SettingsHomePage /></Page>} />
 
     <Route path="/admin/customer-service" element={<Navigate to="/admin/customer-service/feedback-email" replace />} />
+    <Route path="/admin/customer-service/announcements" element={<Page permission="*"><AnnouncementsPage /></Page>} />
     <Route path="/admin/customer-service/manual-email" element={<Page permission="*"><ManualEmailPage /></Page>} />
     <Route path="/admin/customer-service/travel-reminders" element={<Page permission="*"><TravelRemindersPage /></Page>} />
     <Route path="/admin/customer-service/feedback-email" element={<Page permission="*"><FeedbackEmailPage /></Page>} />

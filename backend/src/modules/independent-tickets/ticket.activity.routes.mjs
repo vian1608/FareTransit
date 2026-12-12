@@ -1,9 +1,11 @@
 import express from 'express';
+import {mountAnnouncementUnsubscribe} from '../admin/admin.announcements.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import {uuidPattern,verifyResendEvent,eventKinds} from './ticket.activity.mjs';
 const pixel=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
 function image(res){res.set({'Content-Type':'image/gif','Cache-Control':'no-store, no-cache, private, max-age=0','Pragma':'no-cache','X-Content-Type-Options':'nosniff'});return res.status(200).send(pixel);}
 export function mountTicketActivity(app){
+ mountAnnouncementUnsubscribe(app);
  for(const prefix of ['/api','']){
   const path=prefix+'/independent-ticket-open/:token.gif';
   app.head(path,(_req,res)=>image(res));

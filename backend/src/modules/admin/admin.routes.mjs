@@ -9,6 +9,7 @@ import adminPassengerController from './admin.passenger.controller.mjs';
 import adminBookingMutationController from './admin.booking-mutation.controller.mjs';
 import adminEmailManualController from './admin.email-manual.controller.mjs';
 import {listServiceEmails,serviceEmailDetail,refreshServiceEmail} from './admin.service-email-history.mjs';
+import announcementRoutes from './admin.announcements.mjs';
 import {previewManualEmail,sendManualEmail} from './admin.manual-email.mjs';
 import {sendFeedbackEmail,previewFeedbackEmail} from './admin.feedback-email.mjs';
 import {sendRefundEmail,previewRefundEmail} from './admin.refund-email.mjs';
@@ -56,6 +57,7 @@ const feedbackRateLimiter = rateLimit({ windowMs: 60000, maxRequests: 10, messag
 router.post('/feedback-email', adminWriteRateLimiter, authenticate, authorize(['admin']), feedbackRateLimiter, (req,res)=>sendFeedbackEmail(req,res));
 router.get('/feedback-email/preview', adminReadRateLimiter, authenticate, authorize(['admin']), previewFeedbackEmail);
 const manualEmailRateLimiter=rateLimit({windowMs:60000,maxRequests:5,message:'Too many manual email requests. Please wait a minute.'});
+router.use('/announcements',adminReadRateLimiter,authenticate,announcementRoutes);
 router.post('/manual-email/preview',adminReadRateLimiter,authenticate,authorize(['admin']),previewManualEmail);
 router.post('/manual-email',adminWriteRateLimiter,authenticate,authorize(['admin']),manualEmailRateLimiter,(req,res)=>sendManualEmail(req,res));
 router.get('/customer-service-emails/:kind', adminReadRateLimiter, authenticate, authorize(['admin']), listServiceEmails);
