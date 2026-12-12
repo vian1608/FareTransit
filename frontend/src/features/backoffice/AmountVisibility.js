@@ -1,29 +1,25 @@
 import React,{useEffect,useState} from 'react';
 import './AmountVisibility.css';
 
-export const AMOUNT_VISIBILITY_KEY='faretransit.crm.amountsHidden.v1';
 const CHANGE_EVENT='faretransit:crm-amount-visibility';
-let fallbackHidden=false;
-export function readAmountsHidden(){
- try{return window.localStorage.getItem(AMOUNT_VISIBILITY_KEY)==='true';}
- catch{return fallbackHidden;}
-}
+export const AMOUNT_MASK='******';
+// Revealing amounts is temporary. Every new document load starts hidden,
+// regardless of the old persisted preference.
+let amountsHidden=true;
+export function readAmountsHidden(){return amountsHidden;}
 export function saveAmountsHidden(hidden){
- fallbackHidden=hidden===true;
- try{window.localStorage.setItem(AMOUNT_VISIBILITY_KEY,String(fallbackHidden));}catch{/* Keep the preference in memory if storage is unavailable. */}
+ amountsHidden=hidden===true;
  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 export function useAmountVisibility(){
  const [hidden,setHidden]=useState(readAmountsHidden);
  useEffect(()=>{
   const sync=()=>setHidden(readAmountsHidden());
-  const onStorage=e=>{if(e.key===AMOUNT_VISIBILITY_KEY||e.key===null)sync();};
-  window.addEventListener('storage',onStorage);
   window.addEventListener(CHANGE_EVENT,sync);
   sync();
-  return()=>{window.removeEventListener('storage',onStorage);window.removeEventListener(CHANGE_EVENT,sync);};
+  return()=>{window.removeEventListener(CHANGE_EVENT,sync);};
  },[]);
- const toggle=()=>{const next=!hidden;saveAmountsHidden(next);setHidden(next);};
+ const toggle=()=>{const next=!readAmountsHidden();saveAmountsHidden(next);setHidden(next);};
  return {hidden,toggle};
 }
 export function AmountVisibilityToggle({hidden,onToggle,label}){
@@ -34,5 +30,5 @@ export function AmountVisibilityToggle({hidden,onToggle,label}){
  </svg></button>;
 }
 export function PrivateAmount({hidden,children}){
- return hidden?<span className="ops-amount-masked" aria-label="Amount hidden">***</span>:<>{children}</>;
+ return hidden?<span className="ops-amount-masked" aria-label="Amount hidden">{AMOUNT_MASK}</span>:<>{children}</>;
 }
