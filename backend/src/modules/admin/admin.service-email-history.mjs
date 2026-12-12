@@ -5,12 +5,12 @@ const columns='id,kind,recipient,actor,subject,details,provider_id,last_error,cr
 const database=async()=> (await import('../../integrations/supabase/supabase.client.mjs')).default;
 const withOpenPixel=(html,token)=>uuid.test(token||'')?html.replace('</body>','<img src="https://www.faretransit.com/api/customer-service-email-open/'+token+'.gif" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px"/></body>'):html;
 const statuses=new Set(['processing','accepted','sent','delivered','engaged','delivery_delayed','failed','uncertain','bounced','complained','suppressed','opened','clicked']);
-const kinds=new Set(['feedback','refund','manual']);
+const kinds=new Set(['feedback','refund','manual','announcement']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(res,status,message)=>res.status(status).json({success:false,error:{code:'CUSTOMER_SERVICE_EMAIL',message}});
 const actorOf=req=>String(req.user?.email||req.user?.id||'admin').slice(0,254);
 export function createServiceEmailDelivery({getDb=database,fetcher=(...args)=>fetch(...args),apiKey=()=>env.resendApiKey}={}){
- return async function deliver(req,res,{kind,key,recipient,template,details,tag}){
+ return async function deliver(req,res,{kind,key,recipient,template,details,tag,headers}){
   res.set('Cache-Control','no-store');
   let db,row;
   try{
@@ -29,7 +29,7 @@ export function createServiceEmailDelivery({getDb=database,fetcher=(...args)=>fe
   const finish=async patch=>{const r=await db.from(table).update({...patch,updated_at:new Date().toISOString()}).eq('id',row.id).eq('status','processing').select('id,status,provider_id').maybeSingle();if(r.error)throw Error('history update failed');if(r.data)return r.data;const current=await db.from(table).select('id,status,provider_id').eq('id',row.id).single();if(current.error)throw Error('history update failed');return current.data;};
   try{
    if(!apiKey()){await finish({status:'failed',last_error:'Email provider not configured'});return fail(res,503,'Email delivery is not configured. Attempt recorded.');}
-   const response=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+apiKey(),'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[recipient],...template,html:withOpenPixel(template.html,row.tracking_token),reply_to:'support@faretransit.com',tags:[{name:'category',value:tag},{name:'ft_delivery',value:row.id}]})});
+   const response=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+apiKey(),'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[recipient],...template,html:withOpenPixel(template.html,row.tracking_token),reply_to:'support@faretransit.com',...(headers?{headers}:{}),tags:[{name:'category',value:tag},{name:'ft_delivery',value:row.id}]})});
    if(!response.ok){
     const rejected=[400,401,403,404,422,429].includes(response.status);
     const result=await finish({status:rejected?'failed':'uncertain',last_error:'Provider returned HTTP '+response.status});
