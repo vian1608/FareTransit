@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import EmailDeliveryStatus from '../../shared/components/EmailDeliveryStatus';
 import {HistoryPagination,lastOffset} from './HistoryPagination';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import AirlineLogo from '../../shared/components/AirlineLogo';
@@ -6,11 +7,10 @@ const root='/admin/independent-tickets/v1';
 const labels={all:'All statuses',draft:'Draft',queued:'Queued',processing:'Processing',sent:'Accepted by provider',delivered:'Delivered',opened:'Open detected',no_open:'No open detected',delivery_delayed:'Delayed',bounced:'Bounced',failed:'Failed',suppressed:'Suppressed',complained:'Spam complaint',uncertain:'Uncertain',pixel_open:'Open detected'};
 const label=k=>labels[k]||k;
 const date=v=>v?new Date(v).toLocaleString():'—';
-const tone=k=>['opened','pixel_open','delivered'].includes(k)?'good':['failed','bounced','suppressed','complained'].includes(k)?'bad':['delivery_delayed','uncertain','queued','processing'].includes(k)?'warn':'neutral';
 export function TicketActivity({delivery:d,compact=false}){
  const status=d.provider_status||d.status;
  return <div className="it-activity">
- <div className="it-activity-badges"><span className={'it-status it-'+tone(status)}>{label(status)}</span>{Number(d.open_count)>0?<span className="it-status it-good">Open detected</span>:d.status==='sent'&&<span className="it-status it-neutral">{d.open_tracking_available?'No open detected':'Open tracking unavailable for this send'}</span>}</div>
+ <div className="it-activity-badges"><EmailDeliveryStatus status={status}/>{Number(d.open_count)>0?<EmailDeliveryStatus status="opened"/>:d.status==='sent'&&<span className="it-status it-neutral">{d.open_tracking_available?'No open detected':'Open tracking unavailable for this send'}</span>}</div>
  <dl className="it-activity-facts"><div><dt>Sent / accepted</dt><dd>{date(d.sent_at)}</dd></div><div><dt>Delivered</dt><dd>{date(d.delivered_at)}</dd></div><div><dt>First detected open</dt><dd>{date(d.first_open_at)}</dd></div><div><dt>Last detected open</dt><dd>{date(d.last_open_at)}</dd></div><div><dt>Detected open events</dt><dd>{Number(d.open_count)||0}</dd></div><div><dt>Open detection source</dt><dd>{d.open_source==='resend'?'Resend':d.open_source==='faretransit'?'FareTransit image':'—'}</dd></div></dl>
  {d.events?.length>0&&<details><summary>Recent activity ({d.events.length})</summary><ol className="it-event-list">{d.events.map((e,i)=><li key={e.kind+e.occurred_at+i}><strong>{label(e.kind)}</strong><span>{date(e.occurred_at)} · {e.source==='resend'?'Resend':'FareTransit'}</span></li>)}</ol></details>}
  {!compact&&d.last_error&&<p role="status">{d.last_error}</p>}

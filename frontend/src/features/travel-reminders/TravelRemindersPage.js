@@ -3,6 +3,7 @@ import {Link,useSearchParams} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {useBackOfficeAuth} from '../backoffice/BackOfficeAuthContext';
 import './TravelReminders.css';
+import EmailDeliveryStatus from '../../shared/components/EmailDeliveryStatus';
 const root='/admin/travel-reminders';
 const request=async(method,path,body,params)=>{const r=await api({method,url:root+path,data:body,params});return r.data.data;};
 const stages=['7d','5d','3d','24h'],stageLabels={'7d':'7 days','5d':'5 days','3d':'3 days','24h':'24 hrs'};
@@ -51,7 +52,7 @@ function JourneyRow({j,open,onToggle,onChanged,canSend}){
  </div>
  <h3>Reminder schedule</h3>
  {!detail?<p className="bo-muted">Loading reminder details…</p>:<><div className="tr-timeline">{(detail.reminders||[]).map(r=><div key={r.id}><strong>{stageLabels[r.milestone]}</strong><span>{fmt(r.scheduled_at)}</span><Status value={r.status}/><small>{r.skip_reason||''}</small></div>)}</div>
- <h3>Email activity</h3>{detail.attempts?.length?<div className="tr-timeline">{detail.attempts.map(a=><div key={a.id}><strong>{a.subject}</strong><span>{fmt(a.created_at)} · {a.trigger_type} · {a.recipient_email}</span><Status value={a.delivery_status||a.status}/><small>{a.open_count||0} detected opens {a.last_error?' · '+a.last_error:''}</small><button className="bo-button secondary" onClick={()=>archive(a)}>View email</button><button className="bo-button secondary" disabled={busy||!a.provider_message_id} onClick={()=>reconcile(a)}>Check delivery status</button><button className="bo-button secondary" disabled={['processing','uncertain'].includes(a.status)} onClick={()=>setPreview({resendOf:a.id})}>Send again</button></div>)}</div>:<p className="bo-muted">No reminder emails sent yet.</p>}</>}
+ <h3>Email activity</h3>{detail.attempts?.length?<div className="tr-timeline">{detail.attempts.map(a=><div key={a.id}><strong>{a.subject}</strong><span>{fmt(a.created_at)} · {a.trigger_type} · {a.recipient_email}</span><EmailDeliveryStatus status={a.delivery_status||a.status} openCount={a.open_count}/><small>{a.open_count||0} detected opens {a.last_error?' · '+a.last_error:''}</small><button className="bo-button secondary" onClick={()=>archive(a)}>View email</button><button className="bo-button secondary" disabled={busy||!a.provider_message_id} onClick={()=>reconcile(a)}>Check delivery status</button><button className="bo-button secondary" disabled={['processing','uncertain'].includes(a.status)} onClick={()=>setPreview({resendOf:a.id})}>Send again</button></div>)}</div>:<p className="bo-muted">No reminder emails sent yet.</p>}</>}
  </div>}
  {preview&&<PreviewDialog journey={d} archived={preview.archived} resendOf={preview.resendOf} canSend={canSend&&d.status==='active'&&!d.opted_out} onClose={()=>setPreview(null)} onSent={status=>{setPreview(null);onChanged();setError('Reminder outcome: '+status);}}/>}
  </article>;
