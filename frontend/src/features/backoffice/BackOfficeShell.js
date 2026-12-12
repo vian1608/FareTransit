@@ -27,7 +27,8 @@ const navItems = [
     { title: 'Travel Reminders', href: '/admin/customer-service/travel-reminders', icon: 'mail' },
     { title: 'Feedback Email', href: '/admin/customer-service/feedback-email', icon: 'mail' },
     { title: 'Refund Email', href: '/admin/customer-service/refund-email', icon: 'refund' },
-    { title: 'Manual Email Sender', href: '/admin/customer-service/manual-email', icon: 'mail' }
+    { title: 'Manual Email Sender', href: '/admin/customer-service/manual-email', icon: 'mail' },
+    { title: 'Announcements', href: '/admin/customer-service/announcements', icon: 'mail' }
   ] },
   { label: 'Payments', href: '/admin/payments', icon: 'payments', permissions: ['payments.view','authorization.view'] },
   { label: 'Settings', href: '/admin/settings', icon: 'settings', permissions: ['admin.settings','team.view','admin.integrations'] }
