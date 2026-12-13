@@ -6,7 +6,14 @@ for(const p of ['/booking','/booking/c_example','/payment','/secure-payment/x','
 assert.equal(isPublicLiveChatRoute('/flights','?token=example'),false);
 const read=p=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const launcher=read('frontend/src/shared/components/SupportCallLayer.js');
-assert.match(launcher,/href="https:\/\/tawk\.to\/chat\/6b1e69d8a176bc43c45d082b\/1k9ncqts4" target="_blank" rel="noopener noreferrer"/);
+assert.match(launcher,/<iframe[^>]*src="https:\/\/tawk\.to\/chat\/6b1e69d8a176bc43c45d082b\/1k9ncqts4"/);
+assert.match(launcher,/referrerPolicy="no-referrer"/);
+assert.match(launcher,/sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"/);
+assert.doesNotMatch(launcher,/target="_blank"|window\.open\(/);
+assert.match(launcher,/onClick=\{openChat\}/);
+assert.match(launcher,/\{chatStarted &&/);
+assert.match(launcher,/hidden=\{!chatVisible\}/);
+assert.match(launcher,/publicChat \? <UnifiedSupportWidget \/>/);
 assert.doesNotMatch(launcher,/embed\.tawk\.to/);
 assert.match(launcher,/publicChat \? <UnifiedSupportWidget/);
 assert.match(launcher,/aria-expanded=\{expanded\}/);
