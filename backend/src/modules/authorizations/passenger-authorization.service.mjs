@@ -389,7 +389,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
    * Fetch sanitized authorization payload for passenger authorization page (/authorize/:token)
    */
   getAuthorizationByToken: async (token) => {
-    logger.info(`[Auth Lookup] Immutable token lookup: ${String(token || '').substring(0, 16)}...`);
+    logger.info('[Auth Lookup] Immutable authorization lookup');
     let authRecord = process.env.NODE_ENV === 'test' ? memoryAuthStore.get(token) || null : null;
     if (!authRecord) {
       const { data, error } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
