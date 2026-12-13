@@ -13,4 +13,5 @@ assert.match(footer,/<address>1309 Coffeen Avenue/);
 assert.match(css,/--footer-text: var\(--ft-ink-2/);
 assert.match(css,/\.footer \.footer-section--open \.footer-section__body/);
 assert.match(theme,/button\.ft-support-widget__trigger\) \{ border-radius: 50% !important/);
+assert.match(theme, /button:not\(\[role=radio\]\):not\(\[role=switch\]\):not\(\.ft-support-widget__trigger\)/);
 console.log('Shared compact footer contract: PASS');

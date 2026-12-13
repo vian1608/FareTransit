@@ -448,7 +448,7 @@ html[data-ft-corners="travel-risk"] {
     input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),
     textarea,
     select) { border-radius: var(--ft-radius) !important; }
-  html[data-ft-corners="travel-risk"] :is(button:not([role=radio]):not([role=switch]),
+  html[data-ft-corners="travel-risk"] :is(button:not([role=radio]):not([role=switch]):not(.ft-support-widget__trigger),
     input[type=submit],
     input[type=button],
     input[type=reset],
