@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=p=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const footer=read('frontend/src/shared/components/Footer.js');
+const css=read('frontend/src/shared/components/Footer.css');
+const theme=read('frontend/src/shared/styles/DisruptIQTheme.css');
+assert.match(footer,/<h4 className="footer-section__heading">\{title\}<\/h4>/);
+assert.match(footer,/aria-controls=\{contentId\}/);
+assert.match(footer,/className="footer-popular"/);
+assert.equal((footer.match(/className="footer-popular__group"/g)||[]).length,3);
+for(const path of ['/flights','/hotels','/car-rentals','/my-bookings','/contact','/privacy-policy','/refund-policy','/terms','/flight-nyc-to-mia','/car-rental/airport/mco']) assert.ok(footer.includes('to="'+path+'"'),path);
+assert.match(footer,/<address>1309 Coffeen Avenue/);
+assert.match(css,/--footer-text: var\(--ft-ink-2/);
+assert.match(css,/\.footer \.footer-section--open \.footer-section__body/);
+assert.match(theme,/button\.ft-support-widget__trigger\) \{ border-radius: 50% !important/);
+console.log('Shared compact footer contract: PASS');
