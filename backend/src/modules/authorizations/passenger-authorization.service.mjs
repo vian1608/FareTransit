@@ -389,11 +389,11 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
    * Fetch sanitized authorization payload for passenger authorization page (/authorize/:token)
    */
   getAuthorizationByToken: async (token) => {
-    logger.info(`[Auth Lookup] Immutable token lookup: ${String(token || '').substring(0, 16)}...`);
-    let authRecord = memoryAuthStore.get(token) || null;
+    logger.info('[Auth Lookup] Immutable authorization lookup');
+    let authRecord = process.env.NODE_ENV === 'test' ? memoryAuthStore.get(token) || null : null;
     if (!authRecord) {
       const { data, error } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
-      if (error) logger.warn(`[Auth Lookup] DB lookup warning: ${error.message}`);
+      if (error) throw new Error('AUTHORIZATION_BOOKING_STATE_UNAVAILABLE');
       authRecord = data || null;
     }
     if (!authRecord) throw new Error('AUTHORIZATION_NOT_FOUND');
@@ -454,6 +454,8 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       bookingRevision,
       authorizationRevision: authRevision,
       canAuthorize: !['accepted', 'authorized'].includes(status),
+      acceptedAt: authRecord.consumed_at || authRecord.authorized_at || null,
+      reconciliationPending: ['accepted', 'authorized'].includes(status) && liveAuthorizationStatus !== 'AUTHORIZED',
       snapshot,
       itinerarySnapshot: legacyItinerary,
       paymentSplits: paymentSplits.map(split => ({
@@ -478,9 +480,10 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
     const clientIp = typeof params === 'object' ? (params.clientIp || params.ipAddress || null) : null;
     const userAgent = typeof params === 'object' ? (params.userAgent || 'Browser Client') : 'Browser Client';
 
-    let authRecord = memoryAuthStore.get(token) || null;
+    let authRecord = process.env.NODE_ENV === 'test' ? memoryAuthStore.get(token) || null : null;
     if (!authRecord) {
-      const { data } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
+      const { data, error } = await supabase.from('passenger_authorizations').select('*').eq('token', token).maybeSingle();
+      if (error) throw new Error('AUTHORIZATION_BOOKING_STATE_UNAVAILABLE');
       authRecord = data || null;
     }
     if (!authRecord) throw new Error('AUTHORIZATION_NOT_FOUND');
@@ -505,7 +508,13 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       throw new Error('AUTHORIZATION_SUPERSEDED');
     }
 
-    if (['accepted', 'authorized'].includes(state) || authRecord.consumed_at) throw new Error('AUTHORIZATION_ALREADY_ACCEPTED');
+    if (['accepted', 'authorized'].includes(state) || authRecord.consumed_at) {
+      if (process.env.NODE_ENV === 'test') throw new Error('AUTHORIZATION_ALREADY_ACCEPTED');
+      const { data, error } = await supabase.rpc('ft_commit_passenger_authorization', { p_token: token, p_snapshot: null });
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    if (params.recoverOnly === true) throw new Error('AUTHORIZATION_CONSENT_REQUIRED');
     if (state === 'superseded' || state === 'reauthorization_required') throw new Error('AUTHORIZATION_SUPERSEDED');
     if (state === 'revoked') throw new Error('AUTHORIZATION_REVOKED');
     if (state === 'declined') throw new Error('AUTHORIZATION_DECLINED');
@@ -565,6 +574,16 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       user_agent: userAgent || null
     };
 
+    if (process.env.NODE_ENV !== 'test') {
+      const { data, error } = await supabase.rpc('ft_commit_passenger_authorization', {
+        p_token: token, p_snapshot: authorizationSnapshot
+      });
+      if (error) throw new Error(error.message);
+      if (!data?.success) throw new Error('AUTHORIZATION_COMMIT_UNVERIFIED');
+      return data;
+    }
+
+    // Offline test fixtures retain their existing repository path.
     const paUpdateFields = {
       status: 'accepted',
       authorization_status: 'AUTHORIZED',

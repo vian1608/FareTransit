@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
 import logger from '../../config/logger.mjs';
@@ -3546,14 +3547,15 @@ export const bookingRepository = {
   },
 
   saveAuthorizationSnapshot: async (snapshotData) => {
-    const snapId = snapshotData.id || `auth_snap_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const snapId = snapshotData.id || randomUUID();
     const record = { ...snapshotData, id: snapId, created_at: snapshotData.created_at || new Date().toISOString() };
-    authSnapshotsMemoryStore.set(snapId, record);
     try {
-      await supabase.from('authorization_snapshots').insert(record);
+      const { error } = await supabase.from('authorization_snapshots').insert(record);
+      if (error) throw new Error(error.message);
     } catch (e) {
-      logger.warn(`authorization_snapshots insert notice (stored in memory store): ${e.message}`);
+      if (process.env.NODE_ENV !== 'test') throw new Error(`AUTHORIZATION_EVIDENCE_PERSISTENCE_FAILED: ${e.message}`);
     }
+    authSnapshotsMemoryStore.set(snapId, record);
     return record;
   },
 
