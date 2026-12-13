@@ -17,4 +17,6 @@ assert.match(theme, /button:not\(\[role=radio\]\):not\(\[role=switch\]\):not\(\.
 assert.ok(footer.indexOf('title="Popular Travel"') < footer.indexOf('className="footer-content"'));
 assert.ok(footer.indexOf('title="Contact Us"') < footer.indexOf('className="footer-section footer-brand"'));
 assert.ok(footer.indexOf('className="footer-section footer-brand"') < footer.indexOf('className="footer-bottom"'));
+assert.match(css,/\.footer \.footer-popular__grid \{[^}]*grid-template-columns: repeat\(3,/);
+assert.match(css,/\.footer \.footer-popular__group ul \{[^}]*grid-template-columns: minmax\(0,1fr\)/);
 console.log('Shared compact footer contract: PASS');

@@ -33,15 +33,14 @@
 .footer .footer-section__body { display: block; }
 .footer .footer-popular { border-bottom: 1px solid var(--footer-rule); padding-bottom: 1.15rem; margin-bottom: 1.3rem; }
 .footer .footer-popular__grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); column-gap: 2rem; row-gap: 1rem; }
-.footer .footer-popular__group h5 { margin: 0 0 .35rem; font-size: .78rem; font-weight: 650; color: var(--footer-heading); }
-.footer .footer-popular__group ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .25rem .9rem; }
+.footer .footer-popular__group h5 { margin: 0 0 .35rem; font-size: .88rem; font-weight: 650; color: var(--footer-heading); }
+.footer .footer-popular__group ul { display: grid; grid-template-columns: minmax(0,1fr); gap: .35rem; }
 .footer .footer-popular__group li { margin: 0; font-size: .82rem; }
 .footer .footer-popular__group a { font-size: .82rem; }
 .footer .footer-bottom { border-top: 1px solid var(--footer-rule); padding-top: .85rem; text-align: center; }
 .footer .footer-bottom p { color: var(--footer-text); margin: 0; font-size: .8rem; }
 @media(max-width: 1050px) {
   .footer .footer-content { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1.2rem; }
-  .footer .footer-popular__group ul { grid-template-columns: 1fr; }
 }
 @media(max-width: 800px) {
   .footer .footer-content { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -59,10 +58,8 @@
   .footer .footer-section--open .footer-section__body { display: block; }
   .footer .footer-popular { padding: 0; margin-bottom: .25rem; }
   .footer .footer-popular__grid { grid-template-columns: 1fr; gap: .85rem; }
-  .footer .footer-popular__group ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .footer .footer-bottom { padding-top: .75rem; }
 }
-@media(max-width: 360px) { .footer .footer-popular__group ul { grid-template-columns: 1fr; } }
 
 /* Company information follows navigation and precedes the copyright. */
 .footer .footer-brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.25rem; border-top: 1px solid var(--footer-rule); padding: 1rem 0; }
