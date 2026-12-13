@@ -168,7 +168,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     notes: '',
   });
   const [tripProtection, setTripProtection] = useState(
-    normalizeFlexSelection(canRestoreDraft && typeof savedDraft.tripProtection === 'boolean' ? savedDraft.tripProtection : initialFlexSelection)
+    normalizeFlexSelection(canRestoreDraft && savedDraft.checkoutToken === checkoutToken && typeof savedDraft.tripProtection === 'boolean' ? savedDraft.tripProtection : initialFlexSelection)
   );
   const [protectionSyncPending, setProtectionSyncPending] = useState(false);
   const [protectionSyncWarning, setProtectionSyncWarning] = useState('');
