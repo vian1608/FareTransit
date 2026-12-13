@@ -48,3 +48,21 @@
 @media(prefers-reduced-motion:reduce){.ft-visual-home img{transition:none!important;transform:none!important}}
 
 .ft-visual-support-image{flex:0 0 24%;max-width:260px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--ft-surface-3)}.ft-visual-support-image img{width:100%;height:100%;object-fit:cover;display:block}.ft-visual-support>div:nth-child(2){flex:1}@media(max-width:720px){.ft-visual-support-image{flex:auto;width:100%;max-width:none;aspect-ratio:16/7}}
+
+/* Homepage-only image carousel: stationary content and scrim, fading photography. */
+.ft-home-carousel__images{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.ft-home-carousel__slide{position:absolute;inset:0;display:block;opacity:0;transition:opacity .8s ease}
+.ft-home-carousel__slide.is-active{opacity:1;z-index:1}
+.ft-home-carousel__slide .ft-visual-hero-photo{z-index:auto}
+.ft-home-carousel .ft-visual-hero-content{padding-bottom:clamp(90px,8vw,112px)}
+.ft-home-carousel__controls{position:absolute;right:28px;bottom:45px;display:flex;align-items:center;gap:5px;background:rgba(7,24,45,.76);border:1px solid rgba(255,255,255,.35);border-radius:30px;padding:4px 6px;z-index:2}
+.ft-visual-home .ft-home-carousel__controls button{display:inline-grid;place-items:center;min-width:34px!important;min-height:34px!important;width:34px;height:34px;border:0!important;border-radius:50%!important;background:transparent!important;color:#fff!important;box-shadow:none!important;padding:0!important;cursor:pointer}
+.ft-visual-home .ft-home-carousel__controls button:hover{background:rgba(255,255,255,.20)!important;color:#fff!important}
+.ft-visual-home .ft-home-carousel__controls button:focus-visible{outline:2px solid #fff!important;outline-offset:1px}
+.ft-home-carousel__dots{display:flex;gap:0;align-items:center}
+.ft-visual-home .ft-home-carousel__dots .ft-home-carousel__dot{min-width:22px!important;width:22px}
+.ft-home-carousel__dot span{display:block;width:7px;height:7px;background:rgba(255,255,255,.55);border-radius:10px;transition:width .2s}
+.ft-home-carousel__dot.is-active span{width:17px;background:#fff}
+.ft-home-carousel__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:720px){.ft-home-carousel .ft-visual-hero-content{padding-bottom:90px}.ft-home-carousel__controls{right:14px;bottom:32px}}
+@media(prefers-reduced-motion:reduce){.ft-home-carousel__slide,.ft-home-carousel__dot span{transition:none}}
