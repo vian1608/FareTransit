@@ -2,6 +2,9 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { InfoPageShell } from '../components/InfoPageLayout';
+import TravelImage from '../components/TravelImage';
+import { travelImages } from '../data/travelImages';
+import '../styles/TravelVisualCards.css';
 import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../constants/supportContact';
 
 function ContactInfo() {
@@ -39,6 +42,7 @@ function ContactInfo() {
         support={false}
       >
         <div className="contact-modern">
+          <div className="ft-contact-visual"><TravelImage src={travelImages.home.support} alt="Travel planning map and camera" /><div><h2>Plan your trip with real human support</h2><p>Get help with your next journey or an existing reservation.</p></div></div>
           <div className="contact-modern__heading">
             <div>
               <span className="info-eyebrow">Contact FareTransit</span>

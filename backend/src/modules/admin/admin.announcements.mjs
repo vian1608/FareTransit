@@ -3,6 +3,7 @@ import env from '../../config/env.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import {uuid,normalizeManualEmail} from './admin.manual-email-template.mjs';
 import {normalizeAnnouncement,announcementTemplate} from './admin.announcement-template.mjs';
+import {reconcileAnnouncementStatuses} from './admin.announcement-status.mjs';
 import {deliverServiceEmail} from './admin.service-email-history.mjs';
 const router=express.Router();
 const fail=(res,status,message)=>res.status(status).json({success:false,error:{code:'ANNOUNCEMENT',message}});
@@ -34,6 +35,7 @@ router.get('/:id',wrap(async(req,res)=>{
  for(const row of recipients)row.accepted_at=byId.get(row.history_id)||null;
  return res.json({success:true,data:{campaign:c,counts,total:rows.length,filteredTotal:filtered.length,offset:start,submitted,opened,delivered,recipients,preview:announcementTemplate(c).template,providerConfigured:!!env.resendApiKey}});
 }));
+router.post('/:id/reconcile',wrap(async(req,res)=>{const id=idOf(req);await campaign(id);return res.json({success:true,data:await reconcileAnnouncementStatuses(supabase,{campaignId:id})});}));
 router.post('/:id/activate',wrap(async(req,res)=>{const id=idOf(req);if(req.body?.confirm!==true||!Number.isInteger(req.body?.count)||req.body.count<=0)throw Error('Confirm the reviewed recipient count and email content.');if(!env.resendApiKey)return fail(res,503,'Email provider is not configured.');if(process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production')return fail(res,403,'Campaign sending is production only.');if(!check(await supabase.rpc('ft_activate_announcement',{p_id:id,p_count:req.body.count})))return fail(res,409,'Campaign or reviewed recipient count changed.');return res.json({success:true});}));
 router.post('/:id/control',wrap(async(req,res)=>{const id=idOf(req),action=req.body?.action;if(!['paused','queued','cancelled'].includes(action))throw Error('Invalid campaign action.');const allowed=action==='queued'?['paused']:action==='paused'?['queued']:['draft','queued','paused'];const row=check(await supabase.from('announcement_campaigns').update({status:action}).eq('id',id).in('status',allowed).select('id').maybeSingle());if(!row)return fail(res,409,'Campaign state has changed. Refresh history.');return res.json({success:true});}));
 router.post('/:id/process',wrap(async(req,res)=>{const id=idOf(req);if(req.body?.confirm!==true)throw Error('Confirm processing of the approved campaign.');if(!env.resendApiKey||process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production')return fail(res,503,'Campaign delivery unavailable in this environment.');const job=check(await supabase.rpc('ft_claim_announcement_recipient',{p_id:id}));if(!job)return res.json({success:true,data:{processed:false}});const finish=async(status,last_error=null)=>check(await supabase.from('announcement_recipients').update({status,last_error,finished_at:new Date().toISOString()}).eq('id',job.id).eq('status','processing').select('id').maybeSingle());

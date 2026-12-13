@@ -1,0 +1,27 @@
+/* Shared promotional guide cards. Images are illustrative, not inventory. */
+.ft-guide-section{padding:40px 0;background:var(--ft-bg,#f3f4f6);color:var(--ft-ink,#111418)}
+.ft-guide-kicker{color:var(--ft-accent,#2563eb);text-transform:uppercase;letter-spacing:.09em;font-weight:750;font-size:12px;margin:0 0 8px}
+.ft-guide-section h2{color:var(--ft-ink,#111418);font-size:clamp(23px,3vw,31px);margin:0 0 20px}
+.ft-guide-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ft-guide-card{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--ft-border-strong,#d6dbe2);border-radius:15px;background:var(--ft-surface-1,#fff);color:var(--ft-ink,#111418);text-decoration:none}
+.ft-guide-image{aspect-ratio:3/2;overflow:hidden;background:var(--ft-surface-3,#eff1f4)}
+.ft-guide-image img,.ft-vehicle-feature img,.ft-contact-visual img{display:block;width:100%;height:100%;object-fit:cover}
+.ft-guide-image img{transition:transform .3s ease}
+.ft-guide-body{padding:16px;flex:1}
+.ft-guide-body h3{font-size:18px;color:var(--ft-ink,#111418);margin:0 0 8px}
+.ft-guide-body p{font-size:14px;color:var(--ft-ink-2,#464d5a);line-height:1.5;margin:0 0 12px}
+.ft-guide-body span{font-weight:700;color:var(--ft-accent,#2563eb)}
+.ft-guide-card:focus-visible{outline:3px solid var(--ft-focus,#2563eb);outline-offset:3px}
+.car-airport-image{border-radius:10px;margin-bottom:14px;aspect-ratio:16/7}
+.ft-vehicle-feature{position:relative;max-width:900px;margin:20px auto;overflow:hidden;border-radius:15px;background:var(--ft-surface-1,#fff);border:1px solid var(--ft-border,#d6dbe2)}
+.ft-vehicle-feature img{aspect-ratio:3/1;object-position:70% 60%}
+.ft-vehicle-feature p{font-size:12px;color:var(--ft-ink-2,#464d5a);padding:10px 15px;margin:0}
+.ft-contact-visual{display:grid;grid-template-columns:1fr 1fr;align-items:center;overflow:hidden;border-radius:15px;background:var(--ft-surface-1,#fff);border:1px solid var(--ft-border,#d6dbe2);margin:0 0 26px}
+.ft-contact-visual img{aspect-ratio:16/9}
+.ft-contact-visual>div{padding:24px}
+.ft-contact-visual h2{color:var(--ft-ink,#111418);font-size:clamp(20px,3vw,30px);margin:0 0 10px}
+.ft-contact-visual p{color:var(--ft-ink-2,#464d5a);margin:0}
+@media(hover:hover){.ft-guide-card:hover img{transform:scale(1.04)}.ft-guide-card:hover .ft-guide-body span{text-decoration:underline}}
+@media(max-width:900px){.ft-guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ft-guide-section{padding:28px 0}.ft-guide-grid{gap:10px}.ft-guide-body{padding:12px}.ft-guide-body h3{font-size:16px}.ft-contact-visual{grid-template-columns:1fr}.ft-vehicle-feature img{aspect-ratio:16/9}}
+@media(prefers-reduced-motion:reduce){.ft-guide-image img{transition:none}}
