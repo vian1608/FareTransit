@@ -69,7 +69,8 @@ assert.match(assistanceService, /assistance_status:\s*hasSpecialAssistance \? 'R
 assert.match(bookingRoutes, /booking\.service\.assistance-hardening\.mjs/);
 
 // Flex selection is local-first: network sync can warn, but must never clear the passenger choice.
-assert.match(booking, /setTripProtection\(selected\)/);
+assert.match(booking, /setTripProtection\(choice\)/);
+assert.match(booking, /normalizeFlexSelection\(selected\)/);
 assert.match(booking, /setProtectionSyncWarning/);
 assert.match(protectionStep, /aria-checked/);
 assert.doesNotMatch(booking, /setTripProtection\(null\)/);
