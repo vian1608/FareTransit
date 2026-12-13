@@ -50,7 +50,7 @@ export default function SupportCallLayer() {
 
   return createPortal(
     <>
-    {isPublicLiveChatRoute(pathname, window.location.search) && <a className="ft-live-chat-launcher" href="/live-chat.html" target="_blank" rel="noopener noreferrer" aria-label="Open FareTransit live chat in a new tab"><i className="fas fa-comments" aria-hidden="true" /><span>Live Chat</span></a>}
+    {isPublicLiveChatRoute(pathname, window.location.search) && <a className="ft-live-chat-launcher" href="https://tawk.to/chat/6b1e69d8a176bc43c45d082b/1k9ncqts4" target="_blank" rel="noopener noreferrer" aria-label="Open FareTransit live chat in a new tab"><i className="fas fa-comments" aria-hidden="true" /><span>Live Chat</span></a>}
     <SupportCallCTA
       theme="flights"
       mode="sticky"

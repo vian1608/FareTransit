@@ -6,9 +6,6 @@ for(const p of ['/booking','/booking/c_example','/payment','/secure-payment/x','
 assert.equal(isPublicLiveChatRoute('/flights','?token=example'),false);
 const read=p=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const launcher=read('frontend/src/shared/components/SupportCallLayer.js');
-const html=read('frontend/public/live-chat.html');
-assert.match(launcher,/href="\/live-chat\.html" target="_blank" rel="noopener noreferrer"/);
+assert.match(launcher,/href="https:\/\/tawk\.to\/chat\/6b1e69d8a176bc43c45d082b\/1k9ncqts4" target="_blank" rel="noopener noreferrer"/);
 assert.doesNotMatch(launcher,/embed\.tawk\.to/);
-assert.match(html,/https:\/\/embed\.tawk\.to\/6b1e69d8a176bc43c45d082b\/1k9ncqts4/);
-assert.match(html,/name="referrer" content="no-referrer"/);
 console.log('Live chat isolation contract: PASS');
