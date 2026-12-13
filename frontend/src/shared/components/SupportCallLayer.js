@@ -46,6 +46,18 @@ function useBrowserPathname() {
 // One public support launcher; secure and unknown routes retain first-party phone support.
 function UnifiedSupportWidget() {
   const [expanded, setExpanded] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(() => {
+    try { return sessionStorage.getItem('ft-support-greeting-seen') !== '1'; }
+    catch { return true; }
+  });
+  const dismissGreeting = () => {
+    setShowGreeting(false);
+    try { sessionStorage.setItem('ft-support-greeting-seen', '1'); } catch { /* storage optional */ }
+  };
+  const toggleSupport = () => {
+    dismissGreeting();
+    setExpanded(value => !value);
+  };
   const wrapper = useRef(null);
   const trigger = useRef(null);
   useEffect(() => {
@@ -64,6 +76,10 @@ function UnifiedSupportWidget() {
   const close = () => { setExpanded(false); trigger.current?.focus(); };
   return (
     <div className="ft-support-widget" ref={wrapper}>
+      {!expanded && showGreeting && <div className="ft-support-widget__greeting">
+        <button type="button" className="ft-support-widget__greeting-action" onClick={toggleSupport}><span aria-hidden="true">👋</span> Hi! How can we help?</button>
+        <button type="button" className="ft-support-widget__greeting-dismiss" onClick={dismissGreeting} aria-label="Dismiss welcome message"><i className="fas fa-times" aria-hidden="true" /></button>
+      </div>}
       {expanded && <section className="ft-support-widget__panel" id="ft-support-options" aria-labelledby="ft-support-heading">
         <div className="ft-support-widget__header">
           <div><h2 id="ft-support-heading">How can we help?</h2><p>Connect with a travel specialist.</p></div>
@@ -78,8 +94,9 @@ function UnifiedSupportWidget() {
           <span><strong>Call Us</strong><small>{SUPPORT_PHONE_DISPLAY}</small></span><i className="fas fa-chevron-right ft-support-widget__arrow" aria-hidden="true" />
         </a>
       </section>}
-      <button ref={trigger} type="button" className="ft-support-widget__trigger" aria-expanded={expanded} aria-controls={expanded ? 'ft-support-options' : undefined} onClick={() => setExpanded(value => !value)}>
-        <i className={expanded ? 'fas fa-times' : 'fas fa-headset'} aria-hidden="true" /><span>{expanded ? 'Close' : 'Need Help?'}</span>
+      <button ref={trigger} type="button" className="ft-support-widget__trigger" aria-label={expanded ? 'Close support options' : 'Open customer support'} aria-expanded={expanded} aria-controls={expanded ? 'ft-support-options' : undefined} onClick={toggleSupport}>
+        {expanded ? <i className="fas fa-times" aria-hidden="true" /> : <svg aria-hidden="true" viewBox="0 0 48 48" width="34" height="34"><path fill="currentColor" d="M24 5C12.4 5 4 13.2 4 24c0 6.8 3.7 12.7 9.5 16l-1.2 5.1 9.3-3.2c.8.1 1.6.1 2.4.1 11.6 0 20-8.2 20-18S35.6 5 24 5Z"/><path fill="#08a64d" d="M23 31h13c-1.4 3.2-3.6 4.7-6.5 4.7S24.4 34.2 23 31Z"/></svg>}
+        {!expanded && showGreeting && <span className="ft-support-widget__greeting-badge" aria-label="One welcome message">1</span>}
       </button>
     </div>
   );
