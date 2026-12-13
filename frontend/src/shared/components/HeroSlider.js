@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import TravelImage from './TravelImage';
 import MobileServiceSwitcher from './MobileServiceSwitcher';
 import './HeroSlider.css';
 import './HeroSliderMobileOverrides.css';
@@ -22,7 +23,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
   const goPrev = useCallback(() => goTo(current - 1), [current, goTo]);
 
   useEffect(() => {
-    if (count <= 1 || isPaused) return undefined;
+    if (count <= 1 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % count);
     }, ROTATE_MS);
@@ -95,13 +96,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                 aria-hidden={!isCurrent}
               >
                 {bgSrc && (
-                  <img
+                  <TravelImage
                     src={bgSrc}
+                    fallback={item.fallbackImage}
+                    priority={isCurrent}
                     alt={item.alt || ''}
                     className="hero-slider__slide-img"
-                    loading={isCurrent ? 'eager' : 'lazy'}
-                    fetchPriority={isCurrent ? 'high' : 'auto'}
-                    decoding="async"
                   />
                 )}
                 <div className="hero-slider__slide-bg hero-slider__slide-bg--overlay" />

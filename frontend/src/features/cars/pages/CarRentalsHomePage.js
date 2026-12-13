@@ -2,6 +2,9 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import MobileServiceSwitcher from '../../../shared/components/MobileServiceSwitcher';
+import { travelImages } from '../../../shared/data/travelImages';
+import TravelImage from '../../../shared/components/TravelImage';
+import '../../../shared/styles/TravelVisualCards.css';
 import { SUPPORT_PHONE_HREF, SUPPORT_PHONE_DISPLAY } from '../../../shared/constants/supportContact';
 import './CarRentalsHomePage.css';
 import './CarRentalBrandLogos.css';
@@ -160,7 +163,7 @@ function CarRentalsHomePage() {
       </Helmet>
 
       <main>
-        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title">
+        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title" style={{ '--car-hero-image': `url("${travelImages.cars.hero}")`, '--car-hero-mobile-image': `url("${travelImages.cars.mobileHero}")`, '--car-hero-fallback': `url("${travelImages.cars.fallback}")` }}>
           <div className="car-ppc-hero__overlay" aria-hidden="true" />
           <div className="container car-ppc-hero__content">
             <MobileServiceSwitcher active="cars" />
@@ -231,6 +234,7 @@ function CarRentalsHomePage() {
             <div className="car-how-grid">
               {AIRPORT_GUIDES.map((airport) => (
                 <Link className="car-how-card car-airport-guide-card" to={`/car-rental/airport/${airport.slug}`} key={airport.code}>
+                  <div className="ft-guide-image car-airport-image"><TravelImage src={travelImages.cars.card} fallback={travelImages.cars.fallback} /></div>
                   <div className="car-how-card__icon"><i className="fas fa-plane-arrival" aria-hidden="true" /></div>
                   <h3>{airport.code} Car Rental</h3>
                   <p>{airport.city} airport rental planning and booking assistance.</p>
@@ -291,6 +295,7 @@ function CarRentalsHomePage() {
               Ask about the vehicle category that best fits your passengers, luggage, destination, and travel plans.
             </p>
 
+            <div className="ft-vehicle-feature"><TravelImage src={travelImages.cars.hero} fallback={travelImages.cars.fallback} /><p>Vehicle imagery is illustrative; actual models depend on supplier availability.</p></div>
             <div className="car-vehicle-grid">
               {VEHICLE_TYPES.map((vehicle) => (
                 <div className="car-vehicle-card" key={vehicle.label}>

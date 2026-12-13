@@ -1,3 +1,5 @@
+import { travelImages } from './travelImages.js';
+
 const heroImage = (filename) => `${process.env.PUBLIC_URL}/images/hero/${filename}`;
 
 export const heroOfferTag = {
@@ -10,7 +12,8 @@ export const flightHeroSlides = [
   {
     id: 'flight-intro',
     type: 'content',
-    backgroundImage: heroImage('flight-slide.jpg'),
+    backgroundImage: travelImages.flights.hero,
+    fallbackImage: travelImages.flights.fallback,
     eyebrow: 'FareTransit - Flight Booking Assistance',
     title: 'Simple Flight Booking With Real Human Support',
     lead:
@@ -43,7 +46,7 @@ export const flightHeroSlides = [
     id: 'flight-travelers',
     type: 'content',
     backgroundImage: heroImage('flight-travelers.jpg'),
-    alt: 'Travelers satisfied with their journey',
+    alt: 'Travel planning map and camera',
     eyebrow: 'FareTransit - Flight Booking Assistance',
     title: 'Trusted Flight Support For Families & Independent Travelers',
     lead:
