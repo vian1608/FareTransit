@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import passengerAuthorizationService from './passenger-authorization.service.mjs';
 import logger from '../../config/logger.mjs';
 
@@ -86,6 +87,7 @@ export const passengerAuthorizationController = {
         }
       }
 
+      if (clientIp && !isIP(clientIp)) clientIp = null;
       const userAgent = req.headers['user-agent'] || 'Browser Client';
 
       const result = await passengerAuthorizationService.acceptAuthorization({
