@@ -66,3 +66,15 @@
 .footer .footer-brand h3 { margin: 0; }
 .footer .footer-brand p { max-width: 80ch; }
 @media(max-width:640px) { .footer .footer-brand { border-top: 0; display: block; padding: .75rem 0; } .footer .footer-brand h3 { margin-bottom: .35rem; } }
+
+/* Keep admin shell geometry in the base stylesheet, as well as the shared shell override. */
+.footer--admin > .container {
+  width: 100%;
+  max-width: 1540px;
+  padding-left: 22px;
+  padding-right: 22px;
+}
+.footer .footer-contact li { display: flex; align-items: baseline; gap: .6rem; }
+.footer .footer-contact li > i { flex: 0 0 1rem; color: var(--footer-accent); text-align: center; font-size: .85rem; }
+.footer .footer-contact li > :is(a,address) { min-width: 0; overflow-wrap: anywhere; }
+@media(max-width:640px) { .footer--admin > .container { padding-left:16px; padding-right:16px; } }

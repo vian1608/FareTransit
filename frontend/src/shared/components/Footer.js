@@ -95,11 +95,11 @@ function Footer() {
             </ul>
           </FooterSection>
 
-          <FooterSection title="Contact Us">
+          <FooterSection title="Contact Us" className="footer-contact">
             <ul>
-              <li><a href="mailto:support@faretransit.com">support@faretransit.com</a></li>
-              <li><a href={SUPPORT_PHONE_HREF}>{SUPPORT_PHONE_DISPLAY}</a></li>
-              <li><address>1309 Coffeen Avenue<br />STE 1200, Sheridan, WY 82801</address></li>
+              <li><i className="fas fa-envelope" aria-hidden="true" /><a href="mailto:support@faretransit.com">support@faretransit.com</a></li>
+              <li><i className="fas fa-phone-alt" aria-hidden="true" /><a href={SUPPORT_PHONE_HREF}>{SUPPORT_PHONE_DISPLAY}</a></li>
+              <li><i className="fas fa-map-marker-alt" aria-hidden="true" /><address>1309 Coffeen Avenue<br />STE 1200, Sheridan, WY 82801</address></li>
             </ul>
           </FooterSection>
         </div>
