@@ -306,6 +306,25 @@ export default function AdminBookingManagementPanel() {
   }, [code, hydrate]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!code || !booking?.id) return undefined;
+    const awaiting = ['AWAITING_PASSENGER','AWAITING_AUTHORIZATION','PENDING','SENT'].includes(normalizeStatus(booking.authorization_status || booking.authorization?.status));
+    if (!awaiting) return undefined;
+    let stopped=false, inFlight=false;
+    const poll=async () => {
+      if (stopped || inFlight || document.hidden || saveLock.current) return;
+      inFlight=true;
+      try {
+        const next=unwrapBooking(await withTimeout(adminAPI.getBookingById(code),15000,'Authorization status'));
+        if (!stopped && next?.id === booking.id && !saveLock.current) {
+          setBooking(previous => previous?.id === next.id ? {...previous,authorization_status:next.authorization_status,authorization:next.authorization,authorized_at:next.authorized_at,booking_revision:next.booking_revision} : previous);
+        }
+      } catch { /* keep the last verified status */ }
+      finally { inFlight=false; }
+    };
+    const timer=window.setInterval(poll,5000);
+    return () => {stopped=true;window.clearInterval(timer);};
+  }, [code,booking?.id,booking?.authorization_status,booking?.authorization?.status]);
 
   const saveAndRefresh = async (section, factory, successMessage) => {
     if (!booking?.id || saveLock.current) return null;
@@ -810,7 +829,20 @@ export default function AdminBookingManagementPanel() {
             ].map(([type, title]) => {
               const info = emailInfo[type];
               const key = `email-${type}`;
-              return <div className="abm-email-card" key={type}><div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${normalizeStatus(info.status).toLowerCase()}`}>{normalizeStatus(info.status)}</span></div><small>{info.recipient || booking.email || 'No recipient'}</small><small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>{info.error && <small className="abm-inline-error">{info.error}</small>}<div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({ open: true, type })}>Preview</button><button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key] ? 'Sending…' : (emailWasSent(info.status) ? 'Resend' : 'Send')}</button></div></div>;
+              const consentStatus=normalizeStatus(booking.authorization_status || booking.authorization?.status || 'NOT_CREATED');
+              const isAuthorized=type==='authorization' && consentStatus==='AUTHORIZED';
+              const shownStatus=type==='authorization' ? consentStatus : normalizeStatus(info.status);
+              const acceptedAt=booking.authorization?.authorizedAt || booking.authorized_at;
+              return <div className="abm-email-card" key={type}>
+                <div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${shownStatus.toLowerCase()}`}>{shownStatus.replaceAll('_',' ')}</span></div>
+                {type==='authorization' && <small>Email: {normalizeStatus(info.status)}</small>}
+                <small>{info.recipient || booking.email || 'No recipient'}</small>
+                <small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>
+                {isAuthorized && <small>{acceptedAt ? `Authorized: ${new Date(acceptedAt).toLocaleString()}` : 'Consent recorded'} · Revision {booking.booking_revision || booking.authorization?.revision || 1}</small>}
+                {info.error && <small className="abm-inline-error">{info.error}</small>}
+                <div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({open:true,type})}>Preview</button>
+                {isAuthorized ? <button className="abm-button" type="button" disabled={busy.pdf} onClick={downloadAuthorizationPdf}>View Evidence</button> : <button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key]?'Sending…':(emailWasSent(info.status)?'Resend':'Send')}</button>}</div>
+              </div>;
             })}
           </div>
           <div className="abm-toolbar"><button className="abm-button abm-button--secondary" type="button" onClick={downloadAuthorizationPdf} disabled={busy.pdf}>{busy.pdf ? 'Generating PDF…' : 'Download Authorization Evidence PDF'}</button></div>

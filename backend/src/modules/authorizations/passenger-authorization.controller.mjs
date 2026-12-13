@@ -106,6 +106,12 @@ export const passengerAuthorizationController = {
       if (error.message === 'AUTHORIZATION_BOOKING_STATE_UNAVAILABLE') {
         return res.status(503).json({ success: false, error: { code: 'AUTHORIZATION_STATE_UNAVAILABLE', message: 'We could not verify the current reservation state. Please try again shortly.' } });
       }
+      if (error.message === 'AUTHORIZATION_REVOKED' || error.message === 'AUTHORIZATION_DECLINED') {
+        return res.status(409).json({ success: false, error: { code: error.message, message: 'This authorization request can no longer be used.' } });
+      }
+      if (error.message === 'AUTHORIZATION_NOT_FOUND') {
+        return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Authorization link was not found.' } });
+      }
       if (error.message.includes('ALREADY')) {
         return res.status(400).json({
           success: false,

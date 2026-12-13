@@ -1,5 +1,5 @@
 import { passengerManifest } from '../../../shared/utils/passengerManifest';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../../../shared/constants/supportContact';
@@ -15,6 +15,19 @@ function PassengerAuthorizationPage() {
   const [checkboxAccepted, setCheckboxAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [authorizedSuccess, setAuthorizedSuccess] = useState(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const submitLock = useRef(false);
+  const checkStatus = async () => {
+    const res = await fetch(`/api/authorizations/${encodeURIComponent(token)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      const err = new Error(data.error?.message || 'Unable to verify authorization.');
+      err.code = data.error?.code;
+      throw err;
+    }
+    setAuthData(data.authorization);
+    return data.authorization;
+  };
 
   useEffect(() => {
     async function fetchAuth() {
@@ -45,7 +58,8 @@ function PassengerAuthorizationPage() {
   }, [token]);
 
   const handleAuthorize = async () => {
-    if (!checkboxAccepted || !authData) return;
+    if (!checkboxAccepted || !authData || submitLock.current) return;
+    submitLock.current = true;
 
     const rawLast4 = String(authData.cardLast4 || '').replace(/\D/g, '');
     const validLast4 = /^\d{4}$/.test(rawLast4) ? rawLast4 : null;
@@ -58,6 +72,8 @@ function PassengerAuthorizationPage() {
     try {
       setSubmitting(true);
       setError(null);
+      setErrorCode(null);
+      setSubmissionUncertain(false);
 
       const res = await fetch('/api/authorizations/accept', {
         method: 'POST',
@@ -70,13 +86,30 @@ function PassengerAuthorizationPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error?.message || 'Authorization submission failed.');
+        const requestError = new Error(data.error?.message || 'Authorization submission failed.');
+        requestError.code = data.error?.code;
+        throw requestError;
       }
 
       setAuthorizedSuccess(true);
     } catch (err) {
-      setError(err.message);
+      // A lost HTTP response does not mean that consent failed. Read the current revision before offering another submission.
+      try {
+        const latest = await checkStatus();
+        if (['ACCEPTED','AUTHORIZED'].includes(String(latest.status).toUpperCase()) && !latest.reconciliationPending) {
+          setError(null);
+          setAuthorizedSuccess(true);
+        } else {
+          setSubmissionUncertain(true);
+        }
+      } catch (verificationError) {
+        if (['AUTHORIZATION_SUPERSEDED','EXPIRED','NOT_FOUND','AUTHORIZATION_REVOKED','AUTHORIZATION_DECLINED'].includes(verificationError.code)) {
+          setErrorCode(verificationError.code);
+          setError(verificationError.message);
+        } else setSubmissionUncertain(true);
+      }
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
@@ -92,6 +125,29 @@ function PassengerAuthorizationPage() {
         </div>
       </div>
     );
+  }
+
+  if (submissionUncertain || authData?.reconciliationPending) {
+    return <div className="auth-page-container"><div className="auth-card-shell" role="status" style={{textAlign:'center',padding:'2rem'}}>
+      <h2>Checking your authorization</h2><p>We could not confirm the final status. Your consent may already have been recorded. Please verify before submitting again.</p>
+      <button className="auth-primary-btn" type="button" disabled={submitting} onClick={async () => {
+        setSubmitting(true);
+        try {
+          const latest=await checkStatus();
+          if (latest.reconciliationPending) {
+            // Reconcile an already-recorded consent through the idempotent backend, never generate a fresh consent.
+            const res=await fetch('/api/authorizations/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,acceptedText:'Verify previously recorded authorization'})});
+            const result=await res.json();
+            if (!res.ok || !result.success) return;
+            await checkStatus();
+            setAuthorizedSuccess(true);
+          }
+          setSubmissionUncertain(false); setError(null);
+        } catch (err) { setErrorCode(err.code); if (['AUTHORIZATION_SUPERSEDED','EXPIRED','NOT_FOUND','AUTHORIZATION_REVOKED','AUTHORIZATION_DECLINED'].includes(err.code)) {setError(err.message);setSubmissionUncertain(false);setAuthData(null);} }
+        finally {setSubmitting(false);}
+      }}>{submitting?'Checking…':'Check authorization status'}</button>
+      <Link to="/contact" className="auth-btn-secondary">Contact Support</Link>
+    </div></div>;
   }
 
   if (error || !authData) {
@@ -145,7 +201,7 @@ function PassengerAuthorizationPage() {
             Reservation Authorized Successfully!
           </h2>
           <p style={{ color: '#5f4a53', fontSize: '1.05rem', lineHeight: '1.6', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
-            Thank you for confirming your itinerary. Our travel specialists have received your authorization and are securing your airline tickets.
+            Thank you for confirming your itinerary. Our travel specialists have received your authorization and will review your reservation. Authorization does not mean payment or ticket issuance is complete.
           </p>
 
           <div style={{ background: '#fffaf0', border: '2px dashed #e2b84d', borderRadius: '12px', padding: '1.25rem', display: 'inline-block', minWidth: '280px', marginBottom: '1.75rem' }}>

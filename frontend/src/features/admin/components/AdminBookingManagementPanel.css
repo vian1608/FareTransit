@@ -618,3 +618,5 @@
   .abm-split-row > .abm-button--danger { justify-self: end; }
 }
 .abm-split-reference { min-width: 0; }
+
+.abm-email-status--authorized{background:#dcfce7!important;color:#166534!important}.abm-email-status--awaiting_passenger,.abm-email-status--awaiting_authorization,.abm-email-status--reauthorization_required{background:#fef3c7!important;color:#92400e!important}
