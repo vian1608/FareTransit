@@ -23,7 +23,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
   const goPrev = useCallback(() => goTo(current - 1), [current, goTo]);
 
   useEffect(() => {
-    if (count <= 1 || isPaused) return undefined;
+    if (count <= 1 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % count);
     }, ROTATE_MS);

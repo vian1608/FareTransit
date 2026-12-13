@@ -91,6 +91,7 @@ export default function TravelHomePage() {
           </div>
         </section>
         <section className="ft-visual-support" aria-labelledby="travel-support-title">
+          <div className="ft-visual-support-image"><TravelImage src={travelImages.home.support} /></div>
           <div><p className="ft-visual-kicker">Need a person?</p><h2 id="travel-support-title">Talk with FareTransit travel support</h2>
             <p>If your itinerary is complicated or you want help with the next step, call our reservation team.</p></div>
           <a className="ft-visual-button" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
