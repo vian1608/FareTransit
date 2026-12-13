@@ -16,13 +16,13 @@ import PassengerDetailsStep from '../steps/PassengerDetailsStep';
 import ContactAssistanceStep from '../steps/ContactAssistanceStep';
 import TripProtectionStep from '../steps/TripProtectionStep';
 import PaymentBillingStep from '../steps/PaymentBillingStep';
+import { promoPrice, normalizeFlexSelection, paymentBackStep } from '../steps/optionalFlexAssist.mjs';
 import './BookingPage.css';
 import './BookingPageV3.css';
 import './BookingPageV3Fixes.css';
 
 const DRAFT_KEY = 'fareTransitBookingDraftV3';
 const FLEX_SELECTION_KEY = 'fareTransitFlexAssistSelected';
-const FLEX_RATE = 0.10;
 
 const SUFFIX_OPTIONS = ['', 'Jr', 'Sr', 'I', 'II', 'III', 'IV', 'V'];
 const LOYALTY_PROGRAMS = [
@@ -137,19 +137,23 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     || readSessionJson('returnFlight', null)
     || readSessionJson('selectedReturnFlight', null);
   const initialSearchParams = initialJourneyPayload?.searchParams || readSessionJson('searchParams', {});
+  const checkoutToken = sessionStorage.getItem('checkoutSessionToken') || null;
   const savedDraft = readSessionJson(DRAFT_KEY, null);
-  const canRestoreDraft = savedDraft?.flightFingerprint && savedDraft.flightFingerprint === flightFingerprint(selectedFlight);
+  const canRestoreDraft = Boolean(savedDraft?.flightFingerprint && savedDraft.flightFingerprint === flightFingerprint(selectedFlight)
+    && (savedDraft.checkoutToken === undefined || savedDraft.checkoutToken === checkoutToken));
+  const protectionQueueRef = useRef(Promise.resolve());
+  const protectionRevisionRef = useRef(0);
 
   const initialFlexSelection = (() => {
     const payloadSelection = initialJourneyPayload?.addons?.flexAssist?.selected;
     if (typeof payloadSelection === 'boolean') return payloadSelection;
-    const stored = readSessionJson(FLEX_SELECTION_KEY, null);
-    return typeof stored === 'boolean' ? stored : null;
+    return false;
   })();
 
   const [flight, setFlight] = useState(selectedFlight);
   const [returnFlight, setReturnFlight] = useState(selectedReturnFlight);
   const [currentStep, setCurrentStep] = useState(canRestoreDraft ? Math.min(4, Math.max(1, Number(savedDraft.currentStep) || 1)) : 1);
+  const [paymentPreviousStep, setPaymentPreviousStep] = useState(canRestoreDraft ? paymentBackStep(savedDraft.paymentPreviousStep) : 2);
   const [passengersList, setPassengersList] = useState(
     canRestoreDraft && Array.isArray(savedDraft.passengersList) && savedDraft.passengersList.length
       ? savedDraft.passengersList.map(normalizePassengerDraft)
@@ -164,7 +168,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     notes: '',
   });
   const [tripProtection, setTripProtection] = useState(
-    canRestoreDraft && typeof savedDraft.tripProtection === 'boolean' ? savedDraft.tripProtection : initialFlexSelection
+    normalizeFlexSelection(canRestoreDraft && typeof savedDraft.tripProtection === 'boolean' ? savedDraft.tripProtection : initialFlexSelection)
   );
   const [protectionSyncPending, setProtectionSyncPending] = useState(false);
   const [protectionSyncWarning, setProtectionSyncWarning] = useState('');
@@ -203,7 +207,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     };
   }, [flight, returnFlight, passengersList.length]);
 
-  const flexAmount = Number((Number(pricing.total || 0) * FLEX_RATE).toFixed(2));
+  const flexAmount = promoPrice(pricing.total);
   const reservationTotal = Number((Number(pricing.total || 0) + (tripProtection === true ? flexAmount : 0)).toFixed(2));
 
   useEffect(() => {
@@ -214,7 +218,9 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     if (!flight) return;
     const draft = {
       flightFingerprint: flightFingerprint(flight),
+      checkoutToken,
       currentStep,
+      paymentPreviousStep,
       passengersList,
       primaryContact,
       contactSameAsTraveller,
@@ -232,7 +238,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       contactInfo: primaryContact,
       currentStep: ['travellers', 'contact', 'protection', 'payment'][currentStep - 1],
     }).catch(() => {});
-  }, [currentStep, passengersList, primaryContact, contactSameAsTraveller, specialRequests, tripProtection, billing, flight, returnFlight]);
+  }, [checkoutToken, currentStep, paymentPreviousStep, passengersList, primaryContact, contactSameAsTraveller, specialRequests, tripProtection, billing, flight, returnFlight]);
 
   useEffect(() => {
     if (!contactSameAsTraveller || !passengersList[0]) return;
@@ -245,16 +251,16 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
 
   useEffect(() => {
     const handleBookingBack = (event) => {
-      if (currentStep <= 1) return;
+      if (currentStep <= 1 || processing) return;
       event.preventDefault();
       setError('');
       setCardError('');
-      setCurrentStep((step) => Math.max(1, step - 1));
+      setCurrentStep((step) => step === 4 ? paymentBackStep(paymentPreviousStep) : Math.max(1, step - 1));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('faretransit-booking-back', handleBookingBack);
     return () => window.removeEventListener('faretransit-booking-back', handleBookingBack);
-  }, [currentStep]);
+  }, [currentStep, paymentPreviousStep, processing]);
 
   const updatePassenger = (index, field, value) => {
     let nextValue = value;
@@ -321,14 +327,6 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     return true;
   };
 
-  const validateProtection = () => {
-    if (typeof tripProtection !== 'boolean') {
-      setError('Please select Yes or No for FareTransit Flex Assist before continuing.');
-      return false;
-    }
-    return true;
-  };
-
   const validatePayment = () => {
     const nextErrors = {};
     if (!billing.cardholderName.trim()) nextErrors.cardholderName = 'Enter the name shown on the card.';
@@ -355,46 +353,48 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
   };
 
   const selectProtection = (selected) => {
+    if (processing) return;
+    const choice = normalizeFlexSelection(selected);
     setError('');
-    setTripProtection(selected);
+    setTripProtection(choice);
+    setTermsAccepted(false);
     setProtectionSyncWarning('');
-    sessionStorage.setItem(FLEX_SELECTION_KEY, JSON.stringify(selected));
+    sessionStorage.setItem(FLEX_SELECTION_KEY, JSON.stringify(choice));
 
-    const checkoutToken = sessionStorage.getItem('checkoutSessionToken');
     if (!checkoutToken) return;
-
+    const revision = ++protectionRevisionRef.current;
     setProtectionSyncPending(true);
-    (async () => {
+    protectionQueueRef.current = protectionQueueRef.current.catch(() => {}).then(async () => {
+      // Serialize changes; obsolete queued choices must never overwrite the latest opt-in.
+      if (revision !== protectionRevisionRef.current) return;
       try {
         const latest = await journeySessionAPI.getCheckout(checkoutToken);
+        if (revision !== protectionRevisionRef.current) return;
         const latestPayload = latest?.data?.payload || initialJourneyPayload || {};
-        const nextPayload = {
+        await journeySessionAPI.updateCheckout(checkoutToken, { payload: {
           ...latestPayload,
           addons: {
             ...(latestPayload.addons || {}),
-            flexAssist: {
-              ...(latestPayload.addons?.flexAssist || {}),
-              selected,
-            },
+            flexAssist: { ...(latestPayload.addons?.flexAssist || {}), selected: choice },
           },
-        };
-        await journeySessionAPI.updateCheckout(checkoutToken, { payload: nextPayload });
+        } });
       } catch {
-        setProtectionSyncWarning('Your choice is saved on this page and will be synchronized again when you complete the reservation.');
+        if (revision === protectionRevisionRef.current) setProtectionSyncWarning('Your choice is saved on this page and will be synchronized again when you complete the reservation.');
       } finally {
-        setProtectionSyncPending(false);
+        if (revision === protectionRevisionRef.current) setProtectionSyncPending(false);
       }
-    })();
+    });
   };
 
   const goToStep = (step) => {
+    if (processing) return;
     setError('');
     setCardError('');
     if (step > currentStep) {
       if (step >= 2 && !validateTravellers()) return;
       if (step >= 3 && !validateContact()) return;
-      if (step >= 4 && !validateProtection()) return;
     }
+    if (step === 4 && currentStep !== 4) setPaymentPreviousStep(paymentBackStep(currentStep));
     setCurrentStep(step);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -402,10 +402,12 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
   const submitReservation = async () => {
     setError('');
     setCardError('');
-    if (!validateTravellers() || !validateContact() || !validateProtection() || !validatePayment()) return;
+    if (processing || !validateTravellers() || !validateContact() || !validatePayment()) return;
 
     setProcessing(true);
     try {
+      // Drain draft synchronization before the final request. Backend rebuilds the quote from the final Boolean choice.
+      await protectionQueueRef.current;
       const card = paymentCardRef.current.getMaskedMetadata();
       const cardExpDate = card.expMonth && card.expYear
         ? `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`
@@ -428,6 +430,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
 
       const response = await bookingAPI.create({
         idempotency_key: idempotencyKeyRef.current,
+        ...(checkoutToken ? { checkoutSessionToken: checkoutToken } : {}),
         customerName,
         email: primaryContact.email,
         phone: primaryContact.phone,
@@ -518,7 +521,8 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
   const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '-');
   const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '-');
   const finalDestination = returnFlight ? origin : destination;
-  const stepLabels = ['Traveller Details', 'Contact & Assistance', 'Trip Protection', 'Payment'];
+  const stepLabels = [{ step: 1, label: 'Traveller Details' }, { step: 2, label: 'Contact & Assistance' }, { step: 4, label: 'Payment' }];
+  const visibleStep = currentStep === 3 ? 2 : currentStep;
 
   return (
     <div className="booking-page booking-page-v3">
@@ -527,22 +531,21 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       <div className="booking-itinerary-top-panel booking-v3-nav-panel">
         <div className="booking-itinerary-top-panel__inner booking-v3-nav-inner">
           <div className="booking-stepper-v3" aria-label="Booking progress">
-            {stepLabels.map((label, index) => {
-              const step = index + 1;
-              const state = currentStep === step ? 'active' : currentStep > step ? 'complete' : 'upcoming';
+            {stepLabels.map(({ step, label }, index) => {
+              const state = visibleStep === step ? 'active' : visibleStep > step ? 'complete' : 'upcoming';
               return (
                 <React.Fragment key={label}>
                   <button
                     type="button"
                     className={`booking-step-v3 booking-step-v3--${state}`}
                     onClick={() => step < currentStep && goToStep(step)}
-                    disabled={step > currentStep}
-                    aria-current={currentStep === step ? 'step' : undefined}
+                    disabled={processing || step > currentStep}
+                    aria-current={visibleStep === step ? 'step' : undefined}
                   >
-                    <span className="booking-step-v3__dot">{currentStep > step ? '✓' : step}</span>
+                    <span className="booking-step-v3__dot">{visibleStep > step ? '✓' : index + 1}</span>
                     <span className="booking-step-v3__label">{label}</span>
                   </button>
-                  {step < 4 && <span className={`booking-step-v3__line${currentStep > step ? ' is-complete' : ''}`} />}
+                  {index < stepLabels.length - 1 && <span className={`booking-step-v3__line${visibleStep > step ? ' is-complete' : ''}`} />}
                 </React.Fragment>
               );
             })}
@@ -583,7 +586,10 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
               specialRequests={specialRequests}
               setSpecialRequests={setSpecialRequests}
               onBack={() => goToStep(1)}
-              onContinue={() => goToStep(3)}
+              tripProtection={tripProtection}
+              flexAmount={flexAmount}
+              onExploreProtection={() => goToStep(3)}
+              onContinue={() => goToStep(4)}
             />
           )}
 
@@ -620,7 +626,9 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
               termsAccepted={termsAccepted}
               setTermsAccepted={setTermsAccepted}
               processing={processing}
-              onBack={() => goToStep(3)}
+              onSelectProtection={selectProtection}
+              protectionSyncWarning={protectionSyncWarning}
+              onBack={() => goToStep(paymentBackStep(paymentPreviousStep))}
             />
           )}
         </form>
