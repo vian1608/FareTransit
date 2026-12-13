@@ -14,4 +14,7 @@ assert.match(css,/--footer-text: var\(--ft-ink-2/);
 assert.match(css,/\.footer \.footer-section--open \.footer-section__body/);
 assert.match(theme,/button\.ft-support-widget__trigger\) \{ border-radius: 50% !important/);
 assert.match(theme, /button:not\(\[role=radio\]\):not\(\[role=switch\]\):not\(\.ft-support-widget__trigger\)/);
+assert.ok(footer.indexOf('title="Popular Travel"') < footer.indexOf('className="footer-content"'));
+assert.ok(footer.indexOf('title="Contact Us"') < footer.indexOf('className="footer-section footer-brand"'));
+assert.ok(footer.indexOf('className="footer-section footer-brand"') < footer.indexOf('className="footer-bottom"'));
 console.log('Shared compact footer contract: PASS');

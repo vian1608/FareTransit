@@ -34,12 +34,39 @@ function Footer() {
   return (
     <footer className={`footer${isAdminRoute ? ' footer--admin' : ''}${isHotelRoute ? ' footer--hotels' : ''}${isCarRoute ? ' footer--cars' : ''}`}>
       <div className="container">
-        <div className="footer-content">
-          <div className="footer-section footer-brand">
-            <h3>FareTransit LLC</h3>
-            <p>Travel search and reservation assistance for flights, hotels and car rentals, with real human support.</p>
+        <FooterSection title="Popular Travel" className="footer-popular">
+          <div className="footer-popular__grid">
+            <div className="footer-popular__group">
+              <h5>Flights</h5>
+              <ul>
+                <li><Link to="/flight-nyc-to-mia">New York to Miami Flights</Link></li>
+                <li><Link to="/flight-lax-to-jfk">Los Angeles to New York Flights</Link></li>
+                <li><Link to="/routes/flight-nyc-to-lon">New York to London Flights</Link></li>
+                <li><Link to="/routes/flight-lax-to-tokyo">Los Angeles to Tokyo Flights</Link></li>
+              </ul>
+            </div>
+            <div className="footer-popular__group">
+              <h5>Hotels & trains</h5>
+              <ul>
+                <li><Link to="/train-nyc-to-dc">New York to Washington Train</Link></li>
+                <li><Link to="/train-boston-to-nyc">Boston to New York Train</Link></li>
+                <li><Link to="/hotels/miami">Hotels in Miami</Link></li>
+                <li><Link to="/hotels/new-york">Hotels in New York City</Link></li>
+              </ul>
+            </div>
+            <div className="footer-popular__group">
+              <h5>Car rentals</h5>
+              <ul>
+                <li><Link to="/car-rentals/miami">Car Rentals in Miami</Link></li>
+                <li><Link to="/car-rental/airport/dfw">Car Rentals at DFW</Link></li>
+                <li><Link to="/car-rental/airport/jfk">Car Rentals at JFK</Link></li>
+                <li><Link to="/car-rental/airport/mco">Car Rentals at MCO</Link></li>
+              </ul>
+            </div>
           </div>
+        </FooterSection>
 
+        <div className="footer-content">
           <FooterSection title="Explore">
             <ul>
               <li><Link to="/flights">Flights</Link></li>
@@ -77,37 +104,10 @@ function Footer() {
           </FooterSection>
         </div>
 
-        <FooterSection title="Popular Travel" className="footer-popular">
-          <div className="footer-popular__grid">
-            <div className="footer-popular__group">
-              <h5>Flights</h5>
-              <ul>
-                <li><Link to="/flight-nyc-to-mia">New York to Miami Flights</Link></li>
-                <li><Link to="/flight-lax-to-jfk">Los Angeles to New York Flights</Link></li>
-                <li><Link to="/routes/flight-nyc-to-lon">New York to London Flights</Link></li>
-                <li><Link to="/routes/flight-lax-to-tokyo">Los Angeles to Tokyo Flights</Link></li>
-              </ul>
-            </div>
-            <div className="footer-popular__group">
-              <h5>Hotels & trains</h5>
-              <ul>
-                <li><Link to="/train-nyc-to-dc">New York to Washington Train</Link></li>
-                <li><Link to="/train-boston-to-nyc">Boston to New York Train</Link></li>
-                <li><Link to="/hotels/miami">Hotels in Miami</Link></li>
-                <li><Link to="/hotels/new-york">Hotels in New York City</Link></li>
-              </ul>
-            </div>
-            <div className="footer-popular__group">
-              <h5>Car rentals</h5>
-              <ul>
-                <li><Link to="/car-rentals/miami">Car Rentals in Miami</Link></li>
-                <li><Link to="/car-rental/airport/dfw">Car Rentals at DFW</Link></li>
-                <li><Link to="/car-rental/airport/jfk">Car Rentals at JFK</Link></li>
-                <li><Link to="/car-rental/airport/mco">Car Rentals at MCO</Link></li>
-              </ul>
-            </div>
-          </div>
-        </FooterSection>
+        <div className="footer-section footer-brand">
+          <h3>FareTransit LLC</h3>
+          <p>Travel search and reservation assistance for flights, hotels and car rentals, with real human support.</p>
+        </div>
 
         <div className="footer-bottom">
           <p>&copy; 2026 FareTransit LLC. All rights reserved.</p>
