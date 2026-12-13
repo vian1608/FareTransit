@@ -29,7 +29,7 @@ const POPULAR_LINKS = [
 
 export default function TravelHomePage() {
   return (
-    <div className="ft-visual-home">
+    <div className="travel-home-page ft-visual-home">
       <div className="ft-visual-wrap">
         <section className="ft-visual-hero" aria-labelledby="travel-home-title">
           <TravelImage src={travelImages.home.hero} fallback={travelImages.flights.fallback} priority className="ft-visual-hero-photo" />

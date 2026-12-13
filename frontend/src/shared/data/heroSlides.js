@@ -1,4 +1,4 @@
-import { travelImages } from './travelImages';
+import { travelImages } from './travelImages.js';
 
 const heroImage = (filename) => `${process.env.PUBLIC_URL}/images/hero/${filename}`;
 

@@ -6,7 +6,7 @@ const remote = (id, width = 1800, quality = 80) =>
 export const travelImages = {
   home: { hero: local('hero/flight-aircraft.jpg'), support: local('hero/flight-travelers.jpg') },
   flights: {
-    hero: local('hero/flight-aircraft.jpg'),
+    hero: local('hero/flight-slide.jpg'),
     card: local('hero/flight-aircraft.jpg'),
     fallback: local('hero/flight-aircraft.jpg'),
   },

@@ -7,7 +7,7 @@
 .ft-visual-hero-content{padding:clamp(24px,5vw,64px);max-width:790px}
 .ft-visual-home .ft-visual-kicker{color:var(--ft-accent,#2563eb);font-size:12px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;margin:0 0 10px}
 .ft-visual-home .ft-visual-hero .ft-visual-kicker{color:#b9dcff!important}
-.ft-visual-home .ft-visual-hero h1{font:750 clamp(32px,4.2vw,54px)/1.1 var(--ft-display,inherit);letter-spacing:-.035em;color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important;margin:0 0 16px;max-width:730px}
+.ft-visual-home .ft-visual-hero h1{font-family:var(--ft-display,system-ui);font-size:clamp(32px,4.2vw,54px);font-weight:750;line-height:1.1;letter-spacing:-.035em;color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important;margin:0 0 16px;max-width:730px}
 .ft-visual-home .ft-visual-hero p:not(.ft-visual-kicker){color:#edf4ff!important;font-size:17px;line-height:1.6;max-width:590px;margin:0}
 .ft-visual-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:25px}
 .ft-visual-home .ft-visual-button{display:inline-flex;justify-content:center;align-items:center;gap:10px;background:#1d4ed8;color:#fff!important;-webkit-text-fill-color:#fff!important;min-height:48px;padding:12px 20px;border:1px solid transparent;border-radius:10px;text-decoration:none;font-weight:700;white-space:nowrap}
