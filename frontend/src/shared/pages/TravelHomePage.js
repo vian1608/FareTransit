@@ -4,6 +4,7 @@ import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../constants/supportC
 import { travelImages } from '../data/travelImages';
 import { flightFamousRoutes } from '../data/famousRoutes';
 import TravelImage from '../components/TravelImage';
+import TravelHomeHeroCarousel from '../components/TravelHomeHeroCarousel';
 import './TravelHomePage.css';
 
 const SERVICES = [
@@ -31,8 +32,7 @@ export default function TravelHomePage() {
   return (
     <div className="travel-home-page ft-visual-home">
       <div className="ft-visual-wrap">
-        <section className="ft-visual-hero" aria-labelledby="travel-home-title">
-          <TravelImage src={travelImages.home.hero} fallback={travelImages.flights.fallback} priority className="ft-visual-hero-photo" />
+        <TravelHomeHeroCarousel slides={travelImages.home.slides}>
           <div className="ft-visual-hero-content">
             <p className="ft-visual-kicker">Flights · Hotels · Car Rentals</p>
             <h1 id="travel-home-title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
@@ -42,7 +42,7 @@ export default function TravelHomePage() {
               <a className="ft-visual-button ft-visual-button--glass" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
             </div>
           </div>
-        </section>
+        </TravelHomeHeroCarousel>
         <nav className="ft-visual-service-nav" aria-label="Choose a travel service">
           {SERVICES.map(service => <Link key={service.key} to={service.to}>
             <i className={service.icon} aria-hidden="true" /><span>{service.title}</span><span className="ft-visual-arrow" aria-hidden="true">→</span>
