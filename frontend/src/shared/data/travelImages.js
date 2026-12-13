@@ -10,7 +10,7 @@ export const travelImages = {
   hotels: {
     hero: local('hero/hotels-hero.webp'), card: local('services/service-hotels.webp'),
     fallback: local('services/service-hotels.webp'),
-    slides: [local('hero/hotels-hero.webp')],
+    slides: [local('hero/hotels-hero.webp'), local('services/service-hotels.webp'), local('hero/hotels-hero.webp'), local('services/service-hotels.webp')],
   },
   cars: {
     hero: local('hero/cars-hero.webp'), mobileHero: local('hero/cars-hero-mobile.webp'),

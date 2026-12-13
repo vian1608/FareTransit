@@ -18,14 +18,40 @@ const day = (offset) => {
   return d.toISOString().slice(0, 10);
 };
 
-const hotelHeroSlides = [{
-  id: 'hotel-search-1',
-  eyebrow: 'FareTransit - Hotel Search & Booking Assistance',
-  title: 'Find the Right Stay for Your Trip',
-  lead: 'Compare live hotel options and send your selected stay directly into our travel team workflow.',
-  image: travelImages.hotels.hero,
-  fallbackImage: travelImages.hotels.fallback,
-}];
+const hotelHeroSlides = [
+  {
+    id: 'hotel-search-1',
+    eyebrow: 'FareTransit - Hotel Search & Booking Assistance',
+    title: 'Search Hotels. Keep Every Request Trackable.',
+    lead: 'Compare live hotel options and send your selected stay directly into our travel team workflow.',
+    image: travelImages.hotels.slides[0],
+    fallbackImage: travelImages.hotels.fallback
+  },
+  {
+    id: 'hotel-search-2',
+    eyebrow: 'Hotels, Resorts & Vacation Stays',
+    title: 'Find the Right Stay for Your Trip',
+    lead: 'Search by destination, dates and guests, then request the property you want without losing the booking trail.',
+    image: travelImages.hotels.slides[1],
+    fallbackImage: travelImages.hotels.fallback
+  },
+  {
+    id: 'hotel-search-3',
+    eyebrow: 'City Hotels & Business Stays',
+    title: 'Stay Close to What Matters',
+    lead: 'Compare well-located properties, guest ratings and practical amenities for the way you plan to travel.',
+    image: travelImages.hotels.slides[2],
+    fallbackImage: travelImages.hotels.fallback
+  },
+  {
+    id: 'hotel-search-4',
+    eyebrow: 'Resorts, Escapes & Longer Stays',
+    title: 'Plan a Stay That Fits the Whole Trip',
+    lead: 'Review resort and extended-stay options with clear dates, guest details and a trackable reservation request.',
+    image: travelImages.hotels.slides[3],
+    fallbackImage: travelImages.hotels.fallback
+  }
+];
 
 const heroOffer = {
   label: 'LIVE SEARCH',
