@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { isPublicLiveChatRoute } from '../../frontend/src/shared/components/liveChatPolicy.mjs';
+for(const p of ['/','/flights','/hotels','/car-rentals','/contact','/hotels/miami','/car-rental/airport/jfk'])assert.equal(isPublicLiveChatRoute(p),true,p);
+for(const p of ['/booking','/booking/c_example','/payment','/secure-payment/x','/authorize/x','/admin/login','/admin/bookings/x','/car-rentals/checkout/x','/car-rentals/confirmation/x','/hotels/results','/search','/addons/pay/x','/my-bookings','/reservation/x','/signin','/signup','/confirmation/success','/unknown'])assert.equal(isPublicLiveChatRoute(p),false,p);
+assert.equal(isPublicLiveChatRoute('/flights','?token=example'),false);
+const read=p=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const launcher=read('frontend/src/shared/components/SupportCallLayer.js');
+const html=read('frontend/public/live-chat.html');
+assert.match(launcher,/href="\/live-chat\.html" target="_blank" rel="noopener noreferrer"/);
+assert.doesNotMatch(launcher,/embed\.tawk\.to/);
+assert.match(html,/https:\/\/embed\.tawk\.to\/6b1e69d8a176bc43c45d082b\/1k9ncqts4/);
+assert.match(html,/name="referrer" content="no-referrer"/);
+console.log('Live chat isolation contract: PASS');
