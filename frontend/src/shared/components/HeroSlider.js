@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import TravelImage from './TravelImage';
 import MobileServiceSwitcher from './MobileServiceSwitcher';
 import './HeroSlider.css';
 import './HeroSliderMobileOverrides.css';
@@ -95,13 +96,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                 aria-hidden={!isCurrent}
               >
                 {bgSrc && (
-                  <img
+                  <TravelImage
                     src={bgSrc}
+                    fallback={item.fallbackImage}
+                    priority={isCurrent}
                     alt={item.alt || ''}
                     className="hero-slider__slide-img"
-                    loading={isCurrent ? 'eager' : 'lazy'}
-                    fetchPriority={isCurrent ? 'high' : 'auto'}
-                    decoding="async"
                   />
                 )}
                 <div className="hero-slider__slide-bg hero-slider__slide-bg--overlay" />

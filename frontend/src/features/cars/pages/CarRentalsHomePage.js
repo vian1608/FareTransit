@@ -2,6 +2,7 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import MobileServiceSwitcher from '../../../shared/components/MobileServiceSwitcher';
+import { travelImages } from '../../../shared/data/travelImages';
 import { SUPPORT_PHONE_HREF, SUPPORT_PHONE_DISPLAY } from '../../../shared/constants/supportContact';
 import './CarRentalsHomePage.css';
 import './CarRentalBrandLogos.css';
@@ -160,7 +161,7 @@ function CarRentalsHomePage() {
       </Helmet>
 
       <main>
-        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title">
+        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title" style={{ '--car-hero-image': `url("${travelImages.cars.hero}")`, '--car-hero-mobile-image': `url("${travelImages.cars.mobileHero}")`, '--car-hero-fallback': `url("${travelImages.cars.fallback}")` }}>
           <div className="car-ppc-hero__overlay" aria-hidden="true" />
           <div className="container car-ppc-hero__content">
             <MobileServiceSwitcher active="cars" />

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import HeroSlider from '../../../shared/components/HeroSlider';
+import { travelImages } from '../../../shared/data/travelImages';
 import ProductSearchCard from '../../../shared/components/ProductSearchCard';
 import SeamlessAdvisorySection from '../../../shared/components/SeamlessAdvisorySection';
 import hotelApi from '../hotelApi';
@@ -20,28 +21,32 @@ const hotelHeroSlides = [
     eyebrow: 'FareTransit - Hotel Search & Booking Assistance',
     title: 'Search Hotels. Keep Every Request Trackable.',
     lead: 'Compare live hotel options and send your selected stay directly into our travel team workflow.',
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[0],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-2',
     eyebrow: 'Hotels, Resorts & Vacation Stays',
     title: 'Find the Right Stay for Your Trip',
     lead: 'Search by destination, dates and guests, then request the property you want without losing the booking trail.',
-    image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[1],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-3',
     eyebrow: 'City Hotels & Business Stays',
     title: 'Stay Close to What Matters',
     lead: 'Compare well-located properties, guest ratings and practical amenities for the way you plan to travel.',
-    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[2],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-4',
     eyebrow: 'Resorts, Escapes & Longer Stays',
     title: 'Plan a Stay That Fits the Whole Trip',
     lead: 'Review resort and extended-stay options with clear dates, guest details and a trackable reservation request.',
-    image: 'https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[3],
+    fallbackImage: travelImages.hotels.fallback
   }
 ];
 

@@ -1,33 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../constants/supportContact';
+import { travelImages } from '../data/travelImages';
+import { flightFamousRoutes } from '../data/famousRoutes';
+import TravelImage from '../components/TravelImage';
 import './TravelHomePage.css';
 
 const SERVICES = [
-  {
-    key: 'flights',
-    icon: 'fas fa-plane-departure',
-    title: 'Flights',
-    text: 'Compare routes, schedules, connections and cabin choices, then continue with FareTransit reservation assistance.',
-    to: '/flights',
-    cta: 'Explore Flights',
-  },
-  {
-    key: 'hotels',
-    icon: 'fas fa-hotel',
-    title: 'Hotels',
-    text: 'Search hotel options by destination and dates, then submit the stay you want for a trackable reservation request.',
-    to: '/hotels',
-    cta: 'Search Hotels',
-  },
-  {
-    key: 'cars',
-    icon: 'fas fa-car',
-    title: 'Car Rentals',
-    text: 'Get help comparing airport or city pickup options, vehicle categories and practical rental details for your trip.',
-    to: '/car-rentals',
-    cta: 'Explore Car Rentals',
-  },
+  { key: 'flights', icon: 'fas fa-plane-departure', title: 'Flights',
+    text: 'Compare routes, schedules, baggage and cabin choices with reservation assistance.',
+    to: '/flights', cta: 'Explore Flights' },
+  { key: 'hotels', icon: 'fas fa-hotel', title: 'Hotels',
+    text: 'Search by destination and dates, then submit a trackable request for your chosen stay.',
+    to: '/hotels', cta: 'Search Hotels' },
+  { key: 'cars', icon: 'fas fa-car', title: 'Car Rentals',
+    text: 'Get help comparing airport and city pickups, vehicle categories and rental details.',
+    to: '/car-rentals', cta: 'Explore Car Rentals' },
 ];
 
 const POPULAR_LINKS = [
@@ -41,70 +29,73 @@ const POPULAR_LINKS = [
 
 export default function TravelHomePage() {
   return (
-    <div className="travel-home-page">
-      <section className="travel-home-hero" aria-labelledby="travel-home-title">
-        <div className="container travel-home-hero__inner">
-          <p className="travel-home-eyebrow">Flights · Hotels · Car Rentals</p>
-          <h1 id="travel-home-title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
-          <p className="travel-home-lead">
-            FareTransit helps travelers compare practical options and move from trip planning to a clear, trackable reservation request with real human support.
-          </p>
-          <div className="travel-home-hero__actions">
-            <Link className="travel-home-button travel-home-button--primary" to="/flights">Start with Flights</Link>
-            <a className="travel-home-button travel-home-button--secondary" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
+    <div className="ft-visual-home">
+      <div className="ft-visual-wrap">
+        <section className="ft-visual-hero" aria-labelledby="travel-home-title">
+          <TravelImage src={travelImages.home.hero} fallback={travelImages.flights.fallback} priority className="ft-visual-hero-photo" />
+          <div className="ft-visual-hero-content">
+            <p className="ft-visual-kicker">Flights · Hotels · Car Rentals</p>
+            <h1 id="travel-home-title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
+            <p>Compare travel options and move from trip planning to a clear, trackable reservation request with real human support.</p>
+            <div className="ft-visual-actions">
+              <Link className="ft-visual-button" to="/flights">Start with Flights <span aria-hidden="true">→</span></Link>
+              <a className="ft-visual-button ft-visual-button--glass" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <section className="travel-home-services" aria-labelledby="travel-services-title">
-        <div className="container">
-          <p className="travel-home-section-eyebrow">Plan the full trip</p>
-          <h2 id="travel-services-title">Choose the travel service you need</h2>
-          <div className="travel-home-service-grid">
-            {SERVICES.map((service) => (
-              <article className={`travel-home-service-card travel-home-service-card--${service.key}`} key={service.key}>
-                <div className="travel-home-service-card__icon"><i className={service.icon} aria-hidden="true" /></div>
-                <h3>{service.title}</h3>
+        </section>
+        <nav className="ft-visual-service-nav" aria-label="Choose a travel service">
+          {SERVICES.map(service => <Link key={service.key} to={service.to}>
+            <i className={service.icon} aria-hidden="true" /><span>{service.title}</span><span className="ft-visual-arrow" aria-hidden="true">→</span>
+          </Link>)}
+        </nav>
+        <section className="ft-visual-section" aria-labelledby="travel-services-title">
+          <p className="ft-visual-kicker">Plan the full trip</p>
+          <h2 id="travel-services-title">Everything you need for your journey</h2>
+          <div className="ft-visual-service-grid">
+            {SERVICES.map(service => <article className="ft-visual-card" key={service.key}>
+              <Link className="ft-visual-media-link" to={service.to} aria-label={service.cta}>
+                <TravelImage src={travelImages[service.key].card} fallback={travelImages[service.key].fallback} className="ft-visual-card-photo" />
+              </Link>
+              <div className="ft-visual-card-body">
+                <h3><i className={service.icon} aria-hidden="true" /> {service.title}</h3>
                 <p>{service.text}</p>
-                <Link to={service.to}>{service.cta} <span aria-hidden="true">→</span></Link>
-              </article>
-            ))}
+                <Link className="ft-visual-link" to={service.to}>{service.cta} <span aria-hidden="true">→</span></Link>
+              </div>
+            </article>)}
           </div>
-        </div>
-      </section>
-
-      <section className="travel-home-process" aria-labelledby="travel-process-title">
-        <div className="container">
-          <p className="travel-home-section-eyebrow">Clear reservation support</p>
+        </section>
+        <section className="ft-visual-section" aria-labelledby="travel-destinations-title">
+          <p className="ft-visual-kicker">Explore the world</p>
+          <h2 id="travel-destinations-title">Popular international flight routes</h2>
+          <div className="ft-visual-destinations">
+            {flightFamousRoutes.slice(0, 6).map(route => <Link className="ft-visual-destination" to={route.path} key={route.path}>
+              <TravelImage src={route.image} fallback={travelImages.flights.fallback} />
+              <span className="ft-visual-destination-label">{route.title}<span aria-hidden="true"> →</span></span>
+            </Link>)}
+          </div>
+        </section>
+        <section className="ft-visual-section" aria-labelledby="travel-process-title">
+          <p className="ft-visual-kicker">Clear reservation support</p>
           <h2 id="travel-process-title">How FareTransit helps</h2>
-          <div className="travel-home-process-grid">
+          <div className="ft-visual-process">
             <article><span>1</span><h3>Tell us the trip</h3><p>Start with your route or destination, dates, traveler count and the service you need.</p></article>
-            <article><span>2</span><h3>Review practical options</h3><p>Compare relevant choices such as schedules, stay location, cancellation terms, vehicle size or pickup location.</p></article>
-            <article><span>3</span><h3>Request reservation help</h3><p>Submit the option you want or speak with the FareTransit team so your request can be handled and tracked.</p></article>
+            <article><span>2</span><h3>Review practical options</h3><p>Compare schedules, stay locations, cancellation terms or vehicle and pickup details.</p></article>
+            <article><span>3</span><h3>Request reservation help</h3><p>Submit your preferred option or speak with our team so your request can be handled and tracked.</p></article>
           </div>
-        </div>
-      </section>
-
-      <section className="travel-home-popular" aria-labelledby="travel-popular-title">
-        <div className="container">
-          <p className="travel-home-section-eyebrow">Useful planning pages</p>
+        </section>
+        <section className="ft-visual-section" aria-labelledby="travel-popular-title">
+          <p className="ft-visual-kicker">Useful planning pages</p>
           <h2 id="travel-popular-title">Popular routes and destinations</h2>
-          <div className="travel-home-popular-links">
-            {POPULAR_LINKS.map((item) => <Link key={item.to} to={item.to}>{item.label}<span aria-hidden="true">→</span></Link>)}
+          <div className="ft-visual-popular">
+            {POPULAR_LINKS.map(item => <Link key={item.to} to={item.to}>{item.label}<span aria-hidden="true">→</span></Link>)}
           </div>
-        </div>
-      </section>
-
-      <section className="travel-home-support" aria-labelledby="travel-support-title">
-        <div className="container travel-home-support__inner">
-          <div>
-            <p className="travel-home-section-eyebrow">Need a person?</p>
-            <h2 id="travel-support-title">Talk with FareTransit travel support</h2>
-            <p>If the itinerary is complicated or you want help reviewing the next step, call our reservation team.</p>
-          </div>
-          <a className="travel-home-button travel-home-button--primary" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
-        </div>
-      </section>
+        </section>
+        <section className="ft-visual-support" aria-labelledby="travel-support-title">
+          <div><p className="ft-visual-kicker">Need a person?</p><h2 id="travel-support-title">Talk with FareTransit travel support</h2>
+            <p>If your itinerary is complicated or you want help with the next step, call our reservation team.</p></div>
+          <a className="ft-visual-button" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
+        </section>
+      </div>
     </div>
   );
 }
