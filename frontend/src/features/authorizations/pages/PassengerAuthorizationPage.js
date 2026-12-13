@@ -136,7 +136,7 @@ function PassengerAuthorizationPage() {
           const latest=await checkStatus();
           if (latest.reconciliationPending) {
             // Reconcile an already-recorded consent through the idempotent backend, never generate a fresh consent.
-            const res=await fetch('/api/authorizations/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,acceptedText:'Verify previously recorded authorization'})});
+            const res=await fetch('/api/authorizations/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,recoverOnly:true})});
             const result=await res.json();
             if (!res.ok || !result.success) return;
             await checkStatus();

@@ -514,6 +514,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       if (error) throw new Error(error.message);
       return data;
     }
+    if (params.recoverOnly === true) throw new Error('AUTHORIZATION_CONSENT_REQUIRED');
     if (state === 'superseded' || state === 'reauthorization_required') throw new Error('AUTHORIZATION_SUPERSEDED');
     if (state === 'revoked') throw new Error('AUTHORIZATION_REVOKED');
     if (state === 'declined') throw new Error('AUTHORIZATION_DECLINED');

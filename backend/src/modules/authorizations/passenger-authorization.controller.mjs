@@ -60,8 +60,8 @@ export const passengerAuthorizationController = {
 
   acceptAuthorization: async (req, res, next) => {
     try {
-      const { token, acceptedText } = req.body;
-      if (!token || !acceptedText) {
+      const { token, acceptedText, recoverOnly } = req.body;
+      if (!token || (recoverOnly !== true && !acceptedText)) {
         return res.status(400).json({
           success: false,
           error: { code: 'BAD_REQUEST', message: 'Token and accepted authorization wording are required.' }
@@ -91,6 +91,7 @@ export const passengerAuthorizationController = {
       const result = await passengerAuthorizationService.acceptAuthorization({
         token,
         acceptedCheckboxText: acceptedText,
+        recoverOnly: recoverOnly === true,
         clientIp,
         userAgent
       });
