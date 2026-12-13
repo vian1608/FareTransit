@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import passengerAuthorizationService from './passenger-authorization.service.mjs';
 import logger from '../../config/logger.mjs';
 
@@ -60,8 +61,8 @@ export const passengerAuthorizationController = {
 
   acceptAuthorization: async (req, res, next) => {
     try {
-      const { token, acceptedText } = req.body;
-      if (!token || !acceptedText) {
+      const { token, acceptedText, recoverOnly } = req.body;
+      if (!token || (recoverOnly !== true && !acceptedText)) {
         return res.status(400).json({
           success: false,
           error: { code: 'BAD_REQUEST', message: 'Token and accepted authorization wording are required.' }
@@ -86,11 +87,13 @@ export const passengerAuthorizationController = {
         }
       }
 
+      if (clientIp && !isIP(clientIp)) clientIp = null;
       const userAgent = req.headers['user-agent'] || 'Browser Client';
 
       const result = await passengerAuthorizationService.acceptAuthorization({
         token,
         acceptedCheckboxText: acceptedText,
+        recoverOnly: recoverOnly === true,
         clientIp,
         userAgent
       });
@@ -105,6 +108,12 @@ export const passengerAuthorizationController = {
       }
       if (error.message === 'AUTHORIZATION_BOOKING_STATE_UNAVAILABLE') {
         return res.status(503).json({ success: false, error: { code: 'AUTHORIZATION_STATE_UNAVAILABLE', message: 'We could not verify the current reservation state. Please try again shortly.' } });
+      }
+      if (error.message === 'AUTHORIZATION_REVOKED' || error.message === 'AUTHORIZATION_DECLINED') {
+        return res.status(409).json({ success: false, error: { code: error.message, message: 'This authorization request can no longer be used.' } });
+      }
+      if (error.message === 'AUTHORIZATION_NOT_FOUND') {
+        return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Authorization link was not found.' } });
       }
       if (error.message.includes('ALREADY')) {
         return res.status(400).json({
