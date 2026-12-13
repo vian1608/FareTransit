@@ -21,3 +21,18 @@
 [data-ft-theme="dark"] .ft-support-widget__close,[data-ft-theme="dark"] .ft-support-widget__option{border-color:#3a4b63}
 [data-ft-theme="dark"] .ft-support-widget__option:hover{background:#213550;border-color:#6388bb}
 @media(max-width:760px){.ft-support-widget{right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)} .ft-support-widget__trigger{width:60px;height:60px;min-width:60px;min-height:60px;flex-basis:60px;padding:0}.ft-support-widget__greeting-action{font-size:14px;padding:11px 9px}.ft-support-widget__panel{width:330px}.ft-support-widget__option{padding:10px}body:has(.ft-support-widget) #root{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* In-page chat: the third-party content lives inside a cross-origin frame, never in the main document. */
+.ft-support-widget__panel[hidden],.ft-support-widget__panel [hidden]{display:none!important}
+.ft-support-widget__option{width:100%;font-family:inherit;text-align:left;cursor:pointer}
+.ft-support-widget__panel--chat{width:390px;height:min(600px,calc(100dvh - 122px));max-height:calc(100dvh - 122px);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.ft-support-widget__panel--chat .ft-support-widget__header{flex:0 0 auto;align-items:center;background:#08a64d;color:#fff;margin:0;padding:15px 12px}
+.ft-support-widget__panel--chat .ft-support-widget__header>div{flex:1;min-width:0}
+.ft-support-widget__panel--chat .ft-support-widget__header h2{font-size:16px;color:#fff}
+.ft-support-widget__panel--chat .ft-support-widget__header p{color:#fff;font-size:12px}
+.ft-support-widget__panel--chat .ft-support-widget__close{border-color:#ffffff65;color:#fff}
+.ft-support-widget__chat{display:flex;flex:1;flex-direction:column;min-height:0;background:#fff}
+.ft-support-widget__frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#fff}
+.ft-support-widget__chat-footer{flex:0 0 auto;padding:8px 10px;text-align:center;font-size:12px;background:#fff;color:#475569;border-top:1px solid #e8ecf0}
+.ft-support-widget__chat-footer a{font-weight:700;color:#146b38;text-decoration:underline}
+@media(max-width:760px){.ft-support-widget__panel--chat{width:min(390px,calc(100vw - 24px));height:min(600px,calc(100dvh - 108px));max-height:calc(100dvh - 108px)}}
