@@ -155,6 +155,7 @@ function SectionMessage({ state }) {
 
 function AdminDashboardPageV2() {
   const navigate = useNavigate();
+  const sharedFinalTicket = process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
   const { code } = useParams();
 
   const [activeTab, setActiveTab] = useState('bookings');
@@ -572,6 +573,7 @@ function AdminDashboardPageV2() {
 
   const sendEmail = async type => {
     if (!selectedBooking?.id) return;
+    if(type==='final_ticket'&&sharedFinalTicket){navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(selectedBooking.id)}`);return;}
     const info = buildEmailInfo(selectedBooking, type);
     const resend = emailWasSent(info.status);
     const action = type === 'booking_request'
@@ -1056,8 +1058,8 @@ function AdminDashboardPageV2() {
                             <div className="adv2-muted">Provider ID: {info.providerId || 'N/A'}</div>
                             {info.error && <div className="adv2-alert adv2-alert--error">{info.error}</div>}
                             <div className="adv2-email-card__actions">
-                              <button className="adv2-button adv2-button--secondary" type="button" onClick={() => setPreviewModal({ isOpen: true, emailType: type })}>Preview</button>
-                              <button className={emailWasSent(info.status) ? 'adv2-button adv2-button--secondary' : 'adv2-button adv2-button--primary'} type="button" onClick={() => sendEmail(type)} disabled={busy[`email-${type}`]}>{busy[`email-${type}`] ? 'Sending…' : (emailWasSent(info.status) ? 'Resend' : 'Send')}</button>
+                              <button className="adv2-button adv2-button--secondary" type="button" onClick={() => type==='final_ticket'&&sharedFinalTicket?navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(selectedBooking.id)}&preview=1`):setPreviewModal({ isOpen: true, emailType: type })}>Preview</button>
+                              <button className={emailWasSent(info.status) ? 'adv2-button adv2-button--secondary' : 'adv2-button adv2-button--primary'} type="button" onClick={() => sendEmail(type)} disabled={busy[`email-${type}`]}>{type==='final_ticket'&&sharedFinalTicket?'Review & Send':busy[`email-${type}`] ? 'Sending…' : (emailWasSent(info.status) ? 'Resend' : 'Send')}</button>
                             </div>
                           </div>
                         ))}
