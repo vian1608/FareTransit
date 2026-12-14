@@ -230,7 +230,8 @@ export default function SeoRouteGuard() {
 
   const webPageData = indexable ? {
     '@context': 'https://schema.org',
-    '@type': EDITORIAL_BY_PATH.has(canonicalPath) && ['CollectionPage', 'AboutPage'].includes(seo?.type) ? seo.type : 'WebPage',
+    '@type': 'WebPage',
+    ...(EDITORIAL_BY_PATH.has(canonicalPath) && ['CollectionPage', 'AboutPage'].includes(seo?.type) ? { '@type': seo.type } : {}),
     '@id': `${canonicalUrl}#webpage`,
     url: canonicalUrl,
     name: pageName,
