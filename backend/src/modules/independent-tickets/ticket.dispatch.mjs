@@ -4,7 +4,8 @@ import {generateTicketPdf} from './ticket.pdf.mjs';
 import {archivePathForJob} from './ticket.recipients.mjs';
 import {deliverySubject} from './ticket.subject.mjs';
 import {trackingHtml,trackable} from './ticket.activity.mjs';
-import {readLinkedAuthorization,sharedFinalTicketEnabled} from './ticket.linked-authorization.mjs';
+import {readLinkedAuthorization,readLinkedDocument,sharedFinalTicketEnabled} from './ticket.linked-authorization.mjs';
+import {linkedDocumentRevisionMatches} from './ticket.source-validation.mjs';
 const bucket='independent-ticket-pdfs';
 async function archivedPdf(job){
  const store=supabase.storage.from(bucket);
@@ -48,11 +49,17 @@ async function processJob(job){
    if(t.error||!t.data)throw Error('Ticket unavailable');
    sourceId=t.data.source_booking_id;
    if(sourceId){
-    liveAuthorization=await readLinkedAuthorization(sourceId,p.snapshot?.customer?.email);
-    if(!liveAuthorization||(p.source_booking_revision!=null&&Number(p.source_booking_revision)!==liveAuthorization.revision)||(p.source_authorization_id&&p.source_authorization_id!==liveAuthorization.authorizationId)||(!p.source_delivery_id&&p.delivery_action!=='resend'&&!p.source_booking_revision))throw Error('Booking authorization changed');
+    const current=await readLinkedDocument(sourceId,p.snapshot?.customer?.email);
+    if(!current||(p.source_booking_id&&p.source_booking_id!==sourceId)||!linkedDocumentRevisionMatches(current,p.source_booking_revision,{allowMissing:Boolean(p.source_delivery_id||p.delivery_action==='resend')}))throw Error('Booking changed');
+    // Payment consent is optional for sending verified reservation documents.
+    // Only matching existing evidence may update the authorized CRM projection.
+    if(p.source_authorization_id){
+     const evidence=await readLinkedAuthorization(sourceId,p.snapshot?.customer?.email);
+     if(evidence?.revision===current.booking_revision&&evidence.authorizationId===p.source_authorization_id)liveAuthorization=evidence;
+    }
    }
   }catch{
-   await finish(job,{status:'failed',retry_safe:false,last_error:'Current linked booking authorization could not be verified; no email was attempted. Review the current ticket.'});return;
+   await finish(job,{status:'failed',retry_safe:false,last_error:'Current linked booking could not be verified; no email was attempted. Review the current ticket.'});return;
   }
  }
  try{
