@@ -60,7 +60,7 @@ export default function TravelHomeHeroCarousel({ slides, children }) {
             {slide.mobileSrc && <source media="(max-width: 720px)" srcSet={slide.mobileSrc} />}
             <img src={slide.src} alt="" className="ft-visual-hero-photo"
               style={{ objectPosition: slide.position }} loading={index === 0 ? 'eager' : 'lazy'}
-              fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async" />
+              fetchPriority={index === 0 ? 'high' : 'auto'} decoding={index === 0 ? 'auto' : 'async'} />
           </picture>
         ))}
       </div>
