@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Header from '../shared/components/Header';
 import Footer from '../shared/components/Footer';
@@ -57,6 +57,9 @@ import CarRentalCheckoutPage from '../features/cars/pages/CarRentalCheckoutPage'
 import CarRentalConfirmationPage from '../features/cars/pages/CarRentalConfirmationPage';
 import HotelSearchPage from '../features/hotels/pages/HotelSearchPage';
 import HotelDestinationPage from '../features/hotels/pages/HotelDestinationPage';
+
+import editorialPages from '../shared/data/seoPages.json';
+const SeoContentPage = lazy(() => import('../shared/pages/SeoContentPage'));
 
 function LegacyAirlineRedirect() {
   const { airlineSlug } = useParams();
@@ -255,6 +258,7 @@ function App() {
                 <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
                 <Route path="/refundpolicy" element={<Navigate to="/refund-policy" replace />} />
 
+                {editorialPages.map(({ path }) => <Route key={path} path={path} element={<Suspense fallback={<div style={{ minHeight: 320 }} aria-hidden="true" />}><SeoContentPage /></Suspense>} />)}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </PageTransition>

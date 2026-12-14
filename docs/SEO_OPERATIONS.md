@@ -1,0 +1,5 @@
+# SEO operations
+
+The current site's canonical SEO registry remains in frontend/src/shared/seo/seoConfig.js and SeoRouteGuard.js. Editorial pages use seoPages.json and seoContent.json, with explicit routes, static sitemap entries and full-content prerendering through the existing prerender-seo-hubs.js. Run the existing prebuild audits and verify-editorial-seo.js before promotion. Do not index private, checkout, authorization or payment URLs. Keep the paid car rental landing noindex. Preserve existing hotel, airport and flight hub URLs.
+
+After deployment verify the domain property in Search Console, submit the sitemap, inspect representative pages, review indexing/duplicate canonical reports and test mobile and desktop layouts in both themes. Review editorial content against official carrier information and current product behavior before changing the content date. Do not promise rankings, prices or availability. Use non-PII analytics only. Never publish traveler, payment, booking or authorization data in metadata, URLs or analytics.

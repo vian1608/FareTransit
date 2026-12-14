@@ -7,7 +7,11 @@ import { hotelDestinationSlugs, hotelDestinations } from '../data/hotelDestinati
 import { carRentalLocationSlugs, carRentalLocations } from '../data/carRentalLocations';
 import { CANONICAL_ORIGIN, getCoreSeo, serviceSchemaFor } from '../seo/seoConfig';
 
+import editorialPages from '../data/seoPages.json';
+
+const EDITORIAL_BY_PATH = new Map(editorialPages.map(page => [page.path, page]));
 const INDEXABLE_EXACT = new Set([
+  ...EDITORIAL_BY_PATH.keys(),
   '/',
   '/flights',
   '/flights/delta',
@@ -161,6 +165,7 @@ function getRouteSeo(pathname) {
 
 function getSeo(pathname) {
   return getCoreSeo(pathname)
+    || EDITORIAL_BY_PATH.get(pathname)
     || getDestinationSeo(pathname)
     || getRouteSeo(pathname)
     || (PAGE_NAMES[pathname] ? { pageName: PAGE_NAMES[pathname] } : null);
@@ -180,6 +185,11 @@ function parentLabel(parentPath) {
 
 function breadcrumbParents(seo) {
   if (Array.isArray(seo?.parents)) return seo.parents;
+  if (!seo?.parent && seo?.path) {
+    const parent = seo.path.slice(0, seo.path.lastIndexOf('/'));
+    const label = parentLabel(parent) || EDITORIAL_BY_PATH.get(parent)?.pageName;
+    if (label) return [{ path: parent, label }];
+  }
   if (!seo?.parent) return [];
   const label = parentLabel(seo.parent);
   return label ? [{ path: seo.parent, label }] : [];
@@ -221,6 +231,7 @@ export default function SeoRouteGuard() {
   const webPageData = indexable ? {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
+    ...(EDITORIAL_BY_PATH.has(canonicalPath) && ['CollectionPage', 'AboutPage'].includes(seo?.type) ? { '@type': seo.type } : {}),
     '@id': `${canonicalUrl}#webpage`,
     url: canonicalUrl,
     name: pageName,

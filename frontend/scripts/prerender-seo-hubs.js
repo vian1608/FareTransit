@@ -17,6 +17,10 @@ const airportPages = airportRows.map((airport) => ({
   airportCode: airport.airportCode,
 }));
 
+const editorialMetadata = require('../src/shared/data/seoPages.json');
+const editorialContent = require('../src/shared/data/seoContent.json');
+const editorialPages = editorialMetadata.map(meta => ({ ...meta, h1: editorialContent[meta.path].heroTitle, lead: editorialContent[meta.path].heroText, editorial: editorialContent[meta.path] }));
+
 const pages = [
   {
     path: '/',
@@ -71,6 +75,7 @@ const pages = [
     lead: 'Start with your arrival airport and compare practical pickup, vehicle, one-way and weekly rental considerations before you book.',
   },
   ...airportPages,
+  ...editorialPages,
 ];
 
 function escapeHtml(value) {
@@ -85,7 +90,7 @@ function replaceOrInsertMeta(html, attribute, key, value) {
   const safe = escapeHtml(value);
   const re = new RegExp(`<meta[^>]*${attribute}=["']${key}["'][^>]*>`, 'i');
   const tag = `<meta ${attribute}="${key}" content="${safe}" />`;
-  return re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n</head>`);
+  return re.test(html) ? html.replace(re, () => tag) : html.replace('</head>', () => `  ${tag}\n</head>`);
 }
 
 function setCanonical(html, canonicalUrl) {
@@ -98,6 +103,15 @@ function setRootShell(html, page) {
   const rootRe = /<div id=["']root["']><\/div>/i;
   if (!rootRe.test(html)) {
     throw new Error('Could not find the CRA root element while generating prerender output.');
+  }
+
+  if (page.editorial) {
+    const c = page.editorial;
+    const links = items => (items || []).map(link => `<a href="${escapeHtml(link.to)}">${escapeHtml(link.label)}</a>`).join(' ');
+    const sections = c.sections.map(section => `<section><h2>${escapeHtml(section.heading)}</h2>${(section.paragraphs || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}${section.bullets?.length ? `<ul>${section.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}${links(section.links)}</section>`).join('');
+    const cta = c.cta ? `<section><h2>${escapeHtml(c.cta.title)}</h2><p>${escapeHtml(c.cta.text)}</p>${links([c.cta])}</section>` : '';
+    const shell = `<div id="root"><main data-seo-editorial-prerender="true" style="max-width:1000px;margin:auto;padding:3rem 6%;font-family:system-ui,sans-serif;line-height:1.7"><a href="/">FareTransit</a><h1>${escapeHtml(page.h1)}</h1><p>${escapeHtml(page.lead)}</p>${sections}<nav aria-label="Related travel information">${links(c.relatedLinks)}</nav>${cta}<p><a href="/editorial-policy">Editorial policy</a></p></main></div>`;
+    return html.replace(rootRe, () => shell);
   }
 
   if (page.deltaCallLanding) {
@@ -119,9 +133,62 @@ function setRootShell(html, page) {
   return html.replace(rootRe, shell);
 }
 
+// Use the same breadcrumb hierarchy as SeoRouteGuard for editorial routes.
+function editorialStructuredData(page, canonicalUrl) {
+  const parentPath = page.path.slice(0, page.path.lastIndexOf('/'));
+  const parentPage = editorialMetadata.find(item => item.path === parentPath);
+  const parentName = parentPath === '/flights' ? 'Flights' : parentPage?.pageName;
+  const items = [{ name: 'Home', item: ORIGIN + '/' }];
+  if (parentName) items.push({ name: parentName, item: ORIGIN + parentPath });
+  items.push({ name: page.pageName, item: canonicalUrl });
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': page.type === 'Article' ? 'WebPage' : (page.type || 'WebPage'),
+      '@id': canonicalUrl + '#webpage',
+      url: canonicalUrl,
+      name: page.pageName,
+      description: page.description,
+      isPartOf: { '@id': ORIGIN + '/#website' },
+      about: { '@id': ORIGIN + '/#organization' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, ...item })),
+    },
+  ];
+}
+
+function addEditorialStructuredData(html, page, canonicalUrl) {
+  // Mark these scripts as Helmet-managed so SPA navigation replaces rather than
+  // retaining the previous page's metadata. Escape '<' to prevent script termination.
+  const scripts = editorialStructuredData(page, canonicalUrl)
+    .map(data => '<script type="application/ld+json" data-rh="true" data-seo-editorial-schema="true">' +
+      JSON.stringify(data).replace(/</g, '\\u003c') + '</script>').join('\n');
+  return html.replace('</head>', () => scripts + '\n</head>');
+}
+
+function verifyEditorialOutput(html, page, canonicalUrl) {
+  const assert = require('node:assert/strict');
+  assert.equal((html.match(/<link[^>]*rel=["']canonical["'][^>]*>/gi) || []).length, 1, page.path + ': canonical count');
+  const canonical = html.match(/<link[^>]*rel=["']canonical["'][^>]*>/i)?.[0] || '';
+  assert.ok(canonical.includes('href="' + canonicalUrl + '"') && canonical.includes('data-rh="true"'), page.path + ': canonical URL or ownership');
+  for (const name of ['robots', 'googlebot']) {
+    const tags = [...html.matchAll(new RegExp('<meta[^>]*name=["\\\']' + name + '["\\\'][^>]*>', 'gi'))].map(match => match[0]);
+    assert.equal(tags.length, 1, page.path + ': ' + name + ' count');
+    assert.ok(tags[0].includes('content="index, follow,') && tags[0].includes('data-rh="true"'), page.path + ': ' + name + ' directives or ownership');
+  }
+  assert.ok(html.includes('<h1>' + escapeHtml(page.h1) + '</h1>'), page.path + ': missing heading');
+  assert.ok(html.includes('data-seo-editorial-prerender="true"'), page.path + ': missing prerender');
+  const schemas = [...html.matchAll(/<script[^>]*data-seo-editorial-schema="true"[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1]));
+  assert.deepEqual(schemas, editorialStructuredData(page, canonicalUrl), page.path + ': structured data');
+}
+
 function renderPage(template, page) {
   const canonicalUrl = page.path === '/' ? `${ORIGIN}/` : `${ORIGIN}${page.path}`;
-  let html = template.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`);
+  let html = template.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(page.title)}</title>`);
   html = replaceOrInsertMeta(html, 'name', 'description', page.description);
   html = replaceOrInsertMeta(html, 'property', 'og:title', page.title);
   html = replaceOrInsertMeta(html, 'property', 'og:description', page.description);
@@ -146,6 +213,19 @@ function renderPage(template, page) {
   );
   html = setCanonical(html, canonicalUrl);
   html = setRootShell(html, page);
+  if (page.editorial) {
+    // CRA's template is not server-rendered by Helmet. Mark the route-specific
+    // tags as managed so navigation to another route cannot keep stale canonicals
+    // or duplicate index/noindex directives.
+    html = html.replace(/<meta\b[^>]*>/gi, tag => {
+      if (!/(?:name=["'](?:description|robots|googlebot|twitter:title|twitter:description)["']|property=["']og:(?:title|description|url)["'])/i.test(tag)) return tag;
+      return /\bdata-rh=/.test(tag) ? tag : tag.replace(/<meta/i, '<meta data-rh="true"');
+    });
+    html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, tag =>
+      /\bdata-rh=/.test(tag) ? tag : tag.replace(/<link/i, '<link data-rh="true"'));
+    html = addEditorialStructuredData(html, page, canonicalUrl);
+    verifyEditorialOutput(html, page, canonicalUrl);
+  }
   return html;
 }
 
