@@ -1,8 +1,9 @@
 import { bookingAPI } from '../../../shared/api/api';
 import journeySessionAPI from '../../../shared/api/journeySessionApi';
 
-const LEGACY_BAGGAGE_KEY = 'faretransit:baggage-requests:v1';
 import { promoPrice } from '../steps/optionalFlexAssist.mjs';
+
+const LEGACY_BAGGAGE_KEY = 'faretransit:baggage-requests:v1';
 
 const MAX_BAGS = 3;
 let originalJourneyUpdate = null;
