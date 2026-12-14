@@ -4,6 +4,7 @@ import {generateTicketPdf} from './ticket.pdf.mjs';
 import {archivePathForJob} from './ticket.recipients.mjs';
 import {deliverySubject} from './ticket.subject.mjs';
 import {trackingHtml,trackable} from './ticket.activity.mjs';
+import {readLinkedAuthorization,sharedFinalTicketEnabled} from './ticket.linked-authorization.mjs';
 const bucket='independent-ticket-pdfs';
 async function archivedPdf(job){
  const store=supabase.storage.from(bucket);
@@ -40,11 +41,32 @@ async function processJob(job){
   await finish(job,{status:'failed',retry_safe:true,last_error:'PDF could not be generated or archived; no email was attempted'});
   return;
  }
+ let liveAuthorization=null,sourceId=null;
+ if(sharedFinalTicketEnabled()){
+  try{
+   const t=await supabase.from('independent_tickets').select('source_booking_id').eq('id',job.ticket_id).maybeSingle();
+   if(t.error||!t.data)throw Error('Ticket unavailable');
+   sourceId=t.data.source_booking_id;
+   if(sourceId){
+    liveAuthorization=await readLinkedAuthorization(sourceId,p.snapshot?.customer?.email);
+    if(!liveAuthorization||(p.source_booking_revision!=null&&Number(p.source_booking_revision)!==liveAuthorization.revision)||(p.source_authorization_id&&p.source_authorization_id!==liveAuthorization.authorizationId)||(!p.source_delivery_id&&p.delivery_action!=='resend'&&!p.source_booking_revision))throw Error('Booking authorization changed');
+   }
+  }catch{
+   await finish(job,{status:'failed',retry_safe:false,last_error:'Current linked booking authorization could not be verified; no email was attempted. Review the current ticket.'});return;
+  }
+ }
  try{
   const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.resendApiKey,'Content-Type':'application/json','Idempotency-Key':'ft-independent-'+job.idempotency_key},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[p.recipient],subject:deliverySubject(p),html:trackingHtml(job),text:p.text,...(trackable(job)?{tags:[{name:'ft_delivery',value:job.id}]}:{}),reply_to:'support@faretransit.com',attachments:[{filename:'FareTransit-ticket.pdf',content:pdf.toString('base64')}]})});
   if(r.ok){
    const data=await r.json();
    await finish(job,data.id?{status:'sent',provider_id:data.id,last_error:null}:{status:'uncertain',last_error:'Provider returned no message ID'});
+   // Acceptance is not delivery. Never change payment or booking lifecycle.
+   if(data.id&&sourceId&&liveAuthorization&&!p.source_delivery_id&&p.delivery_action!=='resend'&&p.snapshot?.documentType==='ticket'&&String(p.recipient).toLowerCase()===String(p.snapshot?.customer?.email).toLowerCase()){
+    try{
+     const result=await supabase.from('bookings').update({final_confirmation_email_status:'SENT',final_confirmation_email_id:data.id,final_confirmation_email_sent_at:new Date().toISOString(),final_confirmation_email_recipient:p.recipient,final_confirmation_email_error:null}).eq('id',sourceId).eq('booking_revision',liveAuthorization.revision).eq('authorization_token',liveAuthorization.token).eq('authorization_status','AUTHORIZED').is('deleted_at',null).select('id').maybeSingle();
+     if(result.error||!result.data)console.error('Linked ticket accepted; CRM projection requires reconciliation',job.id);
+    }catch{console.error('Linked ticket accepted; CRM projection requires reconciliation',job.id);}
+   }
   }else if(r.status===429&&job.attempts<4){
    const retry=Math.min(900,Math.max(60,Number(r.headers.get('retry-after'))||60*Math.pow(2,job.attempts-1)));
    await finish(job,{status:'queued',next_attempt_at:new Date(Date.now()+1000*(retry+Math.random()*10)).toISOString(),last_error:'Provider rate limited the request'});

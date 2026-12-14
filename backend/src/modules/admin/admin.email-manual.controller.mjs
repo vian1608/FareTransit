@@ -1,3 +1,4 @@
+import {sharedFinalTicketEnabled,sharedFinalTicketConflict} from '../independent-tickets/ticket.linked-authorization.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 
@@ -46,6 +47,7 @@ export const adminEmailManualController = {
         .trim()
         .toLowerCase()
         .replace(/-/g, '_');
+      if(requestedType==='final_ticket'&&sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
       const config = TYPE_MAP[requestedType];
       if (!config) {
         return res.status(400).json({

@@ -6,6 +6,7 @@ import CompactSection from './CompactSection';
 import TicketHistory,{TicketActivity,RecentTickets} from './TicketHistory';
 import {parseBaggageAllowance,formatBaggageAllowance} from './baggageAllowance';
 import React,{useEffect,useRef,useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {parseGdsLine} from '../../shared/utils/gdsItineraryHelper';
 import './IndependentTicket.css';
@@ -76,6 +77,8 @@ function RecipientFields({values,onChange,max=5,label='Additional email addresse
 }
 const validAddress=v=>typeof v==='string'&&v.length<=254&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v.trim());
 export default function IndependentTicketPage(){
+ const [params]=useSearchParams();
+ const requestedBooking=params.get('booking')||'',requestedPreview=params.get('preview')==='1';
  const persistenceEnabled=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true';
  const sendingEnabled=persistenceEnabled&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
  const [service,setService]=useState(''),[mode,setMode]=useState(''),[bid,setBid]=useState(''),[source,setSource]=useState(null),[sourceRef,setSourceRef]=useState(''),[draft,setDraft]=useState(blank),[record,setRecord]=useState(null),[deliveries,setDeliveries]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null),[showGds,setShowGds]=useState(false),[confirm,setConfirm]=useState(false);
@@ -99,6 +102,31 @@ export default function IndependentTicketPage(){
   let active=true,inFlight=false;const refresh=async()=>{if(document.hidden||inFlight)return;inFlight=true;try{const r=await api.get(root+'/tickets/'+record.id);if(active)setDeliveries(r.data.deliveries||[]);}catch{/* Retain prior delivery details; never reset the editor. */}finally{inFlight=false;}};
   const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);};
  },[record?.id,persistenceEnabled]);
+ useEffect(()=>{
+  if(!requestedBooking)return undefined;
+  let active=true;
+  setBusy(true);setError('');setNotice('');setService('flight');setMode('booking');setBid(requestedBooking);setHistoryOpen(false);setSource(null);setSourceRef('');setRecord(null);setDraft(blank());setDeliveries([]);setPreview(null);setConfirm(false);
+  setExtraEmails([]);setForward(null);setResendTarget(null);setResendVerified(false);resendRequest.current=null;
+  const load=async()=>{
+   try{
+    const r=await api.get(root+'/bookings/'+encodeURIComponent(requestedBooking));
+    if(!active)return;
+    let document=r.data.data,record=null,deliveries=[];
+    if(persistenceEnabled&&r.data.existingTicketId){
+     const saved=await api.get(root+'/tickets/'+encodeURIComponent(r.data.existingTicketId));
+     if(!active)return;
+     record=saved.data.data;deliveries=saved.data.deliveries||[];
+     if(record?.source_booking_id!==r.data.sourceBookingId)throw Error('Saved ticket belongs to another booking');
+     document=record.draft;
+    }
+    setDraft(document);setRecord(record);setDeliveries(deliveries);setSource(r.data.sourceBookingId);setSourceRef(r.data.reference||'');setEditorEpoch(v=>v+1);
+    setNotice(record?'Existing linked ticket loaded. Review current booking facts and use delivery history to resend.':'Booking imported for review; no email sent.');
+    if(requestedPreview){const p=await api.post(root+'/preview',{data:document,sourceBookingId:r.data.sourceBookingId});if(active)setPreview(p.data);}
+   }catch(e){if(active)setError(e.response?.data?.error?.message||e.message);}
+   finally{if(active)setBusy(false);}
+  };
+  load();return()=>{active=false;};
+ },[requestedBooking,requestedPreview,persistenceEnabled]);
  const run=async(fn)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.response?.data?.error?.message||e.userMessage||e.message);}finally{lock.current=false;setBusy(false);}};
  const update=fn=>{setDraft(d=>({...reconcileSeats(fn(d)),verified:false}));setPreview(null);setConfirm(false);};
  const patch=(key,value)=>update(d=>({...d,[key]:value}));

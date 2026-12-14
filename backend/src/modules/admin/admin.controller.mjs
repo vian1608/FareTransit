@@ -1,3 +1,4 @@
+import {sharedFinalTicketEnabled,sharedFinalTicketConflict} from '../independent-tickets/ticket.linked-authorization.mjs';
 import adminService from './admin.service.mjs';
 import bookingService from '../bookings/booking.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -62,6 +63,7 @@ export const adminController = {
         } else if (type === 'authorization') {
           rendered = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
         } else if (type === 'final_ticket') {
+          if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
           rendered = await emailRendererService.renderFinalTicketEmail(booking);
         } else {
           return res.status(400).json({
@@ -104,6 +106,7 @@ export const adminController = {
       const { id } = req.params;
       const { type, emailType } = req.body || {};
       const targetType = type || emailType || 'booking_request';
+      if(String(targetType).trim().toLowerCase().replace(/-/g,'_')==='final_ticket'&&sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
 
       const booking = await bookingRepository.getCompleteBookingById(id);
       if (!booking) {
@@ -1186,6 +1189,7 @@ export const adminController = {
       }
 
       if (['send_final_ticket_email', 'resend_final_ticket_email'].includes(action)) {
+        if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
         const recipientEmail = booking.final_confirmation_email_recipient || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email;
         if (!recipientEmail || !recipientEmail.includes('@')) {
           return res.status(400).json({
@@ -1419,6 +1423,7 @@ export const adminController = {
 
   sendFinalTicketEmail: async (req, res, next) => {
     try {
+      if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
       const { id } = req.params;
       const emailResult = await sendFinalTicketEmail(id);
       if (emailResult.success) {
