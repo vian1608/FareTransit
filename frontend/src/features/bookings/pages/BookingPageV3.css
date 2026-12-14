@@ -484,3 +484,19 @@
   .booking-v3-primary { flex: 1; }
   .booking-v3-submit-btn { min-width: 0; width: 100% !important; }
 }
+
+/* Optional Flex Assist: accessible, non-blocking, scoped checkout controls. */
+.booking-page-v3 .ft-optional-flex{border:1px solid var(--ft-border,#d5dce6);border-radius:14px;padding:18px;margin-top:16px;background:var(--ft-surface-1,#fff)}
+.booking-page-v3 .ft-optional-flex__tag{display:inline-block;margin-inline-start:8px;font-size:12px;font-weight:600;color:var(--ft-ink-2,#475569);border:1px solid var(--ft-border,#d5dce6);border-radius:20px;padding:3px 8px;vertical-align:middle}
+.booking-page-v3 .ft-optional-flex__actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px;font-size:14px;color:var(--ft-ink-2,#475569)}
+.booking-page-v3 .ft-optional-flex__secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--ft-accent,#2563eb);background:var(--ft-surface-1,#fff);color:var(--ft-accent,#2563eb);font-weight:650;cursor:pointer}
+.booking-page-v3 .ft-optional-flex__secondary:hover{background:var(--ft-surface-3,#eef2ff)}
+.booking-page-v3 .ft-optional-flex__secondary:focus-visible{outline:2px solid var(--ft-focus,#2563eb);outline-offset:3px}
+.booking-page-v3 .ft-optional-flex__continue{gap:12px;flex-wrap:wrap;align-items:center}
+.booking-page-v3 .ft-optional-flex__continue>span{font-size:13px;color:var(--ft-ink-2,#475569)}
+.booking-page-v3 .ft-optional-flex--payment{padding:12px;margin:12px 0;font-size:13px}
+.booking-page-v3 .ft-optional-flex__check{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.booking-page-v3 .ft-optional-flex__check input{width:18px;height:18px;flex:0 0 18px;accent-color:var(--ft-accent,#2563eb)}
+.booking-page-v3 .ft-optional-flex__check small{display:block;margin-top:4px;color:var(--ft-ink-2,#475569)}
+.booking-page-v3 .ft-optional-flex--payment p{font-size:12px;line-height:1.5;margin:8px 0 0;color:var(--ft-ink-2,#475569)}
+@media(max-width:640px){.booking-page-v3 .ft-optional-flex__continue{flex-direction:column;align-items:stretch}.booking-page-v3 .ft-optional-flex__secondary{width:100%}}

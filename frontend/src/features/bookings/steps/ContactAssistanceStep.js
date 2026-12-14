@@ -42,6 +42,9 @@ export default function ContactAssistanceStep({
   specialRequests,
   setSpecialRequests,
   onContinue,
+  onExploreProtection,
+  tripProtection,
+  flexAmount,
 }) {
   const [baggageQuote, setBaggageQuote] = useState(null);
   const [baggageLoading, setBaggageLoading] = useState(false);
@@ -225,8 +228,20 @@ export default function ContactAssistanceStep({
         </label>
       </div>
 
-      <div className="booking-v3-actions booking-v3-actions--end">
-        <button type="button" className="booking-v3-primary" onClick={onContinue}>Continue to Trip Protection <span aria-hidden="true">→</span></button>
+      <div className="booking-v3-subcard ft-optional-flex">
+        <div className="booking-v3-card-heading-row">
+          <span className="booking-v3-card-heading-icon"><i className="fas fa-shield-alt" aria-hidden="true" /></span>
+          <div><h2>FareTransit Flex Assist <small className="ft-optional-flex__tag">Optional</small></h2>
+          <p>{tripProtection === true ? 'Flex Assist is currently added to your reservation.' : 'Extra agency assistance when travel plans change. You can continue without it.'}</p></div>
+        </div>
+        <div className="ft-optional-flex__actions">
+          <button type="button" className="ft-optional-flex__secondary" onClick={onExploreProtection}>{tripProtection === true ? 'Review or remove Flex Assist' : 'Explore Trip Protection'} <span aria-hidden="true">→</span></button>
+          <span>{tripProtection === true ? 'Added: ' : 'Optional offer: '}${Number(flexAmount || 0).toFixed(2)} USD</span>
+        </div>
+      </div>
+      <div className="booking-v3-actions booking-v3-actions--end ft-optional-flex__continue">
+        <span>{tripProtection === true ? 'Your selected Flex Assist will be included.' : 'Continue without Flex Assist at no extra charge.'}</span>
+        <button type="button" className="booking-v3-primary" onClick={onContinue}>Continue to Payment <span aria-hidden="true">→</span></button>
       </div>
     </section>
   );

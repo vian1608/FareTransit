@@ -8,6 +8,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const bookingEntry = read('frontend/src/features/bookings/pages/BookingPage.js');
 const bookingPage = read('frontend/src/features/bookings/pages/BookingPageV3.js');
+const contactStep = read('frontend/src/features/bookings/steps/ContactAssistanceStep.js');
 const cardEntry = read('frontend/src/features/bookings/components/PaymentCardEntry.js');
 const bookingFixesCss = read('frontend/src/features/bookings/pages/BookingPageV3Fixes.css');
 const manualRoutes = read('backend/src/modules/secure-payments/secure-payment.routes.mjs');
@@ -18,12 +19,14 @@ const backendEnvExample = read('backend/.env.example');
 const rootPackage = read('package.json');
 const localDevLauncher = read('scripts/dev.mjs');
 
-test('FareTransit four-step checkout stores billing and masked card metadata without a customer gateway', async t => {
-  await t.test('four-step booking entry point is active', () => {
+test('FareTransit three-stage checkout stores billing and masked card metadata without a customer gateway', async t => {
+  await t.test('three mandatory checkout stages and optional protection are active', () => {
     assert.match(bookingEntry, /BookingPageV3/);
     assert.match(bookingPage, /Traveller Details/);
     assert.match(bookingPage, /Contact & Assistance/);
-    assert.match(bookingPage, /Trip Protection/);
+    assert.match(contactStep, /Explore Trip Protection/);
+    assert.match(bookingPage, /onContinue=\{\(\) => goToStep\(4\)\}/);
+    assert.doesNotMatch(bookingPage, /validateProtection/);
     assert.match(bookingPage, /Payment/);
     assert.doesNotMatch(bookingPage, /booking-hero-premium/);
   });

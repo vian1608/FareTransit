@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   buildAuthoritativeTripAddonQuote,
+  applyFinalFlexSelection,
   applyAuthoritativeTripAddonPricing,
 } from '../src/modules/addons/trip-addon-pricing.service.mjs';
 
@@ -49,6 +50,19 @@ const noFlex = buildAuthoritativeTripAddonQuote({
 assert.equal(noFlex.flexAssist.price, 0);
 assert.equal(noFlex.addOnTotal, 0);
 
+// The final reviewed checkbox controls charges even if an older draft write wins.
+for (const finalChoice of [false, true, false]) {
+  const finalPayload = applyFinalFlexSelection(checkout, { tripAddons: { flexAssist: { selected: finalChoice, price: 9999 }, baggage: [] }, customer_price: 1 });
+  const finalQuote = buildAuthoritativeTripAddonQuote(finalPayload);
+  assert.equal(finalQuote.flexAssist.selected, finalChoice);
+  assert.equal(finalQuote.addOnTotal, finalChoice ? 85 : 0);
+  assert.deepEqual(finalQuote.baggage, quote.baggage);
+  assert.equal(finalQuote.ticketBase, 1000);
+  assert.equal(applyAuthoritativeTripAddonPricing({}, finalQuote).customer_price, finalChoice ? 1085 : 1000);
+}
+assert.equal(applyFinalFlexSelection(checkout, { tripAddons: { flexAssist: { selected: 'false' } } }), checkout);
+assert.equal(buildAuthoritativeTripAddonQuote(applyFinalFlexSelection(checkout, { trip_addons: { flexAssist: { selected: false } } })).addOnTotal, 0);
+
 function source(relativePath) {
   return fs.readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
 }
@@ -57,6 +71,8 @@ const ui = source('../../frontend/src/features/bookings/addons/installTripAddons
 assert.match(ui, /faretransit:trip-addons:/, 'checkout state must be scoped to checkout token');
 assert.match(ui, /Customize Your Trip/, 'checkout must have a dedicated trip-customization stage');
 assert.match(ui, /MAX_BAGS = 3/, 'frontend max baggage must match server/database contract');
+assert.match(ui, /if \(isV3Checkout\(\) \|\| !checkoutToken\(\)/);
+assert.match(ui, /if \(isV3Checkout\(\) \|\| !patch\?\.payload/);
 assert.match(ui, /not travel insurance/i);
 assert.match(ui, /paid separately/i);
 assert.match(ui, /Request a Change/, 'My Bookings must expose Flex change requests');

@@ -79,6 +79,15 @@ function normalizeBaggage(rawBaggage, { passengerCount, hasReturn }) {
   return [...deduped.values()];
 }
 
+// A final explicit choice overrides a stale draft, but never client-supplied prices,
+// itinerary fields or unrelated baggage. Legacy callers without a Boolean retain the draft.
+export function applyFinalFlexSelection(checkoutPayload = {}, bookingPayload = {}) {
+  const selected = bookingPayload.tripAddons?.flexAssist?.selected ?? bookingPayload.trip_addons?.flexAssist?.selected;
+  if (typeof selected !== 'boolean') return checkoutPayload;
+  const addons = checkoutPayload.addons || checkoutPayload.tripAddons || {};
+  return { ...checkoutPayload, addons: { ...addons, flexAssist: { selected } } };
+}
+
 export function buildAuthoritativeTripAddonQuote(checkoutPayload = {}) {
   const ticketBase = calculateTicketSellingBase(checkoutPayload);
   const passengerCount = getPassengerCount(checkoutPayload.searchParams || {});
