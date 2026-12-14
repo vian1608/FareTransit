@@ -1,4 +1,5 @@
 import supabase from '../../integrations/supabase/supabase.client.mjs';
+import {eligibleLinkedDocument} from './ticket.source-validation.mjs';
 export function sharedFinalTicketEnabled(){
  return ['INDEPENDENT_TICKETS_ENABLED','INDEPENDENT_TICKET_PERSISTENCE_ENABLED','INDEPENDENT_TICKET_EMAIL_ENABLED','INDEPENDENT_TICKET_WORKER_ENABLED'].every(k=>process.env[k]==='true');
 }
@@ -6,6 +7,11 @@ export const sharedFinalTicketConflict=res=>res.status(409).json({success:false,
 const status=v=>String(v||'').trim().toUpperCase();
 export function eligibleLinkedBooking(b,email){
  return Boolean(b?.id&&!b.deleted_at&&Number.isInteger(b.booking_revision)&&b.booking_revision>0&&b.authorization_token&&status(b.authorization_status)==='AUTHORIZED'&&!['DRAFT','PENDING','AWAITING_AUTHORIZATION','REAUTHORIZATION_REQUIRED','CANCELLED','CANCELED','REFUNDED','VOID','VOIDED','FAILED'].includes(status(b.status))&&status(b.status)&&email&&String(b.email||'').trim().toLowerCase()===String(email).trim().toLowerCase());
+}
+export async function readLinkedDocument(id,email){
+ const {data:b,error}=await supabase.from('bookings').select('id,status,deleted_at,email,booking_revision,authorization_status,authorization_token').eq('id',id).maybeSingle();
+ if(error)throw Error('Linked booking lookup failed');
+ return eligibleLinkedDocument(b,email)?b:null;
 }
 export async function readLinkedAuthorization(id,email){
  const {data:b,error}=await supabase.from('bookings').select('id,status,deleted_at,email,booking_revision,authorization_status,authorization_token').eq('id',id).maybeSingle();
