@@ -519,3 +519,71 @@
   .tfs-flight-detail-heading,
   .tfs-flight-fare-notes { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Keep expanded flight results on the same palette as the public dark theme.
+   Scope these overrides to the flight card so day mode and other routes are unchanged. */
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-detail-heading {
+  background: var(--ft-surface-2);
+  border-bottom-color: var(--ft-border);
+  color: var(--ft-ink);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-cabin span,
+html[data-ft-theme="dark"] .tfs-flight-option .carrier-logo-fallback {
+  background: var(--ft-surface-3);
+  color: var(--ft-ink-2);
+  box-shadow: inset 0 0 0 1px var(--ft-border-strong);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__line,
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-aggregate-line i {
+  background: var(--ft-ink-3);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__line::before,
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__line::after {
+  background: var(--ft-surface-2);
+  border-color: var(--ft-ink-2);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__line i {
+  background: var(--ft-surface-2);
+  color: var(--ft-accent);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-layover {
+  background: var(--ft-surface-3);
+  border-color: var(--ft-border-strong);
+  color: var(--ft-ink-2);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-layover strong,
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__meta strong {
+  color: var(--ft-ink);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option :is(.tfs-flight-layover i, .tfs-flight-fare-notes i) {
+  color: var(--ft-accent);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option :is(.tfs-flight-price__original, .tfs-flight-aggregate-route span, .tfs-flight-aggregate-route small, .tfs-flight-aggregate-line, .tfs-flight-schedule__times sup, .tfs-flight-expand) {
+  color: var(--ft-ink-2);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-price__saving {
+  color: var(--ft-low);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-segment__meta span:not(:last-child)::after {
+  color: var(--ft-ink-3);
+}
+
+html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-schedule {
+  border-color: var(--ft-border);
+}
+
+@media (max-width: 820px) {
+  html[data-ft-theme="dark"] .tfs-flight-option .tfs-flight-aggregate-line {
+    background: var(--ft-ink-3);
+  }
+}
