@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import enterpriseRentalApi from '../enterpriseRentalApi';
@@ -8,6 +8,20 @@ import './CarRentalCheckoutPage.css';
 const emptyCustomer = { firstName: '', lastName: '', email: '', phone: '', age: 25 };
 const emptyBilling = { address1: '', address2: '', city: '', state: '', postal: '', country: 'US' };
 
+// Reuse the same private retry key for a quote, including after a page reload.
+function checkoutRetryKey(quoteToken, cache) {
+  if (cache.current?.quoteToken === quoteToken) return cache.current.key;
+  const storageKey = `ft-rental-retry:${quoteToken}`;
+  let key;
+  try { key = sessionStorage.getItem(storageKey); } catch { /* storage unavailable */ }
+  if (!/^[a-f0-9]{64}$/.test(key || '')) {
+    key = Array.from(window.crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem(storageKey, key); } catch { /* memory fallback */ }
+  }
+  cache.current = { quoteToken, key };
+  return key;
+}
+
 function money(amount, currency = 'USD') {
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(amount || 0)); }
   catch { return `$${Number(amount || 0).toFixed(2)}`; }
@@ -16,6 +30,7 @@ function money(amount, currency = 'USD') {
 export default function CarRentalCheckoutPage() {
   const { quoteToken } = useParams();
   const navigate = useNavigate();
+  const retryKeyRef = useRef(null);
   const [quote, setQuote] = useState(null);
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [customer, setCustomer] = useState(emptyCustomer);
@@ -50,7 +65,7 @@ export default function CarRentalCheckoutPage() {
 
   const ensureOrder = async () => {
     if (order) return order;
-    const created = await enterpriseRentalApi.createOrder({ quoteToken, customer, billing });
+    const created = await enterpriseRentalApi.createOrder({ quoteToken, customer, billing, clientRequestId: checkoutRetryKey(quoteToken, retryKeyRef) });
     setOrder(created);
     return created;
   };
