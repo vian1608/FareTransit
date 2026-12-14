@@ -396,3 +396,14 @@ test('one-to-one matching retains known optional fields for repeated flight iden
  assert.deepEqual(validateLinkedBooking(source,{...base,segments:[known,other]}),[]);
  assert.ok(validateLinkedBooking(source,{...base,segments:[other,other]}).length);
 });
+
+
+test('missing legacy ticket numbers return validation errors instead of throwing',()=>{
+ const d=normalizeTicket({documentType:'ticket',customer:{email:'sample@example.test'},passengers:[{name:'Sample Traveler',ticketNumber:'0160000000000'}],references:[{carrier:'UA',pnr:'ABC123'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}]});
+ delete d.passengers[0].ticketNumber;
+ assert.ok(validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+ d.passengers[0].ticketNumber=null;
+ assert.ok(validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+ d.documentType='itinerary';
+ assert.ok(!validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+});
