@@ -116,6 +116,16 @@ jobs:
           CI: "false"
         run: npm run build
 
+      - name: Install isolated footer browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/footer-browser" --no-save --no-package-lock playwright@1.51.1 axe-core@4.10.3
+          "$RUNNER_TEMP/footer-browser/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Verify shared footer in Chromium
+        env:
+          FOOTER_BROWSER_TOOLS: ${{ runner.temp }}/footer-browser/node_modules
+        run: node frontend/scripts/verify-footer-browser.cjs
+
   migration-safety:
     name: Database migration safety
     runs-on: ubuntu-latest

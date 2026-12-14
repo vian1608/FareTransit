@@ -280,8 +280,8 @@ html[data-ft-theme] :is(.booking-v3-protection-card.is-selected,.booking-v3-prot
 html[data-ft-theme] :is(.booking-v3-inline-error,.booking-v3-field-error,.booking-v3-card-error,.traveldate-input-error) {color:var(--ft-severe)!important;}
 /* Shared footer, including mobile disclosure controls. */
 html[data-ft-theme] .footer {background:var(--ft-surface-1)!important;color:var(--ft-ink-2)!important;border-top:1px solid var(--ft-border)!important;box-shadow:none!important;}
-html[data-ft-theme] .footer :is(h3,h4,.footer-section__toggle) {color:var(--ft-ink)!important;background:transparent!important;}
-html[data-ft-theme] .footer :is(p,a,.footer-bottom p) {color:var(--ft-ink-2)!important;}
+html[data-ft-theme] .footer :is(h2,h3,.footer-section__toggle) {color:var(--ft-ink)!important;background:transparent!important;}
+html[data-ft-theme] .footer :is(p,a,li,address,.footer-bottom p) {color:var(--ft-ink-2)!important;}
 html[data-ft-theme] .footer a:hover {color:var(--ft-accent)!important;}
 html[data-ft-theme] .footer :is(.footer-bottom,.footer-section--collapsible) {border-color:var(--ft-border)!important;}
 @media(max-width:768px){html[data-ft-theme] .hero-slider__ui{padding:12px 16px 8px!important;}html[data-ft-theme] .travel-home-hero{padding-top:18px!important;}html[data-ft-theme] .airport-autocomplete-container .autocomplete-input{font-size:16px!important;}html[data-ft-theme] .traveldate-popover .traveldate-day{height:34px!important;}}
@@ -448,7 +448,7 @@ html[data-ft-corners="travel-risk"] {
     input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),
     textarea,
     select) { border-radius: var(--ft-radius) !important; }
-  html[data-ft-corners="travel-risk"] :is(button:not([role=radio]):not([role=switch]),
+  html[data-ft-corners="travel-risk"] :is(button:not([role=radio]):not([role=switch]):not(.ft-support-widget__trigger),
     input[type=submit],
     input[type=button],
     input[type=reset],
@@ -543,7 +543,7 @@ html[data-ft-corners="travel-risk"] {
     .booking-v3-payment-radio > span,
     button[class*='carousel-dot'],
     button[class*='__dot'],
-    button[class*='-dot']) { border-radius: 50% !important; }
+    button[class*='-dot'], button.ft-support-widget__trigger) { border-radius: 50% !important; }
   @media (max-width: 768px) {
     html[data-ft-corners="travel-risk"] .header .nav {
       border-radius: 0 0 var(--ft-radius) var(--ft-radius) !important;
