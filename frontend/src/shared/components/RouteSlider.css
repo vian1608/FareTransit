@@ -39,13 +39,14 @@
 }
 
 .route-slider {
+  position: relative;
   display: flex;
   gap: 1.5rem;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 2rem; /* space for scrollbar */
+  padding-bottom: 14px; /* compact breathing room above the scrollbar */
 }
 
 /* Hide scrollbar for a cleaner look but keep functionality */
@@ -146,4 +147,63 @@
   .route-slider {
     padding-bottom: 0.5rem;
   }
+}
+
+
+/* Match the same Travel Risk control palette without altering route photos,
+   carousel sizing or scroll-snap behavior. */
+@layer ft-route-slider-theme {
+  html[data-ft-theme] .route-slider-title {color:var(--ft-ink) !important;}
+  html[data-ft-theme] .route-slider-card {
+    background:var(--ft-surface-1) !important;
+    border-color:var(--ft-border-strong) !important;
+    color:var(--ft-ink) !important;
+    border-radius:var(--ft-radius-lg) !important;
+    box-shadow:var(--ft-shadow) !important;
+  }
+  html[data-ft-theme] .route-slider-content h3 {color:var(--ft-ink) !important;}
+  html[data-ft-theme] .route-slider-content p {color:var(--ft-ink-2) !important;}
+  html[data-ft-theme] .route-slider-cta {
+    background:var(--ft-cta) !important;
+    color:var(--ft-accent-ink) !important;
+    -webkit-text-fill-color:var(--ft-accent-ink) !important;
+    border-color:transparent !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow) {
+    background:var(--ft-control-gradient) !important;
+    border:1px solid var(--ft-button-border) !important;
+    color:var(--ft-ink) !important;
+    border-radius:var(--ft-radius-sm) !important;
+    box-shadow:var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow):hover {
+    background:var(--ft-control-hover-gradient) !important;
+    border-color:var(--ft-control-hover-border) !important;
+  }
+  html[data-ft-theme] :is(.slider-control-btn,.route-slider-mobile-arrow) i {color:inherit !important;}
+  html[data-ft-theme] .route-slider-mobile-dot {background:var(--ft-border-strong) !important;}
+  html[data-ft-theme] .route-slider-mobile-dot--active {background:var(--ft-accent) !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-track {background:var(--ft-surface-2);}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb {background:var(--ft-border-strong);}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb:hover {background:var(--ft-ink-3);}
+}
+
+
+/* Theme-aware horizontal scrollbar: no bright full-width track in night mode.
+   Preserve the native draggable scrollbar and existing carousel navigation. */
+html[data-ft-theme] .route-slider {--ft-scroll-thumb: #45454d;}
+html[data-ft-theme="light"] .route-slider {--ft-scroll-thumb: #b8c0cc;}
+@layer ft-route-scrollbar {
+  html[data-ft-theme] .route-slider {
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--ft-scroll-thumb) transparent !important;
+  }
+  html[data-ft-theme] .route-slider::-webkit-scrollbar {height:6px !important;background:transparent !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-track {background:transparent !important;border:0 !important;box-shadow:none !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb {background:var(--ft-scroll-thumb) !important;border:0 !important;border-radius:6px !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-thumb:hover {background:var(--ft-ink-3) !important;}
+  html[data-ft-theme] .route-slider::-webkit-scrollbar-corner {background:transparent !important;}
+}
+@media (forced-colors: active) {
+  html[data-ft-theme] .route-slider {--ft-scroll-thumb: ButtonText;}
 }

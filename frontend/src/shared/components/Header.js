@@ -1,12 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './Header.css';
 import './HeaderLayoutOverrides.css';
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [uiTheme, setUiTheme] = useState(() => {
+    try { return window.localStorage.getItem('faretransit-ui-theme') === 'dark' ? 'dark' : 'light'; }
+    catch (_) { return document.documentElement.dataset.ftTheme || 'light'; }
+  });
+  const changeUiTheme = (theme) => {
+    document.documentElement.dataset.ftTheme = theme;
+    setUiTheme(theme);
+    try { window.localStorage.setItem('faretransit-ui-theme', theme); } catch (_) { /* private browsing */ }
+  };
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  // SPA transitions must not leak public theme rules into the admin UI.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (/^\/admin(?:\/|$)/.test(location.pathname)) {
+      delete root.dataset.ftTheme;
+      delete root.dataset.ftCorners;
+    } else {
+      root.dataset.ftTheme = uiTheme;
+      root.dataset.ftCorners = 'travel-risk';
+    }
+  }, [location.pathname, uiTheme]);
+  useEffect(() => {
+    const syncTheme = (event) => {
+      if (event.key === 'faretransit-ui-theme') setUiTheme(event.newValue === 'dark' ? 'dark' : 'light');
+    };
+    window.addEventListener('storage', syncTheme);
+    return () => window.removeEventListener('storage', syncTheme);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -77,6 +104,16 @@ function Header() {
           </Link>
         </div>
 
+        {!isAdminRoute && (
+          <div className="ft-theme-switch" role="group" aria-label="Color theme">
+            <button type="button" aria-label="Day mode" aria-pressed={uiTheme === 'light'} onClick={() => changeUiTheme('light')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><span>Day</span>
+            </button>
+            <button type="button" aria-label="Night mode" aria-pressed={uiTheme === 'dark'} onClick={() => changeUiTheme('dark')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471Z"/></svg><span>Night</span>
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="nav-toggle"

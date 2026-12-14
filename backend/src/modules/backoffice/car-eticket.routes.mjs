@@ -35,6 +35,7 @@ async function resolveReference(idOrReference) {
 function validateTicketEligibility(bundle) {
   if (bundle?.reservation?.service_type !== 'CAR') throw serviceError('WRONG_SERVICE_TYPE', 'Only car reservations can use this e-ticket workflow.', 409);
   if (bundle?.latestAuthorization?.status !== 'AUTHORIZED') throw serviceError('AUTHORIZATION_REQUIRED', 'Customer authorization is required before sending the e-ticket.', 409);
+  if (bundle?.reservation?.authorization_status !== 'AUTHORIZED' || !['READY_TO_BOOK', 'BOOKED'].includes(bundle?.reservation?.reservation_status)) throw serviceError('INVALID_RESERVATION_STATE', 'Only currently authorized, ready-to-book or booked rentals may be ticketed.', 409);
   const recipient = clean(bundle?.travellers?.find(item => item.role === 'PRIMARY_DRIVER')?.email || bundle?.travellers?.[0]?.email || bundle?.reservation?.customer_email);
   if (!recipient) throw serviceError('CUSTOMER_EMAIL_REQUIRED', 'Customer email is required before sending the e-ticket.', 409);
 }
@@ -91,7 +92,10 @@ router.post('/bookings/cars/:id/ticket/send', requirePermission('bookings.cars.e
       ? currentBundle
       : await reservationService.markReservationBooked(reference, { supplierConfirmation }, actorId);
 
+    validateTicketEligibility(bookedBundle);
+    if (clean(bookedBundle?.car?.supplier_confirmation) !== supplierConfirmation || bookedBundle?.reservation?.reservation_status !== 'BOOKED') throw serviceError('BOOKING_CHANGED', 'The booking changed; review it before sending.', 409);
     const email = await sendCarEticketEmail({ bundle: bookedBundle, supplierConfirmation });
+    if (email.simulated || !email.id) throw serviceError('EMAIL_NOT_ACCEPTED', 'No email provider acceptance was recorded. The rental remains booked.', 503);
 
     await recordActivity(bookedBundle, 'CAR_ETICKET_SENT', actorId, {
       supplierConfirmation,

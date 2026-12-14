@@ -1,10 +1,14 @@
+import { emailReturnDateError } from './email-return-date-guard.mjs';
+import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
+import { appendPassengerManifest, renderPassengerManifestText } from './passenger-manifest-renderer.mjs';
+import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import Handlebars from 'handlebars';
 import env from '../../config/env.mjs';
+import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 import { buildCanonicalItinerary } from '../../shared/utils/airline-lookup.mjs';
-import passengerAuthorizationService from '../authorizations/passenger-authorization.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import { renderEmailItineraryHtml, renderEmailItineraryText } from './email-itinerary-renderer.mjs';
 
@@ -34,12 +38,14 @@ export const emailRendererService = {
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const currency = (booking.currency || 'USD').toUpperCase();
     const currencySymbol = currency === 'EUR' ? '€' : (currency === 'GBP' ? '£' : '$');
@@ -82,6 +88,7 @@ export const emailRendererService = {
     const template = Handlebars.compile(templateSource);
     const templateData = {
       emailHeaderSubtitle: 'FLIGHT RESERVATION CONFIRMATION',
+      bookingLookupUrl: publicBookingLookupUrl(booking, confirmationCode),
       confirmationCode,
       passengerFirstName,
       passengerName,
@@ -90,7 +97,7 @@ export const emailRendererService = {
       currency,
       paymentMethod: 'Card Authorization Pending',
       paymentDate: bookingDate,
-      passengerCount: (booking.travellers?.length || 1).toString(),
+      passengerCount: String(passengerManifest(booking).total || 'Not recorded'),
       outboundRoute: outSeg.originCode && outSeg.destinationCode ? `${outSeg.originCode} → ${outSeg.destinationCode}` : 'Outbound Flight',
       outboundAirline: outSeg.airlineName || (outSeg.carrierCode ? `${outSeg.carrierCode} Airlines` : 'Commercial Airline'),
       outboundFlightNo: outSeg.carrierCode && outSeg.flightNumber ? `${outSeg.carrierCode} ${outSeg.flightNumber}` : (outSeg.flightNumber || 'N/A'),
@@ -113,10 +120,10 @@ export const emailRendererService = {
       websiteUrl: 'https://www.faretransit.com'
     };
 
-    const html = template(templateData);
+    const html = templateSource.includes('bookingPassengerDetails confirmationCode') ? template(templateData) : appendPassengerManifest(template(templateData), booking);
     const subject = `Booking Request Received — ${confirmationCode}`;
     const text = `
-THE FINAL SEAT — BOOKING REQUEST RECEIVED
+FareTransit — BOOKING REQUEST RECEIVED
 
 Dear ${passengerFirstName},
 
@@ -125,8 +132,12 @@ Thank you for choosing FareTransit. Your flight booking request has been receive
 Confirmation Code: ${confirmationCode}
 Customer Total: ${currencySymbol}${customerTotal} ${currency}
 
+${renderPassengerManifestText(booking)}
+
 Itinerary Summary:
 ${itineraryText}
+
+View your reservation: ${publicBookingLookupUrl(booking, confirmationCode)}
 
 For support, contact support@faretransit.com or call ${env.supportPhoneDisplay}.
 www.faretransit.com
@@ -153,12 +164,14 @@ www.faretransit.com
       return { success: false, missingFields: ['Booking record'] };
     }
 
-    const customerEmail = booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
+    const customerEmail = authContext.snapshot?.passenger?.email || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
     if (!customerEmail || !customerEmail.includes('@')) {
       missingFields.push('Valid Customer Email');
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }
@@ -172,30 +185,28 @@ www.faretransit.com
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = authContext.snapshot?.passenger?.name || resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
-    const currency = (booking.currency || 'USD').toUpperCase();
-    const authorizedAmount = parseFloat(booking.authorized_amount || booking.customer_price || booking.total_amount || 0).toFixed(2);
+    const currency = (authContext.snapshot?.paymentAuthorization?.currency || booking.currency || 'USD').toUpperCase();
+    const authorizedAmount = parseFloat(authContext.snapshot?.paymentAuthorization?.authorizedAmount ?? (booking.authorized_amount || booking.customer_price || booking.total_amount || 0)).toFixed(2);
 
-    let splits = authContext.splits || [];
-    if (!splits || splits.length === 0) {
+    // Previewing an authorization email must be read-only. Creating a real
+    // passenger authorization token writes several DB records and can make the
+    // admin preview endpoint slow enough to hit the browser timeout.
+    const previewOnly = authContext.previewOnly === true;
+    let splits = authContext.splits || booking.payment_splits || booking.paymentSplits || [];
+    if ((!splits || splits.length === 0) && !previewOnly) {
       splits = await bookingRepository.getPaymentSplits(booking.id).catch(() => []);
     }
     if (!splits || splits.length === 0) {
       splits = [{ merchant_name: 'FareTransit', amount: authorizedAmount, currency }];
     }
 
-    let token = authContext.token;
-    let expiresAt = authContext.expiresAt;
-    if (!token && booking.id) {
-      const authResult = await passengerAuthorizationService.createAuthorizationToken(booking).catch(() => null);
-      if (authResult?.token) {
-        token = authResult.token;
-        expiresAt = authResult.expiresAt || new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-      }
-    }
-    const authUrl = token ? `https://www.faretransit.com/authorize/${token}` : 'https://www.faretransit.com/authorize/pending';
-
+    const manifestSource=authContext.snapshot?.passenger?.travellers || booking;
+    const token=previewOnly?null:authContext.token;
+    const expiresAt=previewOnly?null:authContext.expiresAt;
+    if(!previewOnly&&(!/^fta_[A-Za-z0-9_-]{32}$/.test(token||'')||!(new Date(expiresAt).getTime()>Date.now())||!authContext.snapshot?.paymentAuthorization?.splits?.length))throw Error('AUTHORIZATION_LINK_REQUIRED');
+    const authUrl=token?`https://www.faretransit.com/authorize/${token}`:'';
     const splitsHtml = `
       <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin: 16px 0;">
         <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #8b1236; letter-spacing: 0.8px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
@@ -254,30 +265,31 @@ www.faretransit.com
           <p>Please review and authorize your flight reservation for total amount <strong>$${authorizedAmount} ${currency}</strong>.</p>
           ${splitsHtml}
           <div style="text-align: center; margin: 24px 0;">
-            <a href="${authUrl}" style="background-color: #8b1236; color: #ffffff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px; display: inline-block;">Authorize Booking Now</a>
+            ${authUrl ? `<a href="${authUrl}" style="background-color: #8b1236; color: #ffffff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px; display: inline-block;">Authorize Booking Now</a>` : '<strong>Preview only — generate a secure link before sending.</strong>'}
           </div>
-          <p style="font-size: 12px; color: #64748b;">Or copy this URL: ${authUrl}</p>
+          ${authUrl ? `<p style="font-size: 12px; color: #64748b;">Or copy this URL: ${authUrl}</p>` : ''}
           <hr />
           <p style="font-size: 12px; color: #64748b;">FareTransit Support: support@faretransit.com | ${env.supportPhoneDisplay}</p>
         </div>
       `;
     }
 
+    if(previewOnly)html='<p style="color:#8b1236;font-weight:bold">PREVIEW ONLY — not ready to send.</p>'+html.replace(/href\s*=\s*(["'])\1/gi,'');
+    html = appendPassengerManifest(html, manifestSource);
     const subject = `Action Required — Authorize Booking ${confirmationCode}`;
     const text = `
-THE FINAL SEAT — ACTION REQUIRED: AUTHORIZE FLIGHT RESERVATION
+FareTransit — ACTION REQUIRED: AUTHORIZE FLIGHT RESERVATION
 
 Dear ${passengerFirstName},
 
 Please review and authorize your flight reservation ${confirmationCode} for a total charge of $${authorizedAmount} ${currency}.
 ${splits.map(s => `Merchant: ${s.merchant_name || s.merchantName} - $${parseFloat(s.amount || 0).toFixed(2)}`).join('\n')}
 
-Total Authorized Amount: $${authorizedAmount} ${currency}
+Total Authorized Amount: ${authorizedAmount} ${currency}
 
-Secure Authorization URL:
-${authUrl}
+${renderPassengerManifestText(manifestSource)}
 
-This authorization link expires in 24 hours.
+${authUrl ? `Secure Authorization URL:\n${authUrl}\n\nExpires: ${expiresAt}` : 'PREVIEW ONLY — generate a secure authorization link before sending.'}
 
 Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.com
     `.trim();
@@ -290,8 +302,9 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       html,
       text,
       missingFields,
-      authorizationExpiresAt: expiresAt || new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-      authorizationUrl: authUrl
+      authorizationExpiresAt: token ? expiresAt : null,
+      authorizationUrl: token ? authUrl : null,
+      previewOnly
     };
   },
 
@@ -320,12 +333,14 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
     }
 
     const itinerary = buildCanonicalItinerary(booking);
+    const dateError = emailReturnDateError(itinerary);
+    if (dateError) return { success: false, missingFields: [dateError] };
     if (!itinerary.outbound || itinerary.outbound.length === 0) {
       missingFields.push('Flight Itinerary Segments');
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = booking.passenger_name || 'Valued Passenger';
+    const passengerName = resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
     const currency = (booking.currency || 'USD').toUpperCase();
     const customerTotal = parseFloat(booking.customer_price || booking.total_amount || 0).toFixed(2);
@@ -364,9 +379,10 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       `;
     }
 
+    html = appendPassengerManifest(html, booking);
     const subject = `Official E-Ticket Confirmation — PNR ${pnr || confirmationCode}`;
     const text = `
-THE FINAL SEAT — OFFICIAL E-TICKET CONFIRMATION
+FareTransit — OFFICIAL E-TICKET CONFIRMATION
 
 Dear ${passengerFirstName},
 
@@ -374,7 +390,9 @@ Your flight reservation has been ticketed.
 
 Airline PNR: ${pnr || 'NOT_ISSUED'}
 E-Ticket Number: ${ticketNo || 'NOT_ISSUED'}
-Customer Total: $${customerTotal} ${currency}
+Customer Total: ${customerTotal} ${currency}
+
+${renderPassengerManifestText(booking)}
 
 Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.com
     `.trim();

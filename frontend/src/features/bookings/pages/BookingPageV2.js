@@ -411,7 +411,7 @@ function BookingPageV2({ initialJourneyPayload = null }) {
       bookingAPI.deleteAbandoned(abandonedSessionKey.current).catch(() => {});
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
-      const confirmationRef = pending.reservationReadToken || pending.code;
+      const confirmationRef = pending.reservationReadToken || (/^FT[0-9]{6}$/i.test(pending.code) ? pending.id : pending.code);
       navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}?email=${encodeURIComponent(primaryContact.email)}`);
     } catch (err) {
       console.error('Reservation / NMI vault error:', err);
@@ -447,8 +447,8 @@ function BookingPageV2({ initialJourneyPayload = null }) {
     );
   }
 
-  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '—');
-  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '—');
+  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '-');
+  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '-');
   const finalDestination = returnFlight ? origin : destination;
   const stepLabels = ['Traveller Details', 'Contact & Assistance', 'Checkout'];
 

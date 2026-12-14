@@ -34,7 +34,7 @@ function enrichBooking(booking) {
   const travellers = Array.isArray(booking.travellers) ? booking.travellers : [];
   if (!raw.length || !travellers.length) return booking;
   const byId = new Map(raw.filter((row) => row?.id).map((row) => [row.id, row]));
-  const nextTravellers = travellers.map((traveller, index) => enrichTraveller(traveller, byId.get(traveller?.id) || raw[index] || {}));
+  const nextTravellers = travellers.map((traveller, index) => enrichTraveller(traveller, byId.get(traveller?.id) || (!traveller?.id?raw[index]:null) || {}));
   return { ...booking, travellers: nextTravellers };
 }
 
@@ -77,15 +77,15 @@ if (!bookingService.__fareTransitPassengerProfileHardening) {
   const coreDetails = bookingService.getDetailsByCodeOrId?.bind(bookingService);
 
   if (coreCreate) {
-    bookingService.create = async (payload = {}) => {
-      const result = await coreCreate(payload);
+    bookingService.create = async (payload = {}, options = {}) => {
+      const result = await coreCreate(payload, options);
       const bookingId = result?.id || result?.booking?.id;
       const passengers = Array.isArray(payload.passengers)
         ? payload.passengers
         : (() => {
             try { return JSON.parse(payload.passengers || '[]'); } catch { return []; }
           })();
-      if (!bookingId || !passengers.length) return result;
+      if (!bookingId || !passengers.length || options.adminCreate || result?.idempotentReused) return result;
       try {
         return await persistProfiles(bookingId, passengers, result);
       } catch (error) {

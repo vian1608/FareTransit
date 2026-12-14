@@ -1,4 +1,6 @@
+import EmployeeWorkspace from './EmployeeWorkspace';
 import React from 'react';
+import { adminLoginUrl } from '../../shared/utils/adminReturnPath';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AdminDashboard from '../admin/pages/AdminDashboardPage';
 import AdminCreateBookingPage from '../admin/pages/AdminCreateBookingPage';
@@ -7,6 +9,13 @@ import BaggageAdminPage from '../admin/pages/BaggageAdminPage';
 import FlexAdminPage from '../admin/pages/FlexAdminPage';
 import { BackOfficeAuthProvider, useBackOfficeAuth } from './BackOfficeAuthContext';
 import BackOfficeShell from './BackOfficeShell';
+import BookingTrashPage from './BookingTrash';
+import IndependentTicketPage from '../independent-tickets/IndependentTicketPage';
+import FeedbackEmailPage from '../independent-tickets/FeedbackEmailButton';
+import RefundEmailPage from '../independent-tickets/RefundEmailPage';
+import AnnouncementsPage from '../announcements/AnnouncementsPage';
+import ManualEmailPage from '../manual-email/ManualEmailPage';
+import TravelRemindersPage from '../travel-reminders/TravelRemindersPage';
 import {
   AuditLogsPage, CommissionsPage, DisputesPage, FinancePage, HotelsPage,
   IntegrationsPage, LeadDetailPage, LeadsPage, PaymentsPage, PlaceholderPage,
@@ -26,16 +35,19 @@ import {
 } from './AdminOperationsPages';
 import './SecurePaymentAdmin.css';
 import './AdminCreateBookingPolish.css';
+import './SignatureTheme.css';
 
 function LoginHandoff() {
-  React.useEffect(() => { window.location.replace('/admin/login'); }, []);
+  React.useEffect(() => { window.location.replace(adminLoginUrl(window.location.pathname)); }, []);
   return <div className="bo-card">Opening admin login…</div>;
 }
 
 function Guard({ permission, permissions, children }) {
-  const { loading, profile, hasPermission } = useBackOfficeAuth();
+  const { loading, profile, hasPermission, sessionError } = useBackOfficeAuth();
   if (loading) return <div className="bo-card">Loading FareTransit Admin…</div>;
+  if (sessionError) return <div className="bo-card" role="alert"><h2>Unable to verify your admin session</h2><p>Your requested page has not changed. Please retry.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   if (!profile) return <LoginHandoff />;
+  if (profile.employeePilot && window.location.pathname !== '/admin/employee-workspace') return <Navigate to="/admin/employee-workspace" replace />;
   const required = permissions || (permission ? [permission] : []);
   if (required.length && !required.some(hasPermission)) {
     return <div className="bo-card"><h2>Access denied</h2><p>You do not have permission to open this area.</p></div>;
@@ -53,14 +65,24 @@ const SETTINGS_VIEW = ['admin.settings','team.view','admin.integrations','admin.
 
 export default function BackOfficeRouter() {
   return <BackOfficeAuthProvider><Routes>
-    {/* Five primary admin destinations */}
+    <Route path="/admin/employee-workspace" element={<Page permission="employee.workspace"><EmployeeWorkspace /></Page>} />
+    {/* Six primary admin destinations */}
     <Route path="/admin" element={<Page permission="dashboard.view"><AdminHomePage /></Page>} />
     <Route path="/admin/bookings" element={<Page permissions={BOOKING_VIEW}><UnifiedBookingsPage /></Page>} />
+    <Route path="/admin/bookings/trash" element={<Page><BookingTrashPage /></Page>} />
     <Route path="/admin/bookings/new" element={<Page permissions={['bookings.flights.create','bookings.hotels.create','bookings.cars.create']}><NewBookingPage /></Page>} />
     <Route path="/admin/customers" element={<Page permission="crm.customers.view"><CustomersHubPage /></Page>} />
     <Route path="/admin/customers/:id" element={<Page permission="crm.customers.view"><CustomerDetailPage /></Page>} />
     <Route path="/admin/payments" element={<Page permissions={PAYMENT_VIEW}><PaymentsNav active="transactions"><PaymentsPage /></PaymentsNav></Page>} />
     <Route path="/admin/settings" element={<Page permissions={SETTINGS_VIEW}><SettingsHomePage /></Page>} />
+
+    <Route path="/admin/customer-service" element={<Navigate to="/admin/customer-service/feedback-email" replace />} />
+    <Route path="/admin/customer-service/announcements" element={<Page permission="*"><AnnouncementsPage /></Page>} />
+    <Route path="/admin/customer-service/manual-email" element={<Page permission="*"><ManualEmailPage /></Page>} />
+    <Route path="/admin/customer-service/travel-reminders" element={<Page permission="*"><TravelRemindersPage /></Page>} />
+    <Route path="/admin/customer-service/feedback-email" element={<Page permission="*"><FeedbackEmailPage /></Page>} />
+    <Route path="/admin/customer-service/refund-email" element={<Page permission="*"><RefundEmailPage /></Page>} />
+    {process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED === "true" && <><Route path="/admin/customer-service/e-ticket" element={<Page permission="*"><IndependentTicketPage /></Page>} /><Route path="/admin/bookings/independent-tickets" element={<Navigate to="/admin/customer-service/e-ticket" replace />} /></>}
 
     {/* Booking creation and detail workspaces — not permanent navigation items */}
     <Route path="/admin/bookings/new/flight" element={<Page permission="bookings.flights.create"><AdminCreateBookingPage /></Page>} />

@@ -86,10 +86,12 @@ async function persistPrimaryContact(bookingId, contact = {}, fallback = {}) {
  * boundary for projections/version/reauthorization; this gateway guarantees
  * that every successful mutation returns a freshly assembled current booking.
  */
-async function execute(reference, { expectedVersion, mutate }) {
+async function execute(reference, { expectedVersion, mutate, returnsCurrent = false }) {
   const before = await resolveBooking(reference);
   assertExpectedVersion(before, expectedVersion);
-  await mutate(before);
+  const result = await mutate(before);
+  // Only opt in when the service explicitly returns its complete post-write read.
+  if (returnsCurrent && result?.id === before.id) return result;
   return loadCurrentBooking(before.id);
 }
 
@@ -99,24 +101,28 @@ const bookingMutationService = {
 
   updateContact: (reference, contact = {}, context = {}) => execute(reference, {
     expectedVersion: context.expectedVersion,
-    mutate: (booking) => persistPrimaryContact(booking.id, contact, booking),
+    mutate: async (booking) => {
+      await persistPrimaryContact(booking.id, contact, booking);
+      await bookingRepository.bumpAuthorizationRevision(booking.id, { reason: context.reason || 'Passenger contact details changed', actor: context.adminId || 'admin' });
+    },
   }),
 
   updateStatusAndNotes: (reference, payload = {}, context = {}) => execute(reference, {
     expectedVersion: context.expectedVersion,
+    returnsCurrent: true,
     mutate: async (booking) => {
       const status = payload.newStatus || payload.status;
       const internalNotes = payload.internalNotes !== undefined ? payload.internalNotes : payload.internal_notes;
 
       if (status) {
-        await bookingService.updateStatus(booking.id, {
+        return bookingService.updateStatus(booking.id, {
           status,
           internalNotes,
           adminId: context.adminId || 'admin',
           reason: payload.reason || 'Status/notes updated via Admin Dashboard',
         });
       } else if (internalNotes !== undefined) {
-        await bookingService.updateNotes(booking.id, {
+        return bookingService.updateNotes(booking.id, {
           internalNotes: String(internalNotes),
           adminId: context.adminId || 'admin',
           reason: payload.reason || 'Internal notes updated via Admin Dashboard',
@@ -145,6 +151,7 @@ const bookingMutationService = {
         throw mutationError('No authorization settings were supplied.', 'NO_AUTHORIZATION_CHANGES');
       }
       await bookingRepository.updateBookingStatus(booking.id, update);
+      await bookingRepository.bumpAuthorizationRevision(booking.id, { reason: context.reason || 'Passenger authorization amount or currency changed', actor: context.adminId || 'admin' });
     },
   }),
 
@@ -165,6 +172,7 @@ const bookingMutationService = {
 
   updateTicket: (reference, ticketData = {}, context = {}) => execute(reference, {
     expectedVersion: context.expectedVersion,
+    returnsCurrent: true,
     mutate: (booking) => bookingService.updateTicket(booking.id, ticketData, context.adminId || 'admin'),
   }),
 };

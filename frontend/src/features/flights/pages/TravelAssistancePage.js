@@ -96,7 +96,7 @@ function TravelAssistancePage() {
       <section className="ta-hero">
         <div className="container">
           <div className="ta-hero__content">
-            <span className="ta-eyebrow">FareTransit — Travel Assistance</span>
+            <span className="ta-eyebrow">FareTransit - Travel Assistance</span>
             <h1>Need Help Booking Your Flight?</h1>
             <p className="ta-lead">Search available flight options online or get personal help comparing routes, connections, baggage and total travel time.</p>
             <LandingCtaSection

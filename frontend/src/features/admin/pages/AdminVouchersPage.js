@@ -1,3 +1,4 @@
+import { scrollAdminContent } from '../../../shared/utils/scrollAdminContent';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminVoucherAPI } from '../../../shared/api/voucherApi';
@@ -108,7 +109,7 @@ export default function AdminVouchersPage() {
       notes: voucher.notes || '',
       active: voucher.active !== false,
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollAdminContent({ top: 0, behavior: 'smooth' });
     setNotice(`Editing ${voucher.code}. Voucher codes stay fixed; rules and amount can be updated.`);
   };
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { adminAPI } from '../../../shared/api/api';
 import { normalizeError } from '../../../shared/utils/normalizeError';
+import { safeAdminReturnPath } from '../../../shared/utils/adminReturnPath';
 import './AdminLoginPage.css';
 
 function persistSession(response, fallbackEmail = '') {
@@ -29,7 +30,7 @@ function AdminLogin() {
         persistSession(response, formData.email);
         // The authenticated admin experience is selected at application bootstrap,
         // so every role performs one clean handoff into the unified admin shell.
-        window.location.assign('/admin');
+        window.location.assign(safeAdminReturnPath(new URLSearchParams(window.location.search).get('returnTo')));
         return;
       }
       setError(normalizeError({ message: response?.error?.message || response?.message }, 'Invalid admin credentials.'));

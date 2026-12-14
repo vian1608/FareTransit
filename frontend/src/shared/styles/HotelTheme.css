@@ -124,11 +124,11 @@
   color: var(--tfs-hotel-elegant-slate);
 }
 
-/* Keep the hotel search card fully below the offer strip. The previous negative
-   margin pulled the card underneath the strip and clipped its first row/labels. */
+/* The component reserves room for the carousel controls before overlapping
+   the hero image. Keep the search section itself transparent. */
 .hotel-page .hotel-search-section {
-  margin-top: 0;
-  padding-top: 24px;
+  margin-top: calc(-1 * var(--hotel-hero-overlap, 48px));
+  padding-top: 0;
   position: relative;
   z-index: 3;
 }
@@ -214,8 +214,8 @@
 
 @media (max-width: 760px) {
   .hotel-page .hotel-search-section {
-    margin-top: 0;
-    padding-top: 16px;
+    margin-top: calc(-1 * var(--hotel-hero-overlap, 28px));
+    padding-top: 0;
   }
 }
 
@@ -242,15 +242,7 @@
 /* ─────────────────────────────────────────────
    Shared footer while traveler remains in Hotels
    ───────────────────────────────────────────── */
-.footer.footer--hotels {
-  background: linear-gradient(145deg, #33434b 0%, var(--tfs-hotel-elegant-slate) 48%, #263c40 100%);
-  border-top-color: var(--tfs-hotel-coastal-teal);
-}
-
-.footer.footer--hotels .footer-section a:hover,
-.footer.footer--hotels .footer-section__toggle:hover {
-  color: var(--tfs-hotel-soft-sand);
-}
+/* Shared footer colors are defined in Footer.css. */
 
 /* ─────────────────────────────────────────────
    Hotel-linked secure payment / authorization

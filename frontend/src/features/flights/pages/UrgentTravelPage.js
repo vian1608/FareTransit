@@ -43,7 +43,7 @@ function UrgentTravelPage() {
       <section className="ut-hero">
         <div className="container">
           <div className="ut-hero__content">
-            <span className="ut-eyebrow">FareTransit — Urgent Flight Support</span>
+            <span className="ut-eyebrow">FareTransit - Urgent Flight Support</span>
             <h1>Need to Travel Within the Next Few Days?</h1>
             <p className="ut-lead">
               Search available flights now or speak with a travel specialist for priority assistance. Save up to 20% on eligible reservations for travel within 3 days.

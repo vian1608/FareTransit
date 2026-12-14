@@ -1,3 +1,4 @@
+import { scrollAdminContent } from '../../shared/utils/scrollAdminContent';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { boPost } from './backofficeApi';
@@ -76,7 +77,7 @@ export default function HotelBookingCreatePage() {
     } catch (requestError) {
       setError(requestError.message || 'Unable to create hotel booking.');
       setBusy(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollAdminContent({ top: 0, behavior: 'smooth' });
     }
   };
 

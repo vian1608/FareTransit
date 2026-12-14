@@ -6,7 +6,7 @@ import '../pages/BookingPageV3Premium.css';
 import '../pages/BookingPageV3VisualPolish.css';
 import '../pages/BookingPageV3PaymentFixes.css';
 
-const FLEX_OFFER_RATE = 0.085;
+import { promoPrice } from './optionalFlexAssist.mjs';
 
 const CARD_BRANDS = [
   { name: 'Visa', icon: 'fab fa-cc-visa', label: 'VISA' },
@@ -20,11 +20,6 @@ const CARD_BRANDS = [
 const money = (value) => {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? Number(parsed.toFixed(2)) : 0;
-};
-
-const promoPrice = (fare) => {
-  const parsed = Number.parseFloat(fare);
-  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * FLEX_OFFER_RATE)) : 0;
 };
 
 const normalizeCountry = (value, countries = []) => {
@@ -58,6 +53,8 @@ export default function PaymentBillingStep({
   termsAccepted,
   setTermsAccepted,
   processing,
+  onSelectProtection,
+  protectionSyncWarning,
 }) {
   const [detectedBrand, setDetectedBrand] = useState('');
 
@@ -94,7 +91,7 @@ export default function PaymentBillingStep({
     <section className="booking-v3-section booking-v3-step-section booking-v3-step-section--payment booking-v3-payment-section">
       <div className="booking-v3-section-header booking-v3-section-header--simple booking-v3-payment-header">
         <div>
-          <p className="booking-v3-eyebrow">4. Payment & Billing</p>
+          <p className="booking-v3-eyebrow">3. Payment & Billing</p>
           <h1>Finish your reservation</h1>
           <p className="booking-v3-header-copy">Enter the card and billing details for this reservation, then review the final total before submitting.</p>
         </div>
@@ -215,7 +212,7 @@ export default function PaymentBillingStep({
               {processing ? (
                 <><i className="fas fa-circle-notch fa-spin" /> Processing Reservation…</>
               ) : (
-                <><i className="fas fa-lock" aria-hidden="true" /> Complete Secure Booking <span className="booking-v3-submit-price">— ${pricingSummary.total.toFixed(2)} USD</span></>
+                <><i className="fas fa-lock" aria-hidden="true" /> Complete Secure Booking <span className="booking-v3-submit-price">- ${pricingSummary.total.toFixed(2)} USD</span></>
               )}
             </button>
           </div>
@@ -233,6 +230,14 @@ export default function PaymentBillingStep({
             <div><span>FareTransit Flex Assist {tripProtection === true ? '· Offer' : ''}</span><strong>{tripProtection === true ? `$${pricingSummary.flexAssist.toFixed(2)}` : '$0.00'}</strong></div>
           </div>
 
+          <div className="ft-optional-flex ft-optional-flex--payment">
+            <label className="ft-optional-flex__check">
+              <input type="checkbox" checked={tripProtection === true} disabled={processing} onChange={event => onSelectProtection(event.target.checked)} />
+              <span><strong>Add FareTransit Flex Assist</strong><small>Optional · ${promoPrice(baseFare).toFixed(2)} USD</small></span>
+            </label>
+            <p>Agency help with flight changes, disruptions and baggage. Not travel insurance or an airline flexible fare. Airline fees, fare differences and rules may still apply.</p>
+            {protectionSyncWarning && <p role="status">{protectionSyncWarning}</p>}
+          </div>
           <div className="booking-v3-order-summary__total">
             <span>Reservation total</span>
             <strong>${pricingSummary.total.toFixed(2)} <small>USD</small></strong>

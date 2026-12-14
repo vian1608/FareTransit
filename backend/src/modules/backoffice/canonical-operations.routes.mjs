@@ -1,4 +1,5 @@
 import express from 'express';
+import {normalizeSource,daysLeft} from '../travel-reminders/reminder.scheduler.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import { requirePermission } from './backoffice.middleware.mjs';
 import backofficeStaffService from './backoffice.service.mjs';
@@ -123,6 +124,25 @@ router.get('/bookings/unified', async (req, res, next) => {
       limit: Math.min(1000, Number(req.query.limit || 500))
     });
     const visible = visibleReservations(req.staff, rows);
+    // Enrich only already-authorized flight rows. Canonical data remains the
+    // source of truth; the narrow itinerary projection provides legacy fallback.
+    try {
+      const ids = visible.filter(r=>r.serviceType==='FLIGHT').map(r=>r.id);
+      const byId = new Map();
+      for(let i=0;i<ids.length;i+=150){
+        const result=await supabase.from('ft_travel_booking_sources').select('id,reference,status,deleted_at,customer_name,customer_email,created_at,updated_at,ticketed_at,ticket_issued_at,last_communication_at,pnr,airline_name,passenger_count,segments').in('id',ids.slice(i,i+150));
+        if(result.error)throw result.error;
+        for(const source of result.data||[]){
+          const j=normalizeSource(source,'booking').record;
+          byId.set(source.id,j);
+        }
+      }
+      for(const row of visible){
+        const j=byId.get(row.id);if(!j)continue;
+        row.travelDate=row.travel_date=j.departure_date||row.travelDate||null;
+        row.travel_summary={route:j.route,departure_date:j.departure_date,departure_at:j.departure_at,departure_time:j.departure_time,departure_timezone:j.departure_timezone,return_date:j.return_date,passenger_count:j.passenger_count,airline:j.airline,pnr:j.pnr,days_left:daysLeft(j)};
+      }
+    } catch(error) { /* Existing booking list must remain available if reminder schema is unavailable. */ }
     res.json({ success: true, data: visible, meta: { total: visible.length } });
   } catch (error) { next(error); }
 });
@@ -131,7 +151,9 @@ router.get('/dashboard/summary', requirePermission('dashboard.view'), async (req
   try {
     const rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
     const completed = new Set(['DONE', 'COMPLETED', 'TICKETED', 'BOOKED', 'CONFIRMED', 'CANCELLED', 'CANCELED']);
-    const paid = rows.filter(row => String(row.paymentStatus || '').toUpperCase() === 'PAID');
+    const financialRows = process.env.BOOKING_TRASH_ENABLED === 'true'
+      ? visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true })) : rows;
+    const paid = financialRows.filter(row => String(row.paymentStatus || '').toUpperCase() === 'PAID');
     const metrics = {
       bookingsTotal: rows.length,
       flightBookings: rows.filter(row => row.serviceType === 'FLIGHT').length,
@@ -177,7 +199,7 @@ router.get('/crm/customers', requirePermission('crm.customers.view'), async (req
 
 router.get('/payments', requirePermission('payments.view'), async (req, res, next) => {
   try {
-    let rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
+    let rows = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true }));
     if (req.query.status) rows = rows.filter(row => String(row.paymentStatus || '').toUpperCase() === String(req.query.status).toUpperCase());
     res.json({ success: true, data: rows.map(paymentRow) });
   } catch (error) { next(error); }
@@ -193,7 +215,7 @@ router.get('/payments/refunds', requirePermission('payments.view'), async (req, 
     if (result.error) throw result.error;
     if (req.staff?.legacyOwner) return res.json({ success: true, data: result.data || [] });
 
-    const visible = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000 }));
+    const visible = visibleReservations(req.staff, await listCanonicalReservations({ limit: 1000, includeTrashed: true }));
     const allowed = new Set(visible.map(row => `${row.serviceType}:${row.id}`));
     const rows = (result.data || []).filter(row => {
       const type = String(row.entity_type || (row.booking_id ? 'FLIGHT' : '')).toUpperCase();

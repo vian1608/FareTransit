@@ -1,4 +1,6 @@
+import { isUuidReference, isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
+import {withCurrentFlightPrimary} from '../bookings/flight-primary-list.mjs';
 
 const VIEW_COLUMNS = 'id,reference,service_type,status,payment_status,authorization_status,customer_name,customer_email,customer_phone,total_amount,currency,travel_at,created_at,updated_at,assigned_agent_id,team_id,trip_id,origin,destination,airline_name,rental_company_name,vehicle_name,vehicle_category,pickup_location,pickup_at,dropoff_location,dropoff_at,supplier_confirmation,property_name,check_in,check_out,supplier_name';
 const text = value => value === null || value === undefined ? '' : String(value).trim();
@@ -76,6 +78,12 @@ function normalizeViewRow(row = {}) {
   return normalized;
 }
 
+async function normalizeCurrentRows(rows=[]){
+ const normalized=rows.map(normalizeViewRow);
+ const flights=await withCurrentFlightPrimary(normalized.filter(r=>r.serviceType==='FLIGHT'));
+ const byId=new Map(flights.map(r=>[r.id,r]));
+ return normalized.map(r=>r.serviceType==='FLIGHT'?byId.get(r.id)||r:r);
+}
 function queryMatches(row, query) {
   const q = text(query).toLowerCase();
   if (!q) return true;
@@ -86,13 +94,14 @@ function queryMatches(row, query) {
   ].filter(Boolean).some(value => String(value).toLowerCase().includes(q));
 }
 
-export async function listCanonicalReservations({ serviceType = null, status = null, query = null, limit = 500 } = {}) {
-  let db = supabase.from('canonical_reservations').select(VIEW_COLUMNS).order('created_at', { ascending: false }).limit(limitValue(limit));
+export async function listCanonicalReservations({ serviceType = null, status = null, query = null, limit = 500, includeTrashed = false } = {}) {
+  const source = includeTrashed && process.env.BOOKING_TRASH_ENABLED === 'true' ? 'canonical_reservations_financial' : 'canonical_reservations';
+  let db = supabase.from(source).select(VIEW_COLUMNS).order('created_at', { ascending: false }).limit(limitValue(limit));
   if (serviceType) db = db.eq('service_type', upper(serviceType));
   if (status) db = db.eq('status', upper(status));
   const result = await db;
   if (result.error) throw result.error;
-  return (result.data || []).map(normalizeViewRow).filter(row => queryMatches(row, query));
+  return (await normalizeCurrentRows(result.data||[])).filter(row=>queryMatches(row,query));
 }
 
 export async function searchCanonicalReservations(query, { limit = 40 } = {}) {
@@ -118,17 +127,17 @@ export async function searchCanonicalReservations(query, { limit = 40 } = {}) {
     const fallback = await listCanonicalReservations({ limit: 500 });
     return fallback.filter(row => queryMatches(row, q)).slice(0, limitValue(limit));
   }
-  return rows.map(normalizeViewRow).filter(row => queryMatches(row, q)).slice(0, limitValue(limit));
+  return (await normalizeCurrentRows(rows)).filter(row=>queryMatches(row,q)).slice(0,limitValue(limit));
 }
 
 async function canonicalRow(reference) {
-  const result = await supabase
-    .from('canonical_reservations')
-    .select(VIEW_COLUMNS)
-    .eq('reference', upper(reference))
-    .maybeSingle();
+  const byId = isUuidReference(reference);
+  let query = supabase.from('canonical_reservations').select(VIEW_COLUMNS);
+  query = byId ? query.eq('id', text(reference).toLowerCase()).eq('service_type','FLIGHT') : query.eq('reference', upper(reference));
+  const result = await query.maybeSingle();
+  if (byId && result.data && !isShortFlightReference(result.data.reference)) return null;
   if (result.error) throw result.error;
-  return result.data ? normalizeViewRow(result.data) : null;
+  return result.data?(await normalizeCurrentRows([result.data]))[0]:null;
 }
 
 async function flightDetail(row) {

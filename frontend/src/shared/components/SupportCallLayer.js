@@ -1,14 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import SupportCallCTA from './SupportCallCTA';
+import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../constants/supportContact';
+import { analytics } from '../utils/analytics';
+import { isPublicLiveChatRoute } from './liveChatPolicy.mjs';
+import './LiveChatLauncher.css';
 
 function useBrowserPathname() {
-  const [pathname, setPathname] = useState(() => (typeof window === 'undefined' ? '/' : window.location.pathname));
+  const [pathname, setPathname] = useState(() => (typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search));
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
 
-    const sync = () => setPathname(window.location.pathname);
+    const sync = () => setPathname(window.location.pathname + window.location.search);
     const pushState = window.history.pushState;
     const replaceState = window.history.replaceState;
 
@@ -39,270 +43,93 @@ function useBrowserPathname() {
   return pathname;
 }
 
-function productThemeForPath(pathname = '/') {
-  if (pathname.startsWith('/hotels')) return 'hotels';
-  if (pathname.startsWith('/car-rentals')) return 'cars';
-  return 'flights';
-}
-
-function isTravelJourneyPath(pathname = '/') {
-  if (pathname === '/') return true;
-
-  return [
-    '/search',
-    '/hotels',
-    '/car-rentals',
-    '/booking',
-    '/return-flight',
-    '/payment',
-    '/secure-payment',
-    '/authorize',
-    '/confirmation',
-    '/booking-confirmed',
-    '/flight-',
-    '/routes/',
-    '/book/',
-    '/changes/',
-    '/cancellation/',
-    '/travel-assistance',
-    '/booking-for-parents',
-    '/urgent-travel',
-    '/senior-travel',
-  ].some((prefix) => pathname.startsWith(prefix));
-}
-
-function isPrimaryLandingPath(pathname = '/') {
-  return pathname === '/' || pathname === '/hotels' || pathname === '/car-rentals';
-}
-
-function portalConfigForPath(pathname = '/') {
-  if (pathname === '/') {
-    return {
-      selector: '#inquiry .flights-inquiry-card',
-      theme: 'flights',
-      mode: 'card',
-      className: 'support-call-cta--flight-search-portal',
-      primary: true,
-    };
-  }
-
-  if (pathname === '/search') {
-    return {
-      selector: '.tfs-results-heading-row',
-      theme: 'flights',
-      mode: 'inline',
-      className: 'support-call-cta--results-portal',
-      title: 'Want help comparing these flights?',
-      subtitle: 'A flight specialist can help by phone',
-    };
-  }
-
-  if (pathname.startsWith('/return-flight')) {
-    return {
-      selector: '.tfs-results-heading-row',
-      theme: 'flights',
-      mode: 'inline',
-      className: 'support-call-cta--results-portal',
-      title: 'Want help choosing your return flight?',
-      subtitle: 'A flight specialist can help by phone',
-    };
-  }
-
-  if (pathname.startsWith('/booking')) {
-    return {
-      selector: '.booking-hero-premium__inner',
-      theme: 'flights',
-      mode: 'inline',
-      className: 'support-call-cta--journey-portal',
-      title: 'Need help completing this reservation?',
-      subtitle: 'Talk to a flight specialist before you continue',
-    };
-  }
-
-  if (pathname.startsWith('/payment/')) {
-    return {
-      selector: '.consulting-payment-header',
-      theme: 'flights',
-      mode: 'inline',
-      className: 'support-call-cta--journey-portal',
-      title: 'Questions before paying?',
-      subtitle: 'Talk to a travel specialist',
-    };
-  }
-
-  if (pathname === '/hotels/results') {
-    return {
-      selector: '.hotel-results-header',
-      theme: 'hotels',
-      mode: 'inline',
-      className: 'support-call-cta--results-portal',
-      title: 'Want help choosing a hotel?',
-      subtitle: 'A hotel specialist can help by phone',
-    };
-  }
-
-  if (pathname === '/car-rentals/results') {
-    return {
-      selector: '.car-controls-bar',
-      theme: 'cars',
-      mode: 'inline',
-      className: 'support-call-cta--results-portal',
-      title: 'Want help comparing these rentals?',
-      subtitle: 'A rental specialist can help by phone',
-    };
-  }
-
-  return null;
-}
-
-function usePortalTarget(selector, pathname) {
-  const [target, setTarget] = useState(null);
-
+// One public support launcher; secure and unknown routes retain first-party phone support.
+function UnifiedSupportWidget() {
+  const [expanded, setExpanded] = useState(false);
+  const [chatStarted, setChatStarted] = useState(false);
+  const [chatVisible, setChatVisible] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(() => {
+    try { return sessionStorage.getItem('ft-support-greeting-seen') !== '1'; }
+    catch { return true; }
+  });
+  const dismissGreeting = () => {
+    setShowGreeting(false);
+    try { sessionStorage.setItem('ft-support-greeting-seen', '1'); } catch { /* storage optional */ }
+  };
+  const toggleSupport = () => {
+    dismissGreeting();
+    setExpanded(value => !value);
+  };
+  const wrapper = useRef(null);
+  const trigger = useRef(null);
   useEffect(() => {
-    setTarget(null);
-    if (!selector || typeof document === 'undefined') return undefined;
-
-    let current = null;
-    const locate = () => {
-      const next = document.querySelector(selector);
-      if (next !== current) {
-        current = next;
-        setTarget(next || null);
-      }
+    if (!expanded) return undefined;
+    const outside = event => { if (!wrapper.current?.contains(event.target)) setExpanded(false); };
+    const escape = event => {
+      if (event.key === 'Escape') { setExpanded(false); trigger.current?.focus(); }
     };
-
-    locate();
-    const observer = new MutationObserver(locate);
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [selector, pathname]);
-
-  return target;
-}
-
-function useSecurePaymentTheme(pathname) {
-  const [theme, setTheme] = useState('flights');
-
-  useEffect(() => {
-    if (!pathname.startsWith('/secure-payment') || typeof document === 'undefined') {
-      setTheme(productThemeForPath(pathname));
-      return undefined;
-    }
-
-    const locate = () => {
-      if (document.querySelector('.secure-payment-page--hotels')) setTheme('hotels');
-      else if (document.querySelector('.secure-payment-page--cars')) setTheme('cars');
-      else setTheme('flights');
-    };
-
-    locate();
-    const observer = new MutationObserver(locate);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, [pathname]);
-
-  return theme;
-}
-
-function useStickySupportVisibility(pathname, enabled, portalTarget) {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (!enabled || typeof document === 'undefined' || typeof window === 'undefined') {
-      setVisible(false);
-      return undefined;
-    }
-
-    let frame = null;
-    const landingPath = isPrimaryLandingPath(pathname);
-
-    const evaluate = () => {
-      frame = null;
-      const inlineNodes = Array.from(document.querySelectorAll('[data-support-call-inline="true"]'));
-      const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-      const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-
-      const anyInlineVisible = inlineNodes.some((node) => {
-        const rect = node.getBoundingClientRect();
-        return rect.bottom > 0 && rect.top < viewportHeight && rect.right > 0 && rect.left < viewportWidth;
-      });
-
-      if (landingPath) {
-        const primary = document.querySelector('[data-support-call-primary="true"]');
-        if (!primary) {
-          setVisible(false);
-          return;
-        }
-
-        const primaryRect = primary.getBoundingClientRect();
-        const headerAllowance = Math.min(88, Math.max(12, viewportHeight * 0.08));
-        const primaryHasBeenPassed = primaryRect.bottom <= headerAllowance;
-        setVisible(primaryHasBeenPassed && !anyInlineVisible);
-        return;
-      }
-
-      setVisible(!anyInlineVisible);
-    };
-
-    const scheduleEvaluate = () => {
-      if (frame !== null) return;
-      frame = window.requestAnimationFrame(evaluate);
-    };
-
-    scheduleEvaluate();
-    window.addEventListener('scroll', scheduleEvaluate, { passive: true });
-    window.addEventListener('resize', scheduleEvaluate, { passive: true });
-
-    const observer = new MutationObserver(scheduleEvaluate);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener('scroll', scheduleEvaluate);
-      window.removeEventListener('resize', scheduleEvaluate);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
     };
-  }, [enabled, pathname, portalTarget]);
-
-  return visible;
+  }, [expanded]);
+  const close = () => { setExpanded(false); trigger.current?.focus(); };
+  const openChat = () => {
+    dismissGreeting();
+    setChatStarted(true);
+    setChatVisible(true);
+    setExpanded(true);
+  };
+  return (
+    <div className="ft-support-widget" ref={wrapper}>
+      {!expanded && showGreeting && <div className="ft-support-widget__greeting">
+        <button type="button" className="ft-support-widget__greeting-action" onClick={toggleSupport}><span aria-hidden="true">👋</span> Hi! How can we help?</button>
+        <button type="button" className="ft-support-widget__greeting-dismiss" onClick={dismissGreeting} aria-label="Dismiss welcome message"><i className="fas fa-times" aria-hidden="true" /></button>
+      </div>}
+      <section hidden={!expanded} className={`ft-support-widget__panel${chatVisible ? ' ft-support-widget__panel--chat' : ''}`} id="ft-support-options" aria-labelledby="ft-support-heading">
+        <div className="ft-support-widget__header">
+          {chatVisible && <button className="ft-support-widget__close" type="button" onClick={() => setChatVisible(false)} aria-label="Back to support options"><i className="fas fa-chevron-left" aria-hidden="true" /></button>}
+          <div><h2 id="ft-support-heading">{chatVisible ? 'FareTransit Live Chat' : 'How can we help?'}</h2><p>{chatVisible ? 'Talk to our travel specialists' : 'Connect with a travel specialist.'}</p></div>
+          <button className="ft-support-widget__close" type="button" onClick={close} aria-label="Minimize support window"><i className="fas fa-times" aria-hidden="true" /></button>
+        </div>
+        <div hidden={chatVisible}>
+          <button className="ft-support-widget__option" type="button" onClick={openChat}>
+            <span className="ft-support-widget__icon"><i className="fas fa-comments" aria-hidden="true" /></span>
+            <span><strong>Live Chat</strong><small>Message our team</small></span><i className="fas fa-chevron-right ft-support-widget__arrow" aria-hidden="true" />
+          </button>
+          <a className="ft-support-widget__option" href={SUPPORT_PHONE_HREF} onClick={() => { analytics.trackCallCtaClicked('flights_sticky'); close(); }}>
+            <span className="ft-support-widget__icon"><i className="fas fa-phone-alt" aria-hidden="true" /></span>
+            <span><strong>Call Us</strong><small>{SUPPORT_PHONE_DISPLAY}</small></span><i className="fas fa-chevron-right ft-support-widget__arrow" aria-hidden="true" />
+          </a>
+        </div>
+        {chatStarted && <div className="ft-support-widget__chat" hidden={!chatVisible}>
+          <iframe className="ft-support-widget__frame" title="FareTransit live chat" src="https://tawk.to/chat/6b1e69d8a176bc43c45d082b/1k9ncqts4" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" />
+          <div className="ft-support-widget__chat-footer">Need help connecting? <a href={SUPPORT_PHONE_HREF} onClick={() => analytics.trackCallCtaClicked('flights_sticky')}>Call us</a></div>
+        </div>}
+      </section>
+      <button ref={trigger} type="button" className="ft-support-widget__trigger" aria-label={expanded ? 'Close support options' : 'Open customer support'} aria-expanded={expanded} aria-controls={expanded ? 'ft-support-options' : undefined} onClick={toggleSupport}>
+        {expanded ? <i className="fas fa-times" aria-hidden="true" /> : <svg aria-hidden="true" viewBox="0 0 48 48" width="34" height="34"><path fill="currentColor" d="M24 5C12.4 5 4 13.2 4 24c0 6.8 3.7 12.7 9.5 16l-1.2 5.1 9.3-3.2c.8.1 1.6.1 2.4.1 11.6 0 20-8.2 20-18S35.6 5 24 5Z"/><path fill="#08a64d" d="M23 31h13c-1.4 3.2-3.6 4.7-6.5 4.7S24.4 34.2 23 31Z"/></svg>}
+        {!expanded && showGreeting && <span className="ft-support-widget__greeting-badge" aria-label="One welcome message">1</span>}
+      </button>
+    </div>
+  );
 }
 
 export default function SupportCallLayer() {
-  const pathname = useBrowserPathname();
-  const routeTheme = productThemeForPath(pathname);
-  const securePaymentTheme = useSecurePaymentTheme(pathname);
-  const theme = pathname.startsWith('/secure-payment') ? securePaymentTheme : routeTheme;
-  const stickyEligible = isTravelJourneyPath(pathname);
-  const portalConfig = useMemo(() => portalConfigForPath(pathname), [pathname]);
-  const portalTarget = usePortalTarget(portalConfig?.selector, pathname);
-  const showSticky = useStickySupportVisibility(pathname, stickyEligible, portalTarget);
-
-  if (!stickyEligible && !portalTarget) return null;
-
-  return (
-    <>
-      {portalTarget && portalConfig && createPortal(
-        <SupportCallCTA
-          theme={portalConfig.theme}
-          mode={portalConfig.mode}
-          title={portalConfig.title}
-          subtitle={portalConfig.subtitle}
-          className={portalConfig.className}
-          primary={portalConfig.primary}
-        />,
-        portalTarget,
-      )}
-
-      {showSticky && (
-        <SupportCallCTA
-          theme={theme}
-          mode="sticky"
-          title="Need help booking?"
-          subtitle="Talk to a real travel specialist"
-          className="support-call-sticky"
-        />
-      )}
-    </>
+  const location = useBrowserPathname();
+  const pathname = location.split('?')[0];
+  if (/^\/admin(?:\/|$)/i.test(pathname) || typeof document === 'undefined') return null;
+  const publicChat = isPublicLiveChatRoute(pathname, window.location.search);
+  return createPortal(
+    publicChat ? <UnifiedSupportWidget /> : <SupportCallCTA
+      theme="flights"
+      mode="sticky"
+      title="Prefer booking by phone?"
+      subtitle="Talk to a travel specialist"
+      className="support-call-sticky"
+    />,
+    document.body
   );
 }

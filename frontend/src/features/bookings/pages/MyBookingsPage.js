@@ -16,8 +16,11 @@ function MyBookings() {
 
   const performSearch = useCallback(async (queryToSearch) => {
     const query = String(queryToSearch || '').trim();
+    if (/^FT[0-9]{6}$/i.test(query)) {
+      setBookings([]); setSearched(false); setError('For your privacy, use the secure View My Booking link in your confirmation email, or contact FareTransit support with your booking reference.'); return;
+    }
     if (!query) {
-      setError('Please enter a confirmation code, customer name, or email address.');
+      setError('Please enter your confirmation code.');
       return;
     }
 
@@ -51,12 +54,24 @@ function MyBookings() {
     }
 
     const userStr = localStorage.getItem('user');
-    if (!userStr) return;
+    const token = localStorage.getItem('token');
+    if (!userStr || !token) return;
     try {
       const userObj = JSON.parse(userStr);
       if (userObj?.email) {
-        setSearchQuery(userObj.email);
-        performSearch(userObj.email);
+        setLoading(true);
+        setError('');
+        setSearched(true);
+        bookingAPI.getByUser(userObj.email)
+          .then((response) => {
+            if (response?.success) setBookings(Array.isArray(response.data) ? response.data : []);
+            else setBookings([]);
+          })
+          .catch(() => {
+            setBookings([]);
+            setError('Unable to load your saved bookings. You can still retrieve a reservation using its confirmation code.');
+          })
+          .finally(() => setLoading(false));
       }
     } catch {
       // Ignore stale local user data. Manual booking lookup remains available.
@@ -163,7 +178,7 @@ function MyBookings() {
       <div className="bookings-container">
         <header className="bookings-header">
           <h1>Track Your Bookings</h1>
-          <p>Retrieve and view reservation details using your confirmation code, customer name, or email address.</p>
+          <p>Retrieve a reservation with its confirmation code. Signed-in customers also see bookings linked to their account.</p>
         </header>
 
         <div className="bookings-layout">
@@ -173,11 +188,11 @@ function MyBookings() {
                 <i className="fas fa-search search-icon" />
                 <input
                   type="text"
-                  placeholder="Enter confirmation code, name, or email..."
+                  placeholder="Enter confirmation code..."
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   className="search-input-field"
-                  aria-label="Booking confirmation code, customer name, or email"
+                  aria-label="Booking confirmation code"
                 />
                 <button type="submit" className="search-submit-btn" disabled={loading}>
                   {loading ? <><i className="fas fa-circle-notch fa-spin" /> Searching...</> : 'Retrieve'}
@@ -226,7 +241,7 @@ function MyBookings() {
 
                           <div className="booking-card-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                             {code && (
-                              <Link to={`/reservation/${encodeURIComponent(code)}`} className="view-ticket-btn">
+                              <Link to={`/reservation/${encodeURIComponent(booking.lookup_reference || code)}`} className="view-ticket-btn">
                                 <i className={`fas ${carBooking ? 'fa-car' : hotelBooking ? 'fa-hotel' : 'fa-file-alt'}`} /> View Reservation
                               </Link>
                             )}
@@ -240,9 +255,9 @@ function MyBookings() {
                   </div>
                 </div>
               ) : searched ? (
-                <div className="bookings-state-container"><div className="empty-icon-circle"><i className="fas fa-calendar-times" /></div><h3>No Bookings Found</h3><p>We couldn't find a reservation matching <strong>"{searchQuery}"</strong>. Verify the reference, name, or email and try again.</p></div>
+                <div className="bookings-state-container"><div className="empty-icon-circle"><i className="fas fa-calendar-times" /></div><h3>No Bookings Found</h3><p>We couldn't find a reservation matching <strong>"{searchQuery}"</strong>. Verify the confirmation reference and try again.</p></div>
               ) : (
-                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your confirmation code, customer name, or associated email address.</p></div>
+                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your existing confirmation code, or use the secure link in your confirmation email for six-digit booking references.</p></div>
               )}
             </div>
           </div>

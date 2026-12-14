@@ -1,3 +1,4 @@
+import { scrollAdminContent } from '../../shared/utils/scrollAdminContent';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { boGet, boPost } from './backofficeApi';
@@ -221,7 +222,7 @@ export default function NewCarReservationDraftPage() {
     const validationError = validateFirstSave(form);
     if (validationError) {
       setMessage(validationError);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollAdminContent({ top: 0, behavior: 'smooth' });
       return;
     }
     setBusy(true);
@@ -236,7 +237,7 @@ export default function NewCarReservationDraftPage() {
     } catch (error) {
       setMessage(error.message || 'Unable to save the car reservation.');
       setBusy(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollAdminContent({ top: 0, behavior: 'smooth' });
     }
   };
 

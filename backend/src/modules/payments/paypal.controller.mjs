@@ -1,3 +1,4 @@
+import { isShortFlightReference } from '../../shared/utils/short-flight-reference.mjs';
 import paypalService from '../../integrations/paypal/paypal.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import { sendBookingConfirmation } from '../../integrations/resend/resend.service.mjs';
@@ -63,6 +64,7 @@ export const paypalController = {
         return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'bookingId is required' } });
       }
 
+      if (isShortFlightReference(bookingId)) return res.status(404).json({success:false,error:{code:'BOOKING_NOT_FOUND',message:'Booking record not found'}});
       const booking = await bookingRepository.findBookingById(bookingId);
       if (!booking) {
         return res.status(404).json({ success: false, error: { code: 'BOOKING_NOT_FOUND', message: 'Booking record not found' } });
@@ -121,6 +123,7 @@ export const paypalController = {
         return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'bookingId and paypalOrderId are required' } });
       }
 
+      if (isShortFlightReference(bookingId)) return res.status(404).json({success:false,error:{code:'BOOKING_NOT_FOUND',message:'Booking record not found'}});
       const booking = await bookingRepository.findBookingById(bookingId);
       if (!booking) {
         return res.status(404).json({ success: false, error: { code: 'BOOKING_NOT_FOUND', message: 'Booking record not found' } });

@@ -62,7 +62,7 @@ async function querySplitsTable(table, identifiers) {
       }
       return [];
     }
-    return Array.isArray(result?.data) ? result.data : [];
+    return Array.isArray(result?.data) ? result.data.map(({ transaction_reference, ...row }) => row) : [];
   } catch (error) {
     logger.warn(`[RepositoryRepair] ${table} lookup failed: ${error.message}`);
     return [];

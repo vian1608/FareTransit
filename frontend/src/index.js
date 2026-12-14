@@ -18,7 +18,10 @@ import './features/bookings/addons/BaggageAncillary.css';
 import './features/bookings/addons/TripAddonsEnhancement.css';
 import './shared/styles/SitewideInteractionPolish.css';
 import './shared/styles/ResponsiveTravelRedundancy.css';
+import './shared/styles/CarCallMobileBottomFix.css';
 import './features/backoffice/AdminLegacyCompatibility.css';
+import './shared/styles/DisruptIQTheme.css';
+import './shared/styles/PublicThemeContract.css';
 import App from './app/App';
 import BackOfficeRouter from './features/backoffice/BackOfficeRouter';
 import SecurePaymentPage from './features/secure-payments/SecurePaymentPage';
@@ -46,6 +49,10 @@ installTripAddonsUX();
 document.documentElement.dataset.faretransitBuild = 'admin-operations-redesign-2026-09-14';
 
 const pathname = window.location.pathname;
+// Consistent public corner geometry, including standalone checkout routes.
+if (!/^\/admin(?:\/|$)/.test(pathname)) {
+  document.documentElement.dataset.ftCorners = 'travel-risk';
+}
 const query = new URLSearchParams(window.location.search);
 const crmLeadId = pathname === '/admin/bookings/new' ? query.get('leadId') : null;
 if (crmLeadId && !adminAPI.__tfsCrmFlightCreateBridge) {
@@ -71,6 +78,14 @@ const isAdminPath = /^\/admin(?:\/|$)/.test(pathname) && !/^\/admin\/login\/?$/.
 const isSecurePaymentPath = /^\/secure-payment\/[^/]+\/?$/.test(pathname);
 const isBaggagePaymentPath = /^\/addons\/pay\/[^/]+\/?$/.test(pathname);
 
+// Apply the saved theme to customer-facing routes, including first-party payment shells.
+if (!/^\/admin(?:\/|$)/.test(pathname)) {
+  let theme = 'light';
+  try {
+    if (window.localStorage.getItem('faretransit-ui-theme') === 'dark') theme = 'dark';
+  } catch (_) { /* storage may be unavailable */ }
+  document.documentElement.dataset.ftTheme = theme;
+}
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

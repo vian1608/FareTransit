@@ -25,12 +25,14 @@ const transition = read('frontend/src/shared/components/PageTransition.js');
 const backButton = read('frontend/src/shared/components/CustomerBackButton.js');
 const backButtonStyles = read('frontend/src/shared/components/CustomerBackButton.css');
 
-// BookingPage remains the stable route entry point while V3 owns the four-step checkout.
+// BookingPage remains the stable route entry point while V3 owns the three mandatory checkout stages and optional protection branch.
 assert.match(bookingEntry, /BookingPageV3/);
 assert.match(booking, /booking-stepper-v3/);
 assert.match(booking, /Traveller Details/);
 assert.match(booking, /Contact & Assistance/);
-assert.match(booking, /Trip Protection/);
+assert.match(contactStep, /Explore Trip Protection/);
+assert.match(booking, /onContinue=\{\(\) => goToStep\(4\)\}/);
+assert.doesNotMatch(booking, /validateProtection/);
 assert.match(booking, /Payment/);
 assert.match(booking, /PassengerDetailsStep/);
 assert.match(booking, /ContactAssistanceStep/);
@@ -57,22 +59,22 @@ assert.match(booking, /validateDateOfBirth/);
 assert.match(booking, /validatePassportNumber/);
 assert.match(booking, /validatePassportExpiry/);
 
-// Step two owns contact + assistance; Step three requires an explicit local-first Flex choice.
+// Step two owns contact + assistance; Flex Assist is an optional local-first choice.
 assert.match(contactStep, /Primary Contact Details/);
 assert.match(contactStep, /Special Requests & Preferences/);
 assert.match(contactStep, /Request Wheelchair Assistance/);
 assert.match(contactStep, /Additional Airline \/ Assistance Requests/);
-assert.match(protectionStep, /Trip Protection & Baggage Fees/);
-assert.match(protectionStep, /HIGHLY RECOMMENDED/);
+assert.match(protectionStep, /Optional · Trip Protection/);
+assert.match(protectionStep, /Continue without Flex Assist/);
 assert.match(protectionStep, /Flex Assist is a FareTransit agency service, not travel insurance/);
-assert.match(protectionStep, /aria-checked/);
+assert.match(protectionStep, /aria-pressed/);
 assert.match(booking, /selectProtection/);
-assert.match(booking, /setTripProtection\(selected\)/);
+assert.match(booking, /setTripProtection\(choice\)/);
 assert.match(booking, /journeySessionAPI\.updateCheckout/);
 assert.doesNotMatch(booking, /setTripProtection\(null\)/);
 assert.doesNotMatch(booking, /removeItem\(FLEX_SELECTION_KEY\)[\s\S]{0,250}setProtectionSyncWarning/);
 
-// Step four visually collects the normal airline-style card and billing form.
+// Payment visually collects the normal airline-style card and billing form.
 assert.match(paymentStep, /Add New Credit or Debit Card/);
 assert.match(paymentStep, /PaymentCardEntry/);
 assert.match(paymentStep, /Address Line 1/);
@@ -84,7 +86,8 @@ assert.match(cardEntry, /Name on Card/);
 assert.match(cardEntry, /CID\/CVV/);
 assert.match(cardEntry, /Expiration Date/);
 assert.match(cardEntry, /getMaskedMetadata/);
-assert.match(cardEntry, /passesLuhn/);
+assert.match(cardEntry, /CARD_NUMBER_DIGITS = 16/);
+assert.match(cardEntry, /isCompleteCardNumber/);
 assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\(/);
 assert.match(paymentStep, /Our travel specialist may call you to confirm your itinerary based on availability/);
 assert.match(paymentStep, /fa-circle-notch fa-spin/);
@@ -132,4 +135,4 @@ assert.match(backButton, /tfs-legacy-back-modernized/);
 assert.match(backButtonStyles, /\.tfs-customer-back,[\s\S]*\.tfs-legacy-back-modernized/);
 assert.match(backButtonStyles, /width:\s*44px\s*!important/);
 
-console.log('four-step booking + local-first Flex selection + centered checkout layout contract: PASS');
+console.log('optional protection checkout + local-first Flex selection + centered checkout layout contract: PASS');

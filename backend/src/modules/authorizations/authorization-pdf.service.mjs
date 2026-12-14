@@ -1,5 +1,7 @@
+import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import PDFDocument from 'pdfkit';
 import crypto from 'crypto';
+import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
 export function abbreviateUserAgent(ua) {
   if (!ua || typeof ua !== 'string') return 'Unknown Device';
@@ -147,7 +149,7 @@ export async function generateAuthorizationPdfBuffer(evidence) {
       doc.scale(0.6);
       doc.path('M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z').fill('#e2b84d');
       doc.restore();
-      doc.fill('#ffffff').fontSize(13).font('Helvetica-Bold').text('THE FINAL SEAT', 65, 31);
+      doc.fill('#ffffff').fontSize(13).font('Helvetica-Bold').text('FareTransit', 65, 31);
       doc.fill('#f8dfe8').fontSize(7.5).font('Helvetica-Bold').text('PASSENGER ITINERARY AUTHORIZATION EVIDENCE EXPORT', 65, 47);
 
       let y = 73;
@@ -194,7 +196,8 @@ export async function generateAuthorizationPdfBuffer(evidence) {
       col1Y += 13;
       
       doc.font('Helvetica-Bold').fillColor('#475569').text('Passengers:', 30, col1Y);
-      const passengerCount = (evidence.passengers ? evidence.passengers.length : 1) + ' Adult(s)';
+      const manifest = passengerManifest(snap ? (snap.passengers || snap.passenger?.travellers || snap.passenger_details?.travellers || []) : (evidence.passengers || []));
+      const passengerCount = manifest.total ? `${manifest.total} traveler(s)` : 'Not recorded';
       doc.font('Helvetica').fillColor('#1e293b').text(passengerCount, 100, col1Y);
       col1Y += 13;
       
@@ -235,6 +238,20 @@ export async function generateAuthorizationPdfBuffer(evidence) {
 
       y = Math.max(col1Y, col2Y) + 12;
 
+      drawSectionHeader('PASSENGER MANIFEST');
+      doc.fontSize(9).font('Helvetica').fillColor('#475569').text(manifest.summary, 30, y, { width: 552 });
+      y = doc.y + 8;
+      if (manifest.occupiedSeats !== null && manifest.total) { doc.text(`${manifest.occupiedSeats} occupied seat(s)`, 30, y); y = doc.y + 6; }
+      for (const group of manifest.groups) {
+        if (y > 680) { doc.addPage(); y = 30; }
+        doc.font('Helvetica-Bold').fillColor('#1e3a5f').text(`${group.label} (${group.rows.length})`, 30, y); y = doc.y + 3;
+        for (const p of group.rows) {
+          if (y > 680) { doc.addPage(); y = 30; }
+          doc.font('Helvetica').fillColor('#1e293b').text(`${p.name} - ${p.label}`, 40, y, { width: 530 }); y = doc.y + 3;
+        }
+      }
+      y += 8;
+
       // ── Section 2: ITINERARY SNAPSHOT ──────────────────────────────────
       drawSectionHeader('FLIGHT ITINERARY');
 
@@ -246,7 +263,7 @@ export async function generateAuthorizationPdfBuffer(evidence) {
         
         segs.forEach((seg) => {
           const cc  = (seg.carrier_code || seg.carrierCode || '').trim().toUpperCase();
-          const ca  = seg.carrier_name || seg.airline || seg.airlineName || (cc ? cc + ' Airlines' : 'Airline');
+          const ca  = resolveAirlineName(cc, seg.carrier_name || seg.airline || seg.airlineName || '') || cc || 'Airline';
           const fn  = seg.flight_number || seg.flightNumber || '';
           const or  = seg.origin_airport || seg.originCode || '';
           const de  = seg.destination_airport || seg.destinationCode || '';

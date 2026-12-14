@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import HeroSlider from '../../../shared/components/HeroSlider';
+import { travelImages } from '../../../shared/data/travelImages';
+import TravelImage from '../../../shared/components/TravelImage';
+import { hotelDestinations } from '../../../shared/data/hotelDestinations';
+import '../../../shared/styles/TravelVisualCards.css';
 import ProductSearchCard from '../../../shared/components/ProductSearchCard';
 import SeamlessAdvisorySection from '../../../shared/components/SeamlessAdvisorySection';
 import hotelApi from '../hotelApi';
@@ -17,31 +21,35 @@ const day = (offset) => {
 const hotelHeroSlides = [
   {
     id: 'hotel-search-1',
-    eyebrow: 'FareTransit — Hotel Search & Booking Assistance',
+    eyebrow: 'FareTransit - Hotel Search & Booking Assistance',
     title: 'Search Hotels. Keep Every Request Trackable.',
     lead: 'Compare live hotel options and send your selected stay directly into our travel team workflow.',
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[0],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-2',
     eyebrow: 'Hotels, Resorts & Vacation Stays',
     title: 'Find the Right Stay for Your Trip',
     lead: 'Search by destination, dates and guests, then request the property you want without losing the booking trail.',
-    image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[1],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-3',
     eyebrow: 'City Hotels & Business Stays',
     title: 'Stay Close to What Matters',
     lead: 'Compare well-located properties, guest ratings and practical amenities for the way you plan to travel.',
-    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[2],
+    fallbackImage: travelImages.hotels.fallback
   },
   {
     id: 'hotel-search-4',
     eyebrow: 'Resorts, Escapes & Longer Stays',
     title: 'Plan a Stay That Fits the Whole Trip',
     lead: 'Review resort and extended-stay options with clear dates, guest details and a trackable reservation request.',
-    image: 'https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1800&q=80'
+    image: travelImages.hotels.slides[3],
+    fallbackImage: travelImages.hotels.fallback
   }
 ];
 
@@ -215,7 +223,7 @@ export default function HotelSearchPage() {
       <meta name="description" content="Search hotels and resorts by destination and dates, then submit a trackable hotel booking request to FareTransit travel team."/>
       <link rel="canonical" href="https://www.faretransit.com/hotels"/>
     </Helmet>
-    <HeroSlider slides={hotelHeroSlides} variant="flights" serviceNavActive="hotels" offerTag={heroOffer}/>
+    <HeroSlider slides={hotelHeroSlides} variant="flights" serviceNavActive="hotels" offerTag={heroOffer} showControls={false}/>
     <section className="hotel-search-section">
       <div className="container">
         <ProductSearchCard
@@ -238,6 +246,20 @@ export default function HotelSearchPage() {
       <div className="hotel-results-list">{results.map((property,index)=><HotelCard key={`${property.propertyToken||property.name}-${index}`} property={property} onRequest={setSelected}/>)}</div>
       {nextPageToken && <div className="hotel-load-more-wrap"><button className="hotel-load-more" onClick={loadMore} disabled={loadingMore}>{loadingMore?'Loading…':'Show More Hotels'}</button></div>}
     </div></section>
+    {!hasSearch && <section className="ft-guide-section" aria-labelledby="hotel-guides-title"><div className="container">
+      <p className="ft-guide-kicker">Plan your stay</p><h2 id="hotel-guides-title">Explore popular hotel destinations</h2>
+      <div className="ft-guide-grid">{Object.values(hotelDestinations).map(destination => <Link className="ft-guide-card" key={destination.slug} to={`/hotels/${destination.slug}`}>
+        <div className="ft-guide-image"><TravelImage src={destination.photo.src} alt={destination.photo.alt} referrerPolicy="no-referrer" /></div>
+        <div className="ft-guide-body"><h3>{destination.city}</h3><p>Explore hotel areas and stay planning tips.</p><span>View destination guide →</span></div>
+      </Link>)}</div>
+      <p className="hotel-destination-photo-credits">
+        Photo credits: {Object.values(hotelDestinations).map((destination, index) => <React.Fragment key={destination.slug}>
+          {index > 0 && ' · '}
+          <a href={destination.photo.source} target="_blank" rel="noopener noreferrer">{destination.city}: {destination.photo.author}</a>
+          {' ('}<a href={destination.photo.licenseUrl} target="_blank" rel="noopener noreferrer">{destination.photo.license}</a>{')'}
+        </React.Fragment>)}. Photos resized and cropped for display.
+      </p>
+    </div></section>}
     <SeamlessAdvisorySection variant="flight"/>
     {selected && <BookingRequestModal property={selected} search={searchFromUrl} onClose={()=>setSelected(null)} onCreated={onCreated}/>} 
   </div>;

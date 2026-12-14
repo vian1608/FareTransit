@@ -24,3 +24,39 @@
   border-color: #1769e0 !important;
   box-shadow: 0 0 0 3px rgba(23, 105, 224, 0.10) !important;
 }
+
+/* Scoped booking workflow tokens; preserve existing shared admin business controls. */
+.backoffice-content .ft-booking-create{max-width:1240px!important;margin:0 auto!important;padding:clamp(12px,2vw,28px)!important;color:var(--admin-text,#172033)}
+.ft-booking-create .admin-create-booking-step-card{max-width:none;margin:0;padding:clamp(16px,2.5vw,28px);border:1px solid #e0e7ef;border-radius:14px;box-shadow:0 4px 18px rgba(20,45,75,.05)}
+.ft-booking-stepper{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:20px;padding:6px;border:1px solid #e0e7ef;border-radius:12px;background:#fff}
+.ft-booking-step{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 5px;border:0;border-radius:8px;background:transparent;color:#52657a;font-size:13px;font-weight:650;cursor:pointer}
+.ft-step-number{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:#edf2f7;color:#334155;font-weight:700}
+.ft-booking-step.is-current{background:#1e3a5f;color:white}.ft-booking-step.is-current .ft-step-number{background:#fff;color:#1e3a5f}.ft-booking-step.is-previous .ft-step-number{background:#dbeafe;color:#17498d}
+.ft-booking-create .drawer-grid-2col,.ft-booking-create .drawer-grid-3col,.ft-booking-create .admin-pricing-grid,.ft-passenger-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.ft-booking-create .drawer-grid-3col,.ft-booking-create .admin-pricing-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ft-booking-create .drawer-form-field{min-width:0;display:flex;flex-direction:column;gap:6px;margin:0}
+.ft-booking-create .drawer-form-field label{font-size:12px;letter-spacing:.025em;color:#475569;line-height:1.4;font-weight:700}
+.ft-booking-create .drawer-form-field input,.ft-booking-create .drawer-form-field select{width:100%;box-sizing:border-box;min-height:42px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px;color:#172033}
+.ft-booking-create .drawer-form-field input:focus,.ft-booking-create .drawer-form-field select:focus{border-color:#1769e0;outline:2px solid #dbeafe;outline-offset:1px}
+.ft-passenger-list-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:22px 0 12px}
+.ft-passenger-list-heading h4{margin:0;font-size:16px;color:#1e3a5f}.ft-passenger-list-heading span{font-size:12px;color:#64748b}
+.ft-passenger-card{background:#fff;border:1px solid #dce5ef;border-radius:12px;margin-bottom:14px;overflow:hidden}
+.ft-passenger-header{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px;background:#f4f7fb;border-bottom:1px solid #e3eaf2}
+.ft-passenger-toggle{display:flex;align-items:center;gap:12px;flex:1;min-width:160px;text-align:left;background:none;border:0;color:#1e3a5f;cursor:pointer;padding:2px}
+.ft-passenger-toggle span{flex:1;min-width:0}.ft-passenger-toggle strong,.ft-passenger-toggle small{display:block;overflow-wrap:anywhere}.ft-passenger-toggle small{color:#64748b;font-size:12px;margin-top:2px}
+.ft-passenger-role,.ft-category-display{background:#e8eef6;color:#1e3a5f;border-radius:7px;font-weight:650;padding:7px 10px;font-size:13px}
+.ft-passenger-body{padding:16px}.ft-passenger-body[hidden]{display:none!important}
+.ft-passenger-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ft-text-button,.ft-remove-passenger{background:none;border:none;color:#1769e0;font-size:13px;font-weight:650;cursor:pointer;padding:7px 4px}.ft-remove-passenger{color:#b91c1c}.ft-text-button:disabled{opacity:.45;cursor:not-allowed}
+.ft-admin-dob-control{position:relative;display:flex;align-items:center;gap:5px}.ft-admin-dob-control>input[type=text]{min-width:0;flex:1;width:100%;padding-right:10px}
+.ft-admin-dob-control input[aria-invalid=true]{border-color:#b91c1c!important;background:#fff7f7!important}
+.ft-dob-clear,.ft-dob-icon{flex:none;border:1px solid #dce5ef;border-radius:7px;background:#fff;color:#475569;min-height:36px;padding:6px;cursor:pointer;font-size:12px}.ft-dob-clear{color:#b91c1c}
+.ft-admin-dob-control .ft-dob-calendar{position:absolute!important;right:0;bottom:0;opacity:0!important;width:1px!important;min-height:1px!important;height:1px!important;padding:0!important;pointer-events:none}
+.ft-field-error{color:#b91c1c!important;font-size:12px}.ft-field-hint{color:#64748b;font-size:12px}
+.ft-category-display{min-height:42px;display:flex;align-items:center;box-sizing:border-box}
+.ft-booking-footer{position:sticky;bottom:0;z-index:10;display:flex;justify-content:space-between;margin-top:24px;padding:14px 0;background:rgba(255,255,255,.98);border-top:1px solid #e2e8f0;gap:12px}
+.ft-review-section{margin-top:16px;border:1px solid #dce5ef;border-radius:9px;background:#fff;padding:12px}.ft-review-heading,.ft-review-passenger{display:flex;justify-content:space-between;align-items:center;gap:8px}.ft-review-passenger{padding:9px 0;border-top:1px solid #e2e8f0}.ft-review-passenger span:first-child{overflow-wrap:anywhere}
+.ft-review-links,.ft-review-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.ft-pricing-margin{display:grid;gap:4px;color:#1e3a5f}
+@media(max-width:1150px){.ft-passenger-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.ft-booking-stepper{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:4px}.ft-booking-step{flex-direction:column;font-size:10px;gap:4px;line-height:1.2;padding:7px 2px}.ft-booking-create .drawer-grid-3col,.ft-booking-create .admin-pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-passenger-header{padding:10px}.ft-passenger-body{padding:12px}}
+@media(max-width:480px){.ft-passenger-grid,.ft-booking-create .drawer-grid-2col,.ft-booking-create .drawer-grid-3col,.ft-booking-create .admin-pricing-grid{grid-template-columns:minmax(0,1fr)}.ft-booking-create .drawer-form-field{grid-column:auto!important}.ft-review-actions{flex-direction:column}.ft-review-actions button{width:100%}.ft-booking-step{font-size:9px}}

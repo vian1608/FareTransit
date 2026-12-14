@@ -71,3 +71,149 @@
     margin-top: 0.7rem !important;
   }
 }
+
+
+/* Shared flight/hotel hero composition. The hero reserves the overlap
+   plus control clearance so that the search card cannot cover its arrows. */
+@layer ft-flight-hero-spacing {
+  html[data-ft-theme] .flights-page .hero-slider__ui {
+    height: auto !important;
+    max-height: none !important;
+    padding-bottom: calc(var(--ft-search-hero-overlap) + var(--ft-search-hero-control-gap)) !important;
+  }
+  html[data-ft-theme] .flights-page .hero-slider__main {
+    flex: 1 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  html[data-ft-theme] .flights-page .hero-slider__content-wrapper {
+    flex: 1 0 auto !important;
+    min-height: 0 !important;
+  }
+  html[data-ft-theme] .flights-page .hero-slider__controls {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    flex: 0 0 auto !important;
+    align-self: flex-start;
+    margin: 8px 0 0 !important;
+    min-height: 40px;
+  }
+  html[data-ft-theme] .flights-page #inquiry {
+    margin-top: calc(-1 * var(--ft-search-hero-overlap)) !important;
+    padding-top: 0 !important;
+    background: transparent !important;
+  }
+}
+
+
+/* Match trip, cabin, currency and traveler controls. Give the traveler label
+   its own flexible column; neither icon can consume its available space. */
+@layer ft-flight-meta-controls {
+  html[data-ft-theme] .search-meta-row :is(.custom-select-trigger,.passenger-trigger-btn) {
+    min-height: 40px !important;
+    padding: 0 12px !important;
+    font: 550 13.5px/1.3 var(--ft-sans) !important;
+    box-sizing: border-box;
+  }
+  html[data-ft-theme] .search-meta-row .custom-select-trigger-left {
+    font: inherit !important;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn {
+    display: inline-grid !important;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: 10px !important;
+    min-width: 158px !important;
+    max-width: none !important;
+    background: var(--ft-control-gradient) !important;
+    color: var(--ft-ink) !important;
+    border: 1px solid var(--ft-button-border) !important;
+    box-shadow: var(--ft-control-shadow) !important;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn > span {
+    color: var(--ft-ink) !important;
+    -webkit-text-fill-color: var(--ft-ink) !important;
+    text-align: left !important;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn > i {
+    color: var(--ft-ink-2) !important;
+    -webkit-text-fill-color: var(--ft-ink-2) !important;
+    margin: 0 !important;
+    flex-shrink: 0;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn > i:last-child {
+    font-size: .7rem !important;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn:is(:hover,.active) {
+    background: var(--ft-control-hover-gradient) !important;
+    border-color: var(--ft-control-hover-border) !important;
+  }
+  html[data-ft-theme] .search-meta-row .passenger-trigger-btn:focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: 2px;
+  }
+  @media (max-width: 640px) {
+    html[data-ft-theme] .search-meta-row :is(.custom-select-trigger,.passenger-trigger-btn) {
+      min-height: 44px !important;
+      padding: 0 10px !important;
+      font-size: 13px !important;
+    }
+    html[data-ft-theme] .search-meta-row .passenger-trigger-btn {
+      min-width: 0 !important;
+      width: 100% !important;
+      gap: 7px !important;
+    }
+  }
+  @media (max-width: 360px) {
+    html[data-ft-theme] .search-meta-row :is(.custom-select-trigger,.passenger-trigger-btn) {
+      padding: 0 8px !important;
+      font-size: 12px !important;
+    }
+    html[data-ft-theme] .search-meta-row .passenger-trigger-btn {gap: 6px !important;}
+  }
+}
+
+
+/* Home and Flights: full-bleed photography in a bounded banner, matching Hotels.
+   Reserve the final geometry before the first image loads. Do not size it
+   from the image's intrinsic dimensions or from the viewport height. */
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) > .hero-stack {
+  width: 100%;
+  max-width: none;
+}
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) .hero-slider {
+  --ft-flight-hero-height: clamp(340px, 32vw, 440px);
+  width: 100%;
+  min-height: var(--ft-flight-hero-height) !important;
+  position: relative;
+  isolation: isolate;
+}
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) .hero-slider__ui {
+  min-height: var(--ft-flight-hero-height) !important;
+  box-sizing: border-box;
+}
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) :is(.hero-slider__slides, .hero-slider__slide, .hero-slider__slide-img) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) .hero-slider__slide-img {
+  display: block;
+  object-fit: cover !important;
+  object-position: center;
+}
+html[data-ft-theme] :is(.flights-page, .ft-visual-home) .hero-slider__content {
+  animation: none;
+}
+@media (max-width: 768px) {
+  html[data-ft-theme] :is(.flights-page, .ft-visual-home) .hero-slider {
+    --ft-flight-hero-height: 330px;
+  }
+}

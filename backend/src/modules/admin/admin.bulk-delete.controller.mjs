@@ -319,6 +319,8 @@ async function deleteResolvedBookings(resolution, adminEmail, ipAddress) {
 }
 
 async function executeDelete(req, bookingIds, requireConfirmationText = false) {
+  // Once the new Trash lifecycle is enabled, the legacy admin delete cannot bypass it.
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') return { status: 409, body: { success: false, error: { code: 'USE_BOOKING_TRASH', message: 'Move bookings to Trash from the unified Bookings page.' } } };
   const { adminPassword, confirmationText } = req.body || {};
 
   if (!Array.isArray(bookingIds) || bookingIds.length === 0) {

@@ -15,7 +15,7 @@ const adminEnhancementsCss = read('frontend/src/features/admin/pages/AdminDashbo
 const header = read('frontend/src/shared/components/Header.js');
 const headerCss = read('frontend/src/shared/components/Header.css');
 const footer = read('frontend/src/shared/components/Footer.js');
-const footerCss = read('frontend/src/shared/components/Footer.css');
+const footerCss = read('frontend/src/shared/components/FooterLayoutOverrides.css');
 const app = read('frontend/src/app/App.js');
 const routes = read('backend/src/modules/admin/admin.routes.mjs');
 const passengerController = read('backend/src/modules/admin/admin.passenger.controller.mjs');
@@ -38,7 +38,7 @@ test('admin booking route is a dedicated compact booking workspace', async t => 
     assert.match(workspaceCss, /\.abx-workspace\s*\{[\s\S]*?max-width:\s*1540px;[\s\S]*?padding:\s*18px 22px 0;/, 'Booking workspace must keep the same horizontal geometry.');
     assert.match(footer, /const isAdminRoute = location\.pathname\.startsWith\('\/admin'\)/, 'Footer must recognize admin routes.');
     assert.match(footer, /footer--admin/, 'Admin routes must receive a dedicated footer width class.');
-    assert.match(footerCss, /\.footer--admin > \.container\s*\{[\s\S]*?max-width:\s*1540px;[\s\S]*?padding-left:\s*22px;[\s\S]*?padding-right:\s*22px;/, 'Admin footer must match the admin body width and horizontal padding.');
+    assert.match(footerCss, /\.footer--admin > \.container\s*\{[^}]*max-width:\s*var\(--tfs-admin-shell,\s*1540px\);[^}]*padding-inline:\s*22px;/, 'Admin footer must match the admin body width and horizontal padding.');
   });
 
   await t.test('booking tab title is distinct from dashboard title', () => {
@@ -65,7 +65,8 @@ test('admin booking route is a dedicated compact booking workspace', async t => 
     assert.match(passengerController, /passport_expiry/, 'Passport expiry must persist to traveller row.');
     assert.match(passengerController, /from\('contacts'\)/, 'Primary contact must persist to contacts table.');
     assert.match(passengerController, /passenger_name:\s*primaryName/, 'Booking primary passenger summary must stay synchronized.');
-    assert.match(passengerController, /REAUTHORIZATION_REQUIRED/, 'Identity changes after authorization must invalidate the old authorization state.');
+    assert.match(passengerController, /identityChanged \|\| contactChanged/, 'Passenger-sensitive changes must be detected before authorization invalidation.');
+    assert.match(passengerController, /bookingRepository\.bumpAuthorizationRevision\(booking\.id/, 'Identity/contact changes must invalidate prior authorization through centralized booking revisioning.');
   });
 
   await t.test('visual itinerary and compact dropdown behavior are present', () => {
@@ -103,4 +104,24 @@ test('admin booking route is a dedicated compact booking workspace', async t => 
     assert.match(managementCss, /\.abm-two-column/, 'Pricing and authorization should have a compact dedicated layout.');
     assert.match(managementCss, /@media \(max-width: 680px\)/, 'Management controls must remain usable on mobile.');
   });
+});
+
+test('admin booking detail reload preserves persisted payment reference', () => {
+  const reader = read('backend/src/modules/admin/admin-booking-read.repository.mjs');
+  const dashboard = read('frontend/src/features/admin/pages/AdminDashboardPageV2.js');
+  for (const projection of ['BOOKING_DETAIL_COLUMNS','BOOKING_CORE_COLUMNS']) {
+    const block = reader.match(new RegExp('const '+projection+' = \\[([\\s\\S]*?)\\]\\.join'))?.[1];
+    assert.ok(block, 'Missing '+projection);
+    assert.match(block, /'transaction_reference'/);
+    assert.match(block, /'provider_payment_id'/);
+  }
+  for (const [editor, variable] of [[management,'next'],[dashboard,'booking']]) {
+    const expression=editor.match(/^\s+referenceId: ((?:next|booking)\.transaction_reference[^\n]*)$/m)?.[1];
+    assert.ok(expression);
+    const resolve=new Function(variable,'return '+expression);
+    assert.equal(resolve({transaction_reference:'TEST-REF-123'}),'TEST-REF-123');
+    assert.equal(resolve({payment:{transactionReference:'TEST-REF-456'}}),'TEST-REF-456');
+    assert.equal(resolve({provider_payment_id:'TEST-REF-789'}),'TEST-REF-789');
+    assert.equal(resolve({}),'');
+  }
 });

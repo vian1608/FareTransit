@@ -106,7 +106,9 @@ async function logActivity(reservationId, action, actorType = 'SYSTEM', actorId 
 
 async function reservationByReference(reference) {
   const value = String(reference || '').trim().toUpperCase();
-  const { data, error } = await supabase.from('reservations').select('*').eq('booking_reference', value).maybeSingle();
+  let query = supabase.from('reservations').select('*').eq('booking_reference', value);
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
+  const { data, error } = await query.maybeSingle();
   throwDb(error, 'Unable to load reservation');
   if (!data) throw serviceError('RESERVATION_NOT_FOUND', `Reservation ${value} was not found.`, 404);
   return data;
@@ -211,6 +213,7 @@ async function loadBundle(reservation) {
 
 export async function listReservations(filters = {}) {
   let query = supabase.from('reservations').select('*', { count: 'exact' }).order('created_at', { ascending: false });
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
   if (filters.serviceType && String(filters.serviceType).toUpperCase() !== 'ALL') query = query.eq('service_type', String(filters.serviceType).toUpperCase());
   if (filters.status) query = query.eq('reservation_status', String(filters.status).toUpperCase());
   if (filters.authorizationStatus) query = query.eq('authorization_status', String(filters.authorizationStatus).toUpperCase());

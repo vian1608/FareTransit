@@ -111,6 +111,7 @@ async function loadReservation(idOrReference) {
   const value = String(idOrReference || '').trim();
   if (!value) throw requestError('RESERVATION_NOT_FOUND', 'Car reservation not found.', 404);
   let query = supabase.from('reservations').select('*');
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
   query = UUID_RE.test(value) ? query.eq('id', value) : query.eq('booking_reference', value.toUpperCase());
   const { data, error } = await query.maybeSingle();
   throwDb(error, 'Unable to load reservation');

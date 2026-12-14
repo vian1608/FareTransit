@@ -1,0 +1,72 @@
+/* Shared public route template: no unscoped legacy selectors, negative margins
+   or fixed-header offsets. The app already reserves space for its header. */
+.route-inquiry-page {
+  background: var(--ft-bg,#f3f4f6); color: var(--ft-ink,#111418);
+  min-height: 70vh; padding: 0; font-family: var(--ft-sans,system-ui,sans-serif);
+}
+.route-inquiry-page :is(.flight-route-hero,.train-route-hero) {
+  background: var(--ft-bg,#f3f4f6); color: var(--ft-ink,#111418);
+  padding: clamp(1.5rem,4vw,3rem) 0 1.4rem;
+  text-align: left; height:auto; min-height:0;
+}
+.route-inquiry-page :is(.flight-route-hero,.train-route-hero) h1 {
+  font-size:clamp(1.65rem,3vw,2.55rem); line-height:1.16;
+  margin:0 0 .75rem; font-weight:750; overflow-wrap:anywhere;
+  color:var(--ft-ink,#111418);
+}
+.route-inquiry-page :is(.flight-route-hero,.train-route-hero) p {
+  margin:0; color:var(--ft-ink-2,#464d5a); max-width:70ch; font-size:1rem;
+}
+.route-inquiry-page :is(.flight-route-form-section,.train-route-form-section) {padding:0 0 clamp(2rem,5vw,4rem);}
+.route-inquiry-page .route-inquiry-grid {
+  display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  gap:clamp(1rem,2.5vw,2rem); align-items:start; margin:0; position:static;
+}
+.route-inquiry-page :is(.route-inquiry-info,.route-inquiry-card) {
+  box-sizing:border-box; min-width:0; width:100%; max-width:none; margin:0;
+  padding:clamp(1.15rem,2.5vw,2rem); border-radius:var(--ft-radius-lg,12px);
+  border:1px solid var(--ft-border-strong,#cfd4dc);
+  background:var(--ft-surface-1,#fff); color:var(--ft-ink,#111418);
+  box-shadow:var(--ft-shadow,0 2px 8px #0001); position:static;
+}
+.route-inquiry-page .route-inquiry-form-panel {min-width:0;}
+.route-inquiry-page :is(h2,h3,label) {color:var(--ft-ink,#111418);}
+.route-inquiry-page h2 {font-size:clamp(1.15rem,2vw,1.5rem); line-height:1.3; margin:0 0 .6rem; text-align:left; overflow-wrap:anywhere;}
+.route-inquiry-page :is(.route-inquiry-info p,.route-inquiry-intro,.route-inquiry-benefits li) {color:var(--ft-ink-2,#464d5a);line-height:1.65;}
+.route-inquiry-page :is(.route-inquiry-info p,.route-inquiry-intro) {margin:0 0 1.25rem;}
+.route-inquiry-page .route-inquiry-benefits {border-top:1px solid var(--ft-border,#e2e5ea);margin-top:1.4rem;padding-top:1.2rem;}
+.route-inquiry-page .route-inquiry-benefits h3 {font-size:1rem;margin:0 0 .75rem;}
+.route-inquiry-page .route-inquiry-benefits ul {display:grid;gap:.75rem;list-style:none;padding:0;margin:0;}
+.route-inquiry-page .route-inquiry-benefits li {display:flex;gap:.6rem;align-items:flex-start;}
+.route-inquiry-page .route-inquiry-benefits i {color:var(--ft-accent,#2563eb);flex-shrink:0;margin-top:.3rem;}
+.route-inquiry-page :is(.route-inquiry-call,.flight-route-submit-btn,.train-route-submit-btn) {
+  display:inline-flex; align-items:center; justify-content:center; gap:.55rem;
+  box-sizing:border-box; min-height:46px; padding:.7rem 1.1rem; border:0;
+  border-radius:var(--ft-radius,10px); background:var(--ft-cta,#2563eb);
+  color:var(--ft-accent-ink,#fff); -webkit-text-fill-color:var(--ft-accent-ink,#fff);
+  font:inherit; font-weight:700; text-decoration:none; cursor:pointer;
+  box-shadow:var(--ft-cta-shadow,none); text-align:center;
+}
+.route-inquiry-page :is(.route-inquiry-call,.flight-route-submit-btn,.train-route-submit-btn):hover:not(:disabled) {filter:brightness(1.08);color:var(--ft-accent-ink,#fff);}
+.route-inquiry-page :is(.flight-route-submit-btn,.train-route-submit-btn) {width:100%;margin-top:.5rem;}
+.route-inquiry-page button:disabled {opacity:.65;cursor:not-allowed;}
+.route-inquiry-page .form-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:0;}
+.route-inquiry-page .form-group {min-width:0;margin:0 0 1rem;}
+.route-inquiry-page .form-group label {display:block;font-size:.88rem;font-weight:600;text-transform:none;letter-spacing:normal;margin:0 0 .35rem;}
+.route-inquiry-page :is(input:not([type=checkbox]),select,textarea) {
+  box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:.65rem .8rem;
+  border:1px solid var(--ft-border-strong,#cfd4dc);border-radius:var(--ft-radius,10px);
+  background:var(--ft-surface-2,#fff);color:var(--ft-ink,#111418);font:inherit;
+}
+.route-inquiry-page textarea {min-height:90px;resize:vertical;}
+.route-inquiry-page :is(input,textarea)::placeholder {color:var(--ft-ink-3,#69707d);opacity:1;}
+.route-inquiry-page :is(input,textarea,select,button,a):focus-visible {outline:2px solid var(--ft-focus,#2563eb);outline-offset:2px;}
+.route-inquiry-page .route-inquiry-consent {background:var(--ft-surface-3,#eff1f4);color:var(--ft-ink-2,#464d5a);border:1px solid var(--ft-border,#e2e5ea);border-radius:10px;padding:.85rem;margin-bottom:1rem;}
+.route-inquiry-page .route-inquiry-consent label {display:flex;align-items:flex-start;gap:.65rem;font-size:.82rem;line-height:1.55;color:var(--ft-ink-2,#464d5a);margin:0;}
+.route-inquiry-page .route-inquiry-consent input[type=checkbox] {width:18px;height:18px;flex:0 0 18px;margin:.2rem 0 0;accent-color:var(--ft-accent,#2563eb);}
+.route-inquiry-page .route-inquiry-disclosure {background:none;border:0;color:var(--ft-accent,#2563eb);text-decoration:underline;cursor:pointer;padding:.4rem 0 0;font:inherit;font-size:.82rem;}
+.route-inquiry-page .form-message {margin:1rem 0 0;padding:.85rem;border:1px solid;border-radius:10px;overflow-wrap:anywhere;}
+.route-inquiry-page .form-message.success {background:#dcfce7;color:#166534;border-color:#bbf7d0;}
+.route-inquiry-page .form-message.error {background:#fee2e2;color:#991b1b;border-color:#fecaca;}
+@media(max-width:900px){.route-inquiry-page .route-inquiry-grid {grid-template-columns:minmax(0,1fr);}}
+@media(max-width:520px){.route-inquiry-page .form-row {grid-template-columns:minmax(0,1fr);gap:0;}.route-inquiry-page .route-inquiry-call {width:100%;}}

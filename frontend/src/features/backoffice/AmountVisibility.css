@@ -1,0 +1,8 @@
+.ops-amount-heading{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;vertical-align:middle}
+.backoffice-shell .ops-amount-visibility{display:inline-grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;padding:0;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s}
+.backoffice-shell .ops-amount-visibility:hover{background:currentColor;background:color-mix(in srgb,currentColor 9%,transparent);border-color:color-mix(in srgb,currentColor 24%,transparent)}
+.backoffice-shell .ops-amount-visibility:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.backoffice-shell .signature-revenue .ops-amount-heading{display:flex;justify-content:space-between;white-space:normal;gap:8px;color:#c2cddd}
+.backoffice-shell .signature-revenue .ops-amount-visibility{color:#f0d39c}
+.backoffice-shell .ops-amount-masked{font:inherit;letter-spacing:.09em;color:inherit}
+.backoffice-shell .signature-revenue .ops-amount-masked{color:inherit}

@@ -1,3 +1,5 @@
+import {readManualAuthorization,manualAuthorizationEligible} from '../authorizations/manual-authorization-link.mjs';
+import {sharedFinalTicketEnabled,sharedFinalTicketConflict} from '../independent-tickets/ticket.linked-authorization.mjs';
 import adminService from './admin.service.mjs';
 import bookingService from '../bookings/booking.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -14,12 +16,13 @@ import env from '../../config/env.mjs';
 import { parseGdsItineraryText } from '../../shared/utils/gds-itinerary-parser.mjs';
 
 import { emailRendererService } from '../emails/email-renderer.service.mjs';
+import { normalizeAdminBookingPayload } from '../bookings/admin-booking-normalization.mjs';
 
 export const adminController = {
   createBooking: async (req, res, next) => {
     try {
-      const payload = req.body;
-      const result = await bookingService.create(payload);
+      const payload = normalizeAdminBookingPayload(req.body);
+      const result = await bookingService.create(payload, {adminCreate:true});
 
       const booking = result?.booking || result;
 
@@ -37,6 +40,7 @@ export const adminController = {
   emailPreview: async (req, res, next) => {
     try {
       const { id } = req.params;
+      res.set('Cache-Control','no-store');
       const rawType = (req.body || {}).type || (req.query || {}).type;
       const type = String(rawType || '').trim().toLowerCase().replace(/-/g, '_');
 
@@ -59,8 +63,18 @@ export const adminController = {
         if (type === 'booking_request') {
           rendered = await emailRendererService.renderBookingRequestEmail(booking);
         } else if (type === 'authorization') {
-          rendered = await emailRendererService.renderAuthorizationEmail(booking);
+          if(req.prepareManualAuthorization===true){
+            const preview=await emailRendererService.renderAuthorizationEmail(booking,{previewOnly:true});
+            if(preview.missingFields?.length)return res.status(422).json({success:false,error:{code:'AUTHORIZATION_DETAILS_REQUIRED',message:'Complete: '+preview.missingFields.join(', ')}});
+            if(!await manualAuthorizationEligible(booking.id))return res.status(409).json({success:false,error:{code:'AUTHORIZATION_NOT_AVAILABLE',message:'This booking is not eligible for a new authorization request.'}});
+            const issued=await passengerAuthorizationService.createAuthorizationToken(booking.id,{}, {manualAtomic:true});
+            const verified=await readManualAuthorization(booking.id,issued?.token);
+            if(!verified||verified.accepted)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'The current secure authorization link could not be verified.'}});
+            rendered=await emailRendererService.renderAuthorizationEmail(booking,{previewOnly:false,token:issued.token,expiresAt:verified.expiresAt,snapshot:verified.snapshot,splits:verified.snapshot.paymentAuthorization.splits});
+            if(!rendered.success||!rendered.authorizationUrl)return res.status(422).json({success:false,error:{code:'AUTHORIZATION_DETAILS_REQUIRED',message:'Authorization email is incomplete.'}});
+          }else rendered = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
         } else if (type === 'final_ticket') {
+          if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
           rendered = await emailRendererService.renderFinalTicketEmail(booking);
         } else {
           return res.status(400).json({
@@ -72,7 +86,7 @@ export const adminController = {
         const errCode = type === 'authorization' ? 'AUTHORIZATION_PREVIEW_FAILED' : 'EMAIL_TEMPLATE_RENDER_FAILED';
         return res.status(500).json({
           success: false,
-          error: { code: errCode, message: err.message || 'Email template rendering failed' }
+          error: { code: errCode, message: req.prepareManualAuthorization ? 'Unable to prepare a verified authorization email. Review the booking and retry.' : (err.message || 'Email template rendering failed') }
         });
       }
 
@@ -83,6 +97,7 @@ export const adminController = {
         html: rendered.html,
         text: rendered.text,
         missingFields: rendered.missingFields || [],
+        previewOnly: rendered.previewOnly === true,
         authorizationUrl: rendered.authorizationUrl || null,
         authorizationExpiresAt: rendered.authorizationExpiresAt || null
       };
@@ -102,6 +117,8 @@ export const adminController = {
       const { id } = req.params;
       const { type, emailType } = req.body || {};
       const targetType = type || emailType || 'booking_request';
+      if(String(targetType).trim().toLowerCase().replace(/-/g,'_')==='authorization')return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_REQUIRED',message:'Use the verified manual authorization email workflow.'}});
+      if(String(targetType).trim().toLowerCase().replace(/-/g,'_')==='final_ticket'&&sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
 
       const booking = await bookingRepository.getCompleteBookingById(id);
       if (!booking) {
@@ -662,7 +679,7 @@ export const adminController = {
         0
       );
 
-      const paymentSplits = completeBooking.paymentSplits || completeBooking.payment_splits || [];
+      const paymentSplits = await bookingRepository.getPaymentSplitsWithReferences(completeBooking.id);
 
       return res.json({
         success: true,
@@ -673,7 +690,8 @@ export const adminController = {
           customer_price: authorizedAmount,
           total_amount: authorizedAmount,
           authorized_amount: authorizedAmount,
-          payment_splits: paymentSplits
+          payment_splits: paymentSplits,
+          paymentSplits
         },
         paymentAuthorization: {
           authorizedAmount,
@@ -1049,9 +1067,21 @@ export const adminController = {
         const splits = booking.payment_splits || booking.paymentSplits || [];
         const sCents = splits.length > 0
           ? splits.reduce((sum, s) => sum + Math.round(Number(s.amount || 0) * 100), 0)
-          : bCents;
+          : 0;
 
-        if (splits.length > 0 && Math.abs(sCents - bCents) !== 0) {
+        if (splits.length === 0) {
+          return res.status(400).json({
+            success: false,
+            requestId: reqId,
+            emailType: 'authorization',
+            error: {
+              code: 'PAYMENT_SPLITS_REQUIRED',
+              message: `Save a payment breakdown before sending the authorization email. Add one or more merchant splits totaling $${(bCents / 100).toFixed(2)}.`
+            }
+          });
+        }
+
+        if (Math.abs(sCents - bCents) !== 0) {
           return res.status(400).json({
             success: false,
             requestId: reqId,
@@ -1171,6 +1201,7 @@ export const adminController = {
       }
 
       if (['send_final_ticket_email', 'resend_final_ticket_email'].includes(action)) {
+        if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
         const recipientEmail = booking.final_confirmation_email_recipient || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email;
         if (!recipientEmail || !recipientEmail.includes('@')) {
           return res.status(400).json({
@@ -1404,6 +1435,7 @@ export const adminController = {
 
   sendFinalTicketEmail: async (req, res, next) => {
     try {
+      if(sharedFinalTicketEnabled())return sharedFinalTicketConflict(res);
       const { id } = req.params;
       const emailResult = await sendFinalTicketEmail(id);
       if (emailResult.success) {
