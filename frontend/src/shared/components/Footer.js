@@ -44,6 +44,8 @@ function Footer() {
               <li><Link to="/car-rental/airport">Airport Car Rentals</Link></li>
               <li><Link to="/my-bookings">My Bookings</Link></li>
               <li><Link to="/contact">Contact Information</Link></li>
+              <li><Link to="/about">About FareTransit</Link></li>
+              <li><Link to="/how-it-works">How It Works</Link></li>
             </ul>
           </FooterSection>
 
@@ -53,6 +55,9 @@ function Footer() {
               <li><Link to="/booking-for-parents">Booking Flights for Parents</Link></li>
               <li><Link to="/urgent-travel">Urgent Travel Assistance</Link></li>
               <li><Link to="/senior-travel/flight-deals">Senior Flight Assistance</Link></li>
+              <li><Link to="/guides">Travel Guides</Link></li>
+              <li><Link to="/baggage">Baggage Planning</Link></li>
+              <li><Link to="/fare-types">Fare Types</Link></li>
             </ul>
           </FooterSection>
 
@@ -78,6 +83,8 @@ function Footer() {
               <li><Link to="/terms">Terms &amp; Conditions</Link></li>
               <li><Link to="/privacy-policy">Privacy Policy</Link></li>
               <li><Link to="/refund-policy">Refund Policy</Link></li>
+              <li><Link to="/fees-and-disclosures">Fees &amp; Disclosures</Link></li>
+              <li><Link to="/editorial-policy">Editorial Policy</Link></li>
             </ul>
           </FooterSection>
 

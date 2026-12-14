@@ -16,6 +16,7 @@ function Header() {
   };
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const isDeltaLanding = /^\/flights\/delta\/?$/.test(location.pathname);
   // SPA transitions must not leak public theme rules into the admin UI.
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -75,7 +76,7 @@ function Header() {
     '/senior-travel',
     '/senior-travel/flight-deals',
   ]);
-  const isFlightsActive = location.pathname === '/flights'
+  const isFlightsActive = isDeltaLanding || location.pathname === '/flights'
     || location.pathname.startsWith('/flight-')
     || location.pathname.startsWith('/routes/flight-')
     || flightSupportPaths.has(location.pathname);
@@ -90,7 +91,7 @@ function Header() {
 
   return (
     <header
-      className={`header ${headerThemeClass} ${isAdminRoute ? 'header--admin-route' : ''} ${scrolled ? 'header--scrolled' : ''}`}
+      className={`header ${headerThemeClass} ${isAdminRoute ? 'header--admin-route' : ''} ${isDeltaLanding ? 'header--delta-landing' : ''} ${scrolled ? 'header--scrolled' : ''}`}
     >
       <div className="container header-inner">
         <div className="logo">
@@ -100,7 +101,7 @@ function Header() {
             aria-hidden="true"
           />
           <Link to="/" className="logo-link" onClick={closeMenu}>
-            <h1>FareTransit</h1>
+            {isDeltaLanding ? <span className="logo-heading">FareTransit</span> : <h1>FareTransit</h1>}
           </Link>
         </div>
 

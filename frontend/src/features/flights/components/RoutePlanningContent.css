@@ -1,0 +1,12 @@
+.route-planning-content{background:var(--ft-bg,#f7f9fc);color:var(--ft-ink,#172033);padding:32px 0 48px;overflow-wrap:anywhere}
+.route-planning-content__shell{max-width:1180px;margin:auto;padding:0 16px}
+.route-planning-content__intro{max-width:800px;margin-bottom:20px}.route-planning-content__eyebrow{font-size:.75rem;font-weight:700;color:var(--ft-accent,#2563eb);letter-spacing:.09em}
+.route-planning-content h2{font-size:clamp(1.5rem,3vw,2rem);color:var(--ft-ink,#172033);margin:8px 0 12px}
+.route-planning-content h3{font-size:1.1rem;color:var(--ft-ink,#172033);margin:8px 0}
+.route-planning-content p{color:var(--ft-ink-2,#526079);line-height:1.65}
+.route-planning-grid,.route-planning-content__insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.route-planning-grid article,.route-insight,.route-planning-summary{background:var(--ft-surface-1,#fff);border:1px solid var(--ft-border-strong,#dce3ed);border-radius:var(--ft-radius-lg,12px);padding:20px}
+.route-planning-grid__icon{font-weight:700;color:var(--ft-accent,#2563eb)}
+.route-planning-summary>div,.route-planning-links{display:flex;gap:12px;flex-wrap:wrap}.route-planning-links{margin-top:20px}
+.route-planning-links a{color:var(--ft-accent,#2563eb);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){.route-planning-grid,.route-planning-content__insights{grid-template-columns:1fr}}

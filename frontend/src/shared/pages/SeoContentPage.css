@@ -1,0 +1,18 @@
+.seo-content-page{background:var(--ft-bg,#f7f9fc);color:var(--ft-ink,#172033);min-height:70vh;overflow-wrap:anywhere}
+.seo-content-shell{width:min(1180px,calc(100% - 32px));margin:auto;padding:24px 0 56px}
+.seo-breadcrumbs,.seo-reviewed-note{display:flex;flex-wrap:wrap;gap:9px;align-items:center;color:var(--ft-ink-2,#526079);font-size:.875rem;margin-bottom:20px}
+.seo-content-page a{color:var(--ft-accent,#2563eb);text-underline-offset:3px}
+.seo-content-page a:focus-visible,.route-planning-links a:focus-visible{outline:2px solid var(--ft-focus,#2563eb);outline-offset:3px}
+.seo-content-hero,.seo-content-section,.seo-related-card,.seo-trust-card,.seo-content-cta{background:var(--ft-surface-1,#fff);border:1px solid var(--ft-border-strong,#dce3ed);border-radius:var(--ft-radius-lg,12px);box-shadow:var(--ft-shadow,none);padding:clamp(20px,3vw,38px)}
+.seo-content-hero h1{font-size:clamp(1.9rem,4vw,3.1rem);line-height:1.16;max-width:850px;margin:12px 0 20px;color:var(--ft-ink,#172033)}
+.seo-content-eyebrow,.seo-related-card__label{font-size:.75rem;letter-spacing:.09em;font-weight:700;color:var(--ft-accent,#2563eb)}
+.seo-content-lead,.seo-content-section p,.seo-content-section li,.seo-trust-card p,.seo-content-cta p{color:var(--ft-ink-2,#526079);line-height:1.7}
+.seo-content-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,310px);gap:20px;margin:24px 0}
+.seo-content-article,.seo-content-aside,.seo-related-links{display:grid;gap:16px;align-content:start}
+.seo-content-section h2,.seo-related-card h2,.seo-content-cta h2{font-size:1.35rem;margin:0 0 14px;color:var(--ft-ink,#172033)}
+.seo-content-list{padding-left:1.25rem}.seo-inline-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.seo-related-links a{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--ft-border,#ddd)}
+.seo-content-cta{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px 0}
+.seo-content-page .seo-content-cta__button{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:8px;background:var(--ft-accent,#2563eb);color:var(--ft-accent-ink,#fff);font-weight:700;text-decoration:none;min-height:44px}
+.seo-reviewed-note{justify-content:center}
+@media(max-width:760px){.seo-content-main{grid-template-columns:1fr}.seo-content-cta{align-items:stretch;flex-direction:column}.seo-content-shell{width:calc(100% - 24px)}}
