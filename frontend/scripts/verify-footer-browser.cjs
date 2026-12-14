@@ -25,24 +25,45 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(500).end(); }
 });
 
+async function auditFooter(page, footer, label) {
+  await footer.scrollIntoViewIfNeeded();
+  if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({path:axePath});
+  const results = await page.evaluate(() => axe.run('footer.footer', {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
+  const violations = results.violations.map(v => ({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary,checks:n.any.map(c=>({id:c.id,data:c.data}))}))}));
+  if (violations.length) {
+    const styles = await footer.evaluate(el => {
+      const style = n => { const s = getComputedStyle(n); return {element:n.tagName,classes:n.className,color:s.color,fill:s.webkitTextFillColor,background:s.backgroundColor,image:s.backgroundImage,opacity:s.opacity}; };
+      return {theme:document.documentElement.dataset.ftTheme,footer:style(el),container:style(el.querySelector('.container')),samples:[...el.querySelectorAll('h2,button span,address,p,a')].filter(n=>n.getClientRects().length).map(style)};
+    });
+    throw new Error(label + ' axe violations: ' + JSON.stringify(violations) + '\nComputed footer colors: ' + JSON.stringify(styles));
+  }
+}
+
 async function run() {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({ headless: true });
+  const failures = [];
   try {
     for (const theme of ['light','dark']) {
-      const context = await browser.newContext({ colorScheme: theme, viewport: { width: 1440, height: 900 } });
+      const context = await browser.newContext({ colorScheme: theme, reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
       await context.addInitScript(value => { localStorage.setItem('faretransit-ui-theme', value); sessionStorage.setItem('ft-support-greeting-seen','1'); }, theme);
       // Do not send test traffic or personal information to production or third parties.
       await context.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
       const page = await context.newPage();
       for (const route of ['/flights','/hotels','/car-rentals','/contact']) {
+        try {
         await page.goto(origin + route, { waitUntil:'domcontentloaded' });
         const footer = page.locator('footer.footer');
         await footer.waitFor({state:'visible'});
         await page.waitForFunction(value => document.documentElement.dataset.ftTheme === value, theme);
         for (const width of (route === '/flights' ? [320,375,390,430,640,641,768,820,960,961,1024,1440,1920] : [375,820,1440])) {
+          const label = route + ' ' + theme + ' ' + width + 'px';
+          try {
           await page.setViewportSize({width,height:900});
+          // Start each mobile assertion with closed panels, even after an earlier failure.
+          for (const toggle of await footer.locator('button[aria-expanded="true"]:visible').all()) await toggle.click();
+
           const popular = footer.getByRole('heading', {name:'Popular Travel',exact:true});
           assert.equal(await popular.count(),1, route + ' popular heading');
           const metrics = await footer.evaluate(el => {
@@ -71,9 +92,14 @@ async function run() {
             await mail.focus();
             assert.notEqual(await mail.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
             if (width === 375) {
-              await page.addScriptTag({path:axePath});
-              const results=await page.evaluate(()=>axe.run('footer.footer',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
-              assert.deepEqual(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[], route + ' ' + theme + ' mobile axe');
+              // Audit every link and heading, not only the contact panel.
+              for (const toggle of await footer.locator('button[aria-expanded="false"]:visible').all()) await toggle.click();
+              try { await auditFooter(page, footer, label); }
+              finally {
+                for (const toggle of await footer.locator('button[aria-expanded="true"]:visible').all()) {
+                  if (await toggle.textContent() !== await button.textContent()) await toggle.click();
+                }
+              }
             }
             await button.focus(); await page.keyboard.press('Space');
             await panel.waitFor({state:'hidden'});
@@ -84,9 +110,7 @@ async function run() {
             assert.equal(await footer.getByRole('button',{name:'Contact Us',exact:true}).count(),0);
             assert.equal(await footer.locator('address').isVisible(),true);
             if(width === 1440){
-              await page.addScriptTag({path:axePath});
-              const results=await page.evaluate(()=>axe.run('footer.footer',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
-              assert.deepEqual(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[], route + ' ' + theme + ' desktop axe');
+              await auditFooter(page, footer, label);
             }
           }
           const trigger = page.locator('.ft-support-widget__trigger');
@@ -97,10 +121,19 @@ async function run() {
             const clearance=await page.locator('#root').evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom));
             assert.ok(clearance>=84,'launcher clearance');
           }
+          } catch (error) {
+            failures.push(label + ': ' + (error.stack || error.message));
+            console.error(failures[failures.length - 1]);
+          }
+        }
+        } catch (error) {
+          failures.push(route + ' ' + theme + ': ' + (error.stack || error.message));
+          console.error(failures[failures.length - 1]);
         }
       }
       await context.close();
     }
+    if (failures.length) throw new Error(failures.length + ' footer browser cases failed (see diagnostics above)');
     console.log('Shared footer browser contract: PASS');
   } finally { await browser.close(); }
 }

@@ -278,12 +278,14 @@ html[data-ft-theme] :is(.hotel-page,.car-search-form,.car-results-page,.search-r
 html[data-ft-theme] :is(.booking-v3-nav-panel,.car-search-meta-bar) {background:var(--ft-surface-1)!important;border-color:var(--ft-border)!important;color:var(--ft-ink)!important;}
 html[data-ft-theme] :is(.booking-v3-protection-card.is-selected,.booking-v3-protection-no.is-selected) {border-color:var(--ft-accent)!important;box-shadow:0 0 0 3px rgba(91,157,255,.12)!important;}
 html[data-ft-theme] :is(.booking-v3-inline-error,.booking-v3-field-error,.booking-v3-card-error,.traveldate-input-error) {color:var(--ft-severe)!important;}
-/* Shared footer, including mobile disclosure controls. */
-html[data-ft-theme] .footer {background:var(--ft-surface-1)!important;color:var(--ft-ink-2)!important;border-top:1px solid var(--ft-border)!important;box-shadow:none!important;}
-html[data-ft-theme] .footer :is(h2,h3,.footer-section__toggle) {color:var(--ft-ink)!important;background:transparent!important;}
-html[data-ft-theme] .footer :is(p,a,li,address,.footer-bottom p) {color:var(--ft-ink-2)!important;}
-html[data-ft-theme] .footer a:hover {color:var(--ft-accent)!important;}
-html[data-ft-theme] .footer :is(.footer-bottom,.footer-section--collapsible) {border-color:var(--ft-border)!important;}
+/* Resolve shared footer palette once at the theme root, for every service route. */
+:root[data-ft-theme] {
+  --ft-footer-bg: var(--ft-surface-1);
+  --ft-footer-heading: var(--ft-ink);
+  --ft-footer-text: var(--ft-ink-2);
+  --ft-footer-rule: var(--ft-border);
+  --ft-footer-accent: var(--ft-accent);
+}
 @media(max-width:768px){html[data-ft-theme] .hero-slider__ui{padding:12px 16px 8px!important;}html[data-ft-theme] .travel-home-hero{padding-top:18px!important;}html[data-ft-theme] .airport-autocomplete-container .autocomplete-input{font-size:16px!important;}html[data-ft-theme] .traveldate-popover .traveldate-day{height:34px!important;}}
 @media(prefers-reduced-motion:reduce){html[data-ft-theme] :is(.autocomplete-suggestions-list,.traveldate-popover){animation:none!important;}}
 
