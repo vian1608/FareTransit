@@ -1,13 +1,15 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 
+const CARD_NUMBER_DIGITS = 16;
 const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
 
 function detectCardBrand(value) {
   const digits = digitsOnly(value);
   if (!digits) return '';
 
-  // Give immediate network feedback while the passenger types, then refine
-  // the less-common 3-series networks when enough digits are available.
+  // Network detection is typing feedback only. FareTransit's checkout accepts
+  // a complete 16-digit card number and leaves issuer/processor verification
+  // to the payment workflow rather than rejecting a customer on a local checksum.
   if (/^4/.test(digits)) return 'Visa';
   if (/^5/.test(digits)) return 'Mastercard';
   if (/^6/.test(digits)) return 'Discover';
@@ -23,27 +25,23 @@ function detectCardBrand(value) {
   return digits.length >= 6 ? 'Other' : '';
 }
 
-function maxCardDigits(value) {
-  const digits = digitsOnly(value);
-  // American Express uses 15 digits. All other supported entry is capped at 16.
-  return /^3[47]/.test(digits) ? 15 : 16;
+function maxCardDigits() {
+  return CARD_NUMBER_DIGITS;
 }
 
-function passesLuhn(value) {
-  const digits = digitsOnly(value);
-  if (digits.length < 12 || digits.length > maxCardDigits(digits)) return false;
-  let sum = 0;
-  let doubleDigit = false;
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let digit = Number(digits[index]);
-    if (doubleDigit) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    doubleDigit = !doubleDigit;
-  }
-  return sum % 10 === 0;
+function isCompleteCardNumber(value) {
+  return digitsOnly(value).length === CARD_NUMBER_DIGITS;
+}
+
+function formatCardNumber(value) {
+  const digits = digitsOnly(value).slice(0, CARD_NUMBER_DIGITS);
+  return digits.replace(/(.{4})/g, '$1 ').trim();
+}
+
+function formatExpiry(value) {
+  const digits = digitsOnly(value).slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
 function parseExpiry(value) {
@@ -59,21 +57,6 @@ function parseExpiry(value) {
   return { month, year };
 }
 
-function formatCardNumber(value) {
-  const digits = digitsOnly(value).slice(0, maxCardDigits(value));
-  if (/^3[47]/.test(digits)) {
-    const groups = [digits.slice(0, 4), digits.slice(4, 10), digits.slice(10, 15)].filter(Boolean);
-    return groups.join(' ');
-  }
-  return digits.replace(/(.{4})/g, '$1 ').trim();
-}
-
-function formatExpiry(value) {
-  const digits = digitsOnly(value).slice(0, 4);
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-}
-
 const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNameChange, onFocus, onBrandChange }, ref) {
   const [cardNumber, setCardNumber] = useState('');
   const [securityCode, setSecurityCode] = useState('');
@@ -81,13 +64,14 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
   const [touched, setTouched] = useState(false);
 
   const brand = useMemo(() => detectCardBrand(cardNumber), [cardNumber]);
+  const cardNumberValid = useMemo(() => isCompleteCardNumber(cardNumber), [cardNumber]);
   const expiryParts = useMemo(() => parseExpiry(expiry), [expiry]);
   const valid = useMemo(() => (
     Boolean(String(nameOnCard || '').trim())
-    && passesLuhn(cardNumber)
+    && cardNumberValid
     && Boolean(expiryParts)
     && /^\d{3,4}$/.test(securityCode)
-  ), [nameOnCard, cardNumber, expiryParts, securityCode]);
+  ), [nameOnCard, cardNumberValid, expiryParts, securityCode]);
 
   useEffect(() => {
     onBrandChange?.(brand);
@@ -95,7 +79,8 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
 
   const getValidationMessage = () => {
     if (!String(nameOnCard || '').trim()) return 'Enter the name shown on the card.';
-    if (!passesLuhn(cardNumber)) return 'Enter a valid card number.';
+    const cardDigits = digitsOnly(cardNumber);
+    if (cardDigits.length !== CARD_NUMBER_DIGITS) return 'Enter the complete 16-digit card number.';
     if (!/^\d{3,4}$/.test(securityCode)) return 'Enter a valid CID/CVV.';
     if (!expiryParts) return 'Enter a valid future expiration date in MM/YY format.';
     return '';
@@ -123,7 +108,6 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
   }), [valid, nameOnCard, cardNumber, securityCode, expiryParts, brand]);
 
   const showError = touched && !valid;
-  const isAmexLength = /^3[47]/.test(cardNumber);
 
   return (
     <div className="booking-v3-card-entry">
@@ -140,16 +124,16 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
           onBlur={() => setTouched(true)}
           onChange={(event) => {
             const digits = digitsOnly(event.target.value);
-            setCardNumber(digits.slice(0, maxCardDigits(digits)));
+            setCardNumber(digits.slice(0, CARD_NUMBER_DIGITS));
           }}
           placeholder="Card Number"
-          maxLength={isAmexLength ? 17 : 19}
-          aria-invalid={showError && !passesLuhn(cardNumber)}
+          maxLength={19}
+          aria-invalid={showError && !cardNumberValid}
           required
         />
         {brand && (
-          <span className={`booking-v3-detected-brand booking-v3-detected-brand--${brand.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">
-            <span className="booking-v3-detected-brand__label">Card type</span>
+          <span className={`booking-v3-detected-brand booking-v3-detected-brand--${brand.toLowerCase().replace(/\s+/g, '-')}${cardNumberValid ? ' is-valid' : ''}`} aria-live="polite">
+            <span className="booking-v3-detected-brand__label">Card network</span>
             <strong>{brand}</strong>
           </span>
         )}
@@ -216,5 +200,5 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
   );
 });
 
-export { detectCardBrand, maxCardDigits };
+export { CARD_NUMBER_DIGITS, detectCardBrand, maxCardDigits, isCompleteCardNumber };
 export default PaymentCardEntry;

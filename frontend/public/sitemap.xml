@@ -2,17 +2,48 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Core public pages -->
   <url><loc>https://www.faretransit.com/</loc></url>
+  <url><loc>https://www.faretransit.com/flights</loc></url>
+  <url><loc>https://www.faretransit.com/flights/delta</loc></url>
+  <url><loc>https://www.faretransit.com/hotels</loc></url>
   <url><loc>https://www.faretransit.com/car-rentals</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport</loc></url>
   <url><loc>https://www.faretransit.com/contact</loc></url>
   <url><loc>https://www.faretransit.com/terms</loc></url>
   <url><loc>https://www.faretransit.com/privacy-policy</loc></url>
   <url><loc>https://www.faretransit.com/refund-policy</loc></url>
 
-  <!-- Service / campaign landing pages -->
+  <!-- Flight assistance landing pages -->
   <url><loc>https://www.faretransit.com/travel-assistance</loc></url>
   <url><loc>https://www.faretransit.com/booking-for-parents</loc></url>
   <url><loc>https://www.faretransit.com/urgent-travel</loc></url>
   <url><loc>https://www.faretransit.com/senior-travel/flight-deals</loc></url>
+
+  <!-- Curated hotel destination pages -->
+  <url><loc>https://www.faretransit.com/hotels/miami</loc></url>
+  <url><loc>https://www.faretransit.com/hotels/new-york</loc></url>
+  <url><loc>https://www.faretransit.com/hotels/las-vegas</loc></url>
+  <url><loc>https://www.faretransit.com/hotels/orlando</loc></url>
+
+  <!-- Curated city car rental pages -->
+  <url><loc>https://www.faretransit.com/car-rentals/miami</loc></url>
+  <url><loc>https://www.faretransit.com/car-rentals/orlando</loc></url>
+
+  <!-- First-wave airport car rental pages -->
+  <url><loc>https://www.faretransit.com/car-rental/airport/mco</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/mia</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/fll</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/dfw</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/lax</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/las</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/jfk</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/ewr</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/ord</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/atl</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/den</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/sfo</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/bos</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/sea</loc></url>
+  <url><loc>https://www.faretransit.com/car-rental/airport/iah</loc></url>
 
   <!-- Canonical direct route pages -->
   <url><loc>https://www.faretransit.com/flight-nyc-to-mia</loc></url>
@@ -35,4 +66,21 @@
   <url><loc>https://www.faretransit.com/routes/train-la-to-sandiego</loc></url>
   <url><loc>https://www.faretransit.com/routes/train-seattle-to-portland</loc></url>
   <url><loc>https://www.faretransit.com/routes/train-nyc-to-albany</loc></url>
+  <!-- Editorial travel guides -->
+  <url><loc>https://www.faretransit.com/flights/from-new-york</loc></url>
+  <url><loc>https://www.faretransit.com/flights/from-los-angeles</loc></url>
+  <url><loc>https://www.faretransit.com/airlines</loc></url>
+  <url><loc>https://www.faretransit.com/baggage</loc></url>
+  <url><loc>https://www.faretransit.com/baggage/checked-baggage-fees</loc></url>
+  <url><loc>https://www.faretransit.com/baggage/extra-baggage</loc></url>
+  <url><loc>https://www.faretransit.com/fare-types</loc></url>
+  <url><loc>https://www.faretransit.com/fare-types/basic-economy</loc></url>
+  <url><loc>https://www.faretransit.com/fare-types/flexible-fares</loc></url>
+  <url><loc>https://www.faretransit.com/guides</loc></url>
+  <url><loc>https://www.faretransit.com/guides/booking-flights-for-family</loc></url>
+  <url><loc>https://www.faretransit.com/guides/last-minute-travel</loc></url>
+  <url><loc>https://www.faretransit.com/about</loc></url>
+  <url><loc>https://www.faretransit.com/how-it-works</loc></url>
+  <url><loc>https://www.faretransit.com/editorial-policy</loc></url>
+  <url><loc>https://www.faretransit.com/fees-and-disclosures</loc></url>
 </urlset>

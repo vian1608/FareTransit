@@ -5,6 +5,7 @@ import analytics, { trackLeadConversion } from '../../../shared/utils/analytics'
 import {
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_PHONE_HREF,
+  SUPPORT_PHONE_SCHEMA,
 } from '../../../shared/constants/supportContact';
 import './SeniorTravelPage.css';
 
@@ -312,10 +313,10 @@ export default function SeniorTravelPage() {
               '@type': 'Organization',
               name: 'FareTransit',
               url: 'https://faretransit.com',
-              telephone: '+12139659727',
+              telephone: SUPPORT_PHONE_SCHEMA,
               contactPoint: {
                 '@type': 'ContactPoint',
-                telephone: '+1-213-965-9727',
+                telephone: SUPPORT_PHONE_SCHEMA,
                 contactType: 'customer service',
                 areaServed: 'US',
                 availableLanguage: 'English',
@@ -359,7 +360,7 @@ export default function SeniorTravelPage() {
             <div className="st-hero__content">
               <span className="st-hero__eyebrow">
                 <i className="fas fa-plane" aria-hidden="true"></i>
-                FareTransit — Senior Travel Assistance
+                FareTransit - Senior Travel Assistance
               </span>
               <h1 id="st-hero-heading">
                 Personal Flight Booking Assistance for Senior Travelers
@@ -376,7 +377,7 @@ export default function SeniorTravelPage() {
                   id="hero-request-btn"
                   className="btn-hero-primary"
                   onClick={() => scrollToForm()}
-                  aria-label="Request flight options — scroll to form"
+                  aria-label="Request flight options - scroll to form"
                 >
                   <i className="fas fa-paper-plane" aria-hidden="true"></i>
                   Request Flight Options
@@ -750,7 +751,7 @@ export default function SeniorTravelPage() {
                         value={form.preferredDestination}
                         onChange={handleChange}
                       >
-                        <option value="">— Select a region —</option>
+                        <option value="">- Select a region -</option>
                         <option value="Japan">Japan</option>
                         <option value="Philippines">Philippines</option>
                         <option value="Singapore">Singapore</option>
@@ -767,8 +768,8 @@ export default function SeniorTravelPage() {
                     <div className="st-form-group">
                       <label htmlFor="flexibleDates">Are your travel dates flexible?</label>
                       <select id="flexibleDates" name="flexibleDates" value={form.flexibleDates} onChange={handleChange}>
-                        <option value="no">No — fixed dates</option>
-                        <option value="yes">Yes — flexible by a few days</option>
+                        <option value="no">No - fixed dates</option>
+                        <option value="yes">Yes - flexible by a few days</option>
                       </select>
                     </div>
                   </div>
@@ -928,7 +929,7 @@ export default function SeniorTravelPage() {
                     </button>
                     <span className="st-form-secure">
                       <i className="fas fa-lock" aria-hidden="true"></i>
-                      Secure request — no card details collected on this page
+                      Secure request - no card details collected on this page
                     </span>
                   </div>
                 </form>

@@ -1,0 +1,34 @@
+name: Multi-airline Reservation Database Integration
+on:
+  pull_request:
+    branches: [develop, staging, main]
+    paths:
+      - 'backend/migrations/151_multi_airline_reservations.sql'
+      - 'backend/tests/multi-airline-db/**'
+      - '.github/workflows/multi-airline-reservation-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-local-password
+          POSTGRES_DB: reservation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test reservation migration with synthetic data
+        env:
+          PGPASSWORD: ci-only-local-password
+        run: psql -h 127.0.0.1 -U postgres -d reservation_test -v ON_ERROR_STOP=1 -f backend/tests/multi-airline-db/reservation_integration.sql

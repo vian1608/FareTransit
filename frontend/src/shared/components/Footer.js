@@ -25,7 +25,7 @@ function Footer() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isHotelRoute = location.pathname.startsWith('/hotels');
-  const isCarRoute = location.pathname.startsWith('/car-rentals');
+  const isCarRoute = location.pathname.startsWith('/car-rentals') || location.pathname.startsWith('/car-rental');
 
   return (
     <footer className={`footer${isAdminRoute ? ' footer--admin' : ''}${isHotelRoute ? ' footer--hotels' : ''}${isCarRoute ? ' footer--cars' : ''}`}>
@@ -33,19 +33,19 @@ function Footer() {
         <div className="footer-content">
           <div className="footer-section footer-brand">
             <h3>FareTransit LLC</h3>
-            <p>FareTransit provides travel-search and reservation assistance for travelers who value clear information and real human support.</p>
+            <p>FareTransit provides travel-search and reservation assistance for flights, hotels and car rentals with clear information and real human support.</p>
           </div>
 
-          <FooterSection title="Plan Travel">
+          <FooterSection title="Company">
             <ul>
-              <li><Link to="/">Flight Search</Link></li>
-              <li><Link to="/flights">Flight Planning</Link></li>
-              <li><Link to="/airlines">Airline Fare Guides</Link></li>
-              <li><Link to="/baggage">Baggage Guide</Link></li>
-              <li><Link to="/fare-types">Fare Types</Link></li>
-              <li><Link to="/guides">Travel Guides</Link></li>
+              <li><Link to="/flights">Flights</Link></li>
               <li><Link to="/hotels">Hotels</Link></li>
               <li><Link to="/car-rentals">Car Rentals</Link></li>
+              <li><Link to="/car-rental/airport">Airport Car Rentals</Link></li>
+              <li><Link to="/my-bookings">My Bookings</Link></li>
+              <li><Link to="/contact">Contact Information</Link></li>
+              <li><Link to="/about">About FareTransit</Link></li>
+              <li><Link to="/how-it-works">How It Works</Link></li>
             </ul>
           </FooterSection>
 
@@ -55,32 +55,26 @@ function Footer() {
               <li><Link to="/booking-for-parents">Booking Flights for Parents</Link></li>
               <li><Link to="/urgent-travel">Urgent Travel Assistance</Link></li>
               <li><Link to="/senior-travel/flight-deals">Senior Flight Assistance</Link></li>
-              <li><Link to="/guides/booking-flights-for-family">Family Booking Checklist</Link></li>
-              <li><Link to="/guides/last-minute-travel">Last-Minute Travel Guide</Link></li>
+              <li><Link to="/guides">Travel Guides</Link></li>
+              <li><Link to="/baggage">Baggage Planning</Link></li>
+              <li><Link to="/fare-types">Fare Types</Link></li>
             </ul>
           </FooterSection>
 
-          <FooterSection title="Popular Routes">
+          <FooterSection title="Popular Travel">
             <ul>
-              <li><Link to="/flights/from-new-york">Flights from New York</Link></li>
-              <li><Link to="/flights/from-los-angeles">Flights from Los Angeles</Link></li>
               <li><Link to="/flight-nyc-to-mia">New York to Miami Flights</Link></li>
               <li><Link to="/flight-lax-to-jfk">Los Angeles to New York Flights</Link></li>
               <li><Link to="/routes/flight-nyc-to-lon">New York to London Flights</Link></li>
               <li><Link to="/routes/flight-lax-to-tokyo">Los Angeles to Tokyo Flights</Link></li>
               <li><Link to="/train-nyc-to-dc">New York to Washington Train</Link></li>
               <li><Link to="/train-boston-to-nyc">Boston to New York Train</Link></li>
-            </ul>
-          </FooterSection>
-
-          <FooterSection title="Company & Trust">
-            <ul>
-              <li><Link to="/about">About FareTransit</Link></li>
-              <li><Link to="/how-it-works">How It Works</Link></li>
-              <li><Link to="/fees-and-disclosures">Fees &amp; Disclosures</Link></li>
-              <li><Link to="/editorial-policy">Editorial Policy</Link></li>
-              <li><Link to="/contact">Contact Information</Link></li>
-              <li><Link to="/my-bookings">My Bookings</Link></li>
+              <li><Link to="/hotels/miami">Hotels in Miami</Link></li>
+              <li><Link to="/hotels/new-york">Hotels in New York City</Link></li>
+              <li><Link to="/car-rentals/miami">Car Rentals in Miami</Link></li>
+              <li><Link to="/car-rental/airport/dfw">Car Rentals at DFW</Link></li>
+              <li><Link to="/car-rental/airport/jfk">Car Rentals at JFK</Link></li>
+              <li><Link to="/car-rental/airport/mco">Car Rentals at MCO</Link></li>
             </ul>
           </FooterSection>
 
@@ -89,6 +83,8 @@ function Footer() {
               <li><Link to="/terms">Terms &amp; Conditions</Link></li>
               <li><Link to="/privacy-policy">Privacy Policy</Link></li>
               <li><Link to="/refund-policy">Refund Policy</Link></li>
+              <li><Link to="/fees-and-disclosures">Fees &amp; Disclosures</Link></li>
+              <li><Link to="/editorial-policy">Editorial Policy</Link></li>
             </ul>
           </FooterSection>
 

@@ -479,7 +479,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(FLEX_SELECTION_KEY);
-      const confirmationRef = reservationReadToken || bookingCode;
+      const confirmationRef = reservationReadToken || (/^FT[0-9]{6}$/i.test(bookingCode) ? bookingId : bookingCode);
       navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}?email=${encodeURIComponent(primaryContact.email)}`);
     } catch (requestError) {
       console.error('Reservation submission error:', requestError);
@@ -515,8 +515,8 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
     );
   }
 
-  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '—');
-  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '—');
+  const origin = airportCode(flight?.departure, flight?.departure_airport || flight?.departureAirport || flight?.origin?.code || flight?.origin || '-');
+  const destination = airportCode(flight?.arrival, flight?.arrival_airport || flight?.arrivalAirport || flight?.destination?.code || flight?.destination || '-');
   const finalDestination = returnFlight ? origin : destination;
   const stepLabels = ['Traveller Details', 'Contact & Assistance', 'Trip Protection', 'Payment'];
 

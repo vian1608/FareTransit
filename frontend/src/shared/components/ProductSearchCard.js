@@ -1,5 +1,4 @@
 import React from 'react';
-import SupportCallCTA from './SupportCallCTA';
 import './ProductSearchCard.css';
 
 function ProductSearchCard({
@@ -14,15 +13,13 @@ function ProductSearchCard({
 }) {
   return (
     <div className={`product-search-card product-search-card--${theme} ${className}`.trim()}>
-      {(eyebrow || title || trustText || showCallSupport) && (
+      {(eyebrow || title || (!showCallSupport && trustText)) && (
         <div className="product-search-card__heading">
           <div className="product-search-card__heading-copy">
             {eyebrow && <span className="product-search-card__eyebrow">{eyebrow}</span>}
             {title && <h2>{title}</h2>}
           </div>
-          {showCallSupport ? (
-            <SupportCallCTA theme={theme} mode="card" />
-          ) : trustText ? (
+          {!showCallSupport && trustText ? (
             <div className="product-search-card__trust-note">
               <i className={trustIcon} aria-hidden="true" />
               <span>{trustText}</span>
@@ -30,6 +27,8 @@ function ProductSearchCard({
           ) : null}
         </div>
       )}
+
+
       <div className="product-search-card__body">{children}</div>
     </div>
   );

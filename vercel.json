@@ -16,6 +16,16 @@
   },
   "redirects": [
     {
+      "source": "/car-rentals/lax",
+      "destination": "https://www.faretransit.com/car-rental/airport/lax",
+      "permanent": true
+    },
+    {
+      "source": "/car-rentals/jfk",
+      "destination": "https://www.faretransit.com/car-rental/airport/jfk",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
@@ -25,19 +35,7 @@
       ],
       "destination": "https://www.faretransit.com/:path*",
       "permanent": true
-    },
-    { "source": "/privacy", "destination": "/privacy-policy", "permanent": true },
-    { "source": "/privacypolicy", "destination": "/privacy-policy", "permanent": true },
-    { "source": "/refund", "destination": "/refund-policy", "permanent": true },
-    { "source": "/refundpolicy", "destination": "/refund-policy", "permanent": true },
-    { "source": "/senior-travel", "destination": "/senior-travel/flight-deals", "permanent": true },
-    { "source": "/amtrak", "destination": "/car-rentals", "permanent": true },
-    { "source": "/amtrak-assistance", "destination": "/car-rentals", "permanent": true },
-    { "source": "/routes/train-nyc-to-dc", "destination": "/train-nyc-to-dc", "permanent": true },
-    { "source": "/routes/train-dc-to-nyc", "destination": "/train-dc-to-nyc", "permanent": true },
-    { "source": "/routes/train-philly-to-nyc", "destination": "/train-philly-to-nyc", "permanent": true },
-    { "source": "/routes/train-boston-to-nyc", "destination": "/train-boston-to-nyc", "permanent": true },
-    { "source": "/pay", "destination": "/payment", "permanent": true }
+    }
   ],
   "headers": [
     {
@@ -45,19 +43,15 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/search",
+      "source": "/admin-car-reservations.html",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/payment",
+      "source": "/search/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
       "source": "/payment/:path*",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
-    },
-    {
-      "source": "/booking",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
@@ -69,11 +63,11 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/confirmation/:path*",
+      "source": "/car-authorization.html",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/booking-confirmed",
+      "source": "/confirmation/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
@@ -81,7 +75,11 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/my-bookings",
+      "source": "/my-bookings/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
+    },
+    {
+      "source": "/reservation/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
@@ -93,11 +91,15 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/return-flight",
+      "source": "/return-flight/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
-      "source": "/return-flight/:path*",
+      "source": "/hotels/results",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
+    },
+    {
+      "source": "/hotels/results/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     },
     {
@@ -106,22 +108,6 @@
     },
     {
       "source": "/car-rentals/results",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
-    },
-    {
-      "source": "/hotels/results",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
-    },
-    {
-      "source": "/book/:path*",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
-    },
-    {
-      "source": "/changes/:path*",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
-    },
-    {
-      "source": "/cancellation/:path*",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
     }
   ],

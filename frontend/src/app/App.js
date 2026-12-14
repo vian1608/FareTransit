@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Header from '../shared/components/Header';
 import Footer from '../shared/components/Footer';
 import PageTransition from '../shared/components/PageTransition';
 import ScrollToTop from '../shared/components/ScrollToTop';
 import SeoRouteGuard from '../shared/components/SeoRouteGuard';
+import TravelHomePage from '../shared/pages/TravelHomePage';
 import Home from '../features/flights/pages/Home';
+import DeltaBookingLandingPage from '../features/flights/pages/DeltaBookingLandingPage';
 import SearchResults from '../features/flights/pages/SearchResultsPage';
 import SignIn from '../features/customers/pages/SignInPage';
 import SignUp from '../features/customers/pages/SignUpPage';
@@ -13,9 +15,11 @@ import AdminLogin from '../features/admin/pages/AdminLoginPage';
 import AdminDashboard from '../features/admin/pages/AdminDashboardPage';
 import AdminCreateBookingPage from '../features/admin/pages/AdminCreateBookingPage';
 import AdminVouchersPage from '../features/admin/pages/AdminVouchersPage';
+import AdminCarRentalOrdersPage from '../features/admin/pages/AdminCarRentalOrdersPage';
 import AdminVoucherShortcut from '../features/admin/components/AdminVoucherShortcut';
 import OneWayConfirmation from '../features/bookings/pages/OneWayConfirmationPage';
 import RoundTripConfirmation from '../features/bookings/pages/RoundTripConfirmationPage';
+import ReservationDetailsPage from '../features/bookings/pages/ReservationDetailsPage';
 import TermsAndConditions from '../shared/pages/TermsAndConditionsPage';
 import ContactInfo from '../shared/pages/ContactInfoPage';
 import NotFoundPage from '../shared/pages/NotFoundPage';
@@ -45,12 +49,36 @@ import {
 import { PaymentBootstrap, TokenizedPaymentPage } from '../features/journey/TokenizedPaymentRoutes';
 
 import CarRentalsHomePage from '../features/cars/pages/CarRentalsHomePage';
+import CarRentalCallLandingPage from '../features/cars/pages/CarRentalCallLandingPage';
+import CarRentalLocationPage from '../features/cars/pages/CarRentalLocationPage';
+import CarRentalAirportPage, { CarRentalAirportHubPage } from '../features/cars/pages/CarRentalAirportPage';
 import CarSearchUrlGuard from '../features/cars/pages/CarSearchUrlGuard';
+import CarRentalCheckoutPage from '../features/cars/pages/CarRentalCheckoutPage';
+import CarRentalConfirmationPage from '../features/cars/pages/CarRentalConfirmationPage';
 import HotelSearchPage from '../features/hotels/pages/HotelSearchPage';
+import HotelDestinationPage from '../features/hotels/pages/HotelDestinationPage';
+
+import editorialPages from '../shared/data/seoPages.json';
+const SeoContentPage = lazy(() => import('../shared/pages/SeoContentPage'));
 
 function LegacyAirlineRedirect() {
   const { airlineSlug } = useParams();
   return <Navigate to={`/book/${airlineSlug}`} replace />;
+}
+
+function BookingConfirmationCompatibilityRoute() {
+  const { confirmationCode } = useParams();
+  const code = String(confirmationCode || '');
+  if (code.startsWith('r_')) return <BookingConfirmationRoute />;
+
+  const readToken = typeof window !== 'undefined'
+    ? sessionStorage.getItem(`reservationReadToken:${code}`)
+    : null;
+  if (readToken?.startsWith('r_')) {
+    return <Navigate to={`/booking-confirmed/${encodeURIComponent(readToken)}`} replace />;
+  }
+
+  return <Navigate to={`/reservation/${encodeURIComponent(code)}`} replace />;
 }
 
 function AdminDashboardWithVoucherShortcut() {
@@ -73,16 +101,25 @@ function App() {
           <AppErrorBoundary>
             <PageTransition>
               <Routes>
-                <Route path="/" element={<Home />} />
+                <Route path="/" element={<TravelHomePage />} />
+                <Route path="/flights" element={<Home />} />
+                <Route path="/flights/delta" element={<DeltaBookingLandingPage />} />
 
                 {/* Hotel search is URL-authoritative; all booking requests return through CRM. */}
                 <Route path="/hotels" element={<HotelSearchPage />} />
                 <Route path="/hotels/results" element={<HotelSearchPage />} />
+                <Route path="/hotels/:destinationSlug" element={<HotelDestinationPage />} />
 
-                {/* Car Rentals: results are URL-authoritative and copy/paste safe. */}
+                {/* Car Rentals: Enterprise inventory, FareTransit checkout, and paid-search call traffic. */}
                 <Route path="/car-rentals" element={<CarRentalsHomePage />} />
+                <Route path="/car-rental/call-now" element={<CarRentalCallLandingPage />} />
+                <Route path="/car-rental/airport" element={<CarRentalAirportHubPage />} />
+                <Route path="/car-rental/airport/:airportCode" element={<CarRentalAirportPage />} />
                 <Route path="/car-rentals/search" element={<CarSearchUrlGuard />} />
                 <Route path="/car-rentals/results" element={<CarSearchUrlGuard />} />
+                <Route path="/car-rentals/checkout/:quoteToken" element={<CarRentalCheckoutPage />} />
+                <Route path="/car-rentals/confirmation/:publicToken" element={<CarRentalConfirmationPage />} />
+                <Route path="/car-rentals/:locationSlug" element={<CarRentalLocationPage />} />
 
                 {/* Legacy Amtrak Route Redirect */}
                 <Route path="/amtrak" element={<Navigate to="/car-rentals" replace />} />
@@ -93,6 +130,7 @@ function App() {
                 <Route path="/admin/login" element={<AdminLogin />} />
                 <Route path="/admin/dashboard" element={<AdminDashboardWithVoucherShortcut />} />
                 <Route path="/admin/vouchers" element={<AdminVouchersPage />} />
+                <Route path="/admin/car-orders" element={<AdminCarRentalOrdersPage />} />
                 <Route path="/admin/bookings/new" element={<AdminCreateBookingPage />} />
                 <Route path="/admin/bookings/:code" element={<AdminDashboard />} />
 
@@ -149,10 +187,9 @@ function App() {
                 {/* Flight Routes */}
                 <Route path="/flight-nyc-to-mia" element={
                   <FlightRoute
-                    title="Flights from NYC to Miami (MIA)"
-                    metaTitle="Flights from NYC to Miami | Fast Booking & Deals | FareTransit"
-                    metaDescription="Find best flight deals and seamless advisory for non-stop flights from New York to Miami."
-                    keywords="flights from nyc to mia, new york to miami flights, nyc to miami plane tickets"
+                    title="Flights from New York to Miami (MIA)"
+                    metaTitle="Flights from New York to Miami | FareTransit"
+                    metaDescription="Review flight options from New York to Miami and request FareTransit assistance with schedules, connections, cabin choices and reservation details."
                     originCity="New York City"
                     destinationCity="Miami"
                     originCode="NYC"
@@ -162,9 +199,8 @@ function App() {
                 <Route path="/flight-lax-to-jfk" element={
                   <FlightRoute
                     title="Flights from Los Angeles (LAX) to New York (JFK)"
-                    metaTitle="Flights from LAX to JFK | Transcontinental Deals | FareTransit"
-                    metaDescription="Book premium transcontinental flights from Los Angeles to New York JFK with expert logistics."
-                    keywords="flights from lax to jfk, los angeles to new york flights, lax to jfk tickets"
+                    metaTitle="Flights from Los Angeles to New York | FareTransit"
+                    metaDescription="Review flight options from Los Angeles to New York JFK and request FareTransit assistance with schedules, cabins, baggage and reservation details."
                     originCity="Los Angeles"
                     destinationCity="New York"
                     originCode="LAX"
@@ -195,10 +231,11 @@ function App() {
 
                 <Route path="/authorize/:token" element={<PassengerAuthorization />} />
                 <Route path="/confirmation/success" element={<LegacyPaymentSuccessRoute />} />
-                <Route path="/booking-confirmed/:confirmationCode" element={<BookingConfirmationRoute />} />
+                <Route path="/booking-confirmed/:confirmationCode" element={<BookingConfirmationCompatibilityRoute />} />
                 <Route path="/booking-confirmed" element={<LegacyPaymentSuccessRoute />} />
 
                 <Route path="/my-bookings" element={<MyBookings />} />
+                <Route path="/reservation/:reference" element={<ReservationDetailsPage />} />
                 <Route path="/signin" element={<SignIn />} />
                 <Route path="/signup" element={<SignUp />} />
                 <Route path="/confirmation/one-way" element={<OneWayConfirmation />} />
@@ -221,6 +258,7 @@ function App() {
                 <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
                 <Route path="/refundpolicy" element={<Navigate to="/refund-policy" replace />} />
 
+                {editorialPages.map(({ path }) => <Route key={path} path={path} element={<Suspense fallback={<div style={{ minHeight: 320 }} aria-hidden="true" />}><SeoContentPage /></Suspense>} />)}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </PageTransition>

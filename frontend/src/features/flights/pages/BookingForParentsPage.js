@@ -43,7 +43,7 @@ function BookingForParentsPage() {
       <section className="bfp-hero">
         <div className="container">
           <div className="bfp-hero__content">
-            <span className="bfp-eyebrow">FareTransit — Family Booking Assistance</span>
+            <span className="bfp-eyebrow">FareTransit - Family Booking Assistance</span>
             <h1>Arranging Travel for a Parent or Relative?</h1>
             <p className="bfp-lead">
               Search flight options online or get help comparing travel time, connections, baggage and route complexity with real human support.

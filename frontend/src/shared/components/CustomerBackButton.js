@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import './CustomerBackButton.css';
 
 const FALLBACK_BY_PATH = [
+  [/^\/car-rental\/airport\/[^/]+\/?$/, '/car-rental/airport'],
+  [/^\/car-rental\/airport\/?$/, '/car-rentals'],
   [/^\/return-flight/, '/search'],
   [/^\/booking(?:\/|$)/, '/search'],
   [/^\/payment/, '/booking'],
@@ -96,8 +98,10 @@ export default function CustomerBackButton() {
   }, [isBookingPage]);
 
   const isPrimaryLandingPage = pathname === '/'
+    || pathname === '/flights'
     || pathname === '/hotels'
     || pathname === '/car-rentals'
+    || pathname === '/car-rental/call-now'
     || pathname.startsWith('/senior-travel');
 
   if (isPrimaryLandingPage || pathname.startsWith('/admin')) return null;

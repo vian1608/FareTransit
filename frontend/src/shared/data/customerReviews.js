@@ -89,7 +89,7 @@ export const railReviews = [
     location: 'Sacramento, CA',
     experience: 'Bereavement travel support',
     rating: 5,
-    text: 'During a difficult family situation, they handled the logistics calmly—station transfers, timing, and options—so we could focus on what mattered.',
+    text: 'During a difficult family situation, they handled the logistics calmly - station transfers, timing, and options - so we could focus on what mattered.',
     date: 'November 2025',
   },
 ];

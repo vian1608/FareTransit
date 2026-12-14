@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import SeoPage from '../components/SeoPage';
 import seoPages from '../data/seoPages.json';
 import seoContent from '../data/seoContent.json';
 import { trackSeoInternalClick, trackSeoPageView } from '../utils/ga4Seo';
@@ -54,15 +53,6 @@ export default function SeoContentPage() {
 
   return (
     <div className="seo-content-page">
-      <SeoPage
-        path={path}
-        title={meta.title}
-        description={meta.description}
-        pageName={meta.pageName}
-        type={meta.type}
-        dateModified={meta.lastmod}
-        breadcrumbs={breadcrumbs.map(({ name, path: crumbPath }) => ({ name, path: crumbPath }))}
-      />
 
       <div className="seo-content-shell">
         <nav className="seo-breadcrumbs" aria-label="Breadcrumb">
@@ -84,7 +74,7 @@ export default function SeoContentPage() {
           <p className="seo-content-lead">{content.heroText}</p>
         </header>
 
-        <main className="seo-content-main">
+        <div className="seo-content-main">
           <div className="seo-content-article">
             {content.sections.map((section, index) => (
               <section className="seo-content-section" key={`${section.heading}-${index}`}>
@@ -132,7 +122,7 @@ export default function SeoContentPage() {
               <Link to="/about" onClick={() => trackLink('/about', 'trust')}>About FareTransit</Link>
             </div>
           </aside>
-        </main>
+        </div>
 
         {content.cta && (
           <section className="seo-content-cta">
@@ -152,7 +142,7 @@ export default function SeoContentPage() {
         )}
 
         <div className="seo-reviewed-note">
-          <span>Reviewed {meta.lastmod}</span>
+          <span>Original content date: {meta.lastmod}</span>
           <span aria-hidden="true">•</span>
           <Link to="/editorial-policy" onClick={() => trackLink('/editorial-policy', 'editorial-policy')}>Editorial policy</Link>
         </div>

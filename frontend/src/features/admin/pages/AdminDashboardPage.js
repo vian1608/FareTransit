@@ -1,3 +1,4 @@
+import { scrollAdminContent } from '../../../shared/utils/scrollAdminContent';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI } from '../../../shared/api/api';
@@ -145,6 +146,24 @@ export default function AdminDashboardPage() {
       document.removeEventListener('click', onViewEditBooking, true);
     };
   }, [isBookingDetailRoute]);
+
+  // Keep admin failures noticeable but temporary: move the page to the top so
+  // the alert is in context, then clear it automatically to keep the workspace clean.
+  useEffect(() => {
+    if (!globalFailure) return undefined;
+
+    const frame = window.requestAnimationFrame(() => {
+      scrollAdminContent({ top: 0, behavior: 'smooth' });
+    });
+    const autoDismiss = window.setTimeout(() => {
+      setGlobalFailure(null);
+    }, 6500);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(autoDismiss);
+    };
+  }, [globalFailure]);
 
   useEffect(() => {
     if (isBookingDetailRoute) return undefined;

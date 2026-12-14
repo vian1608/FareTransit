@@ -5,11 +5,11 @@ import journeySessionAPI from '../../shared/api/journeySessionApi';
 
 function PaymentJourneyState({ error = '', message }) {
   return (
-    <div style={{ minHeight: '58vh', display: 'grid', placeItems: 'center', padding: '2rem 1rem', background: '#f8fafc' }}>
-      <div style={{ width: 'min(640px, 100%)', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 20, padding: '2.2rem', textAlign: 'center', boxShadow: '0 16px 40px rgba(15,23,42,.08)' }}>
-        <i className={`fas ${error ? 'fa-exclamation-triangle' : 'fa-circle-notch fa-spin'}`} style={{ fontSize: 30, color: error ? '#be123c' : '#8b1538', marginBottom: 14 }} />
+    <div className="consulting-payment-state">
+      <div className="consulting-payment-state__card" role={error ? "alert" : "status"}>
+        <i className={`fas ${error ? 'fa-exclamation-triangle' : 'fa-circle-notch fa-spin'}`} data-error={error ? "true" : "false"} aria-hidden="true" />
         <h2>{error ? 'Secure payment link needs attention' : 'Preparing your secure payment link'}</h2>
-        <p style={{ color: '#64748b', lineHeight: 1.65 }}>{error || message}</p>
+        <p>{error || message}</p>
       </div>
     </div>
   );

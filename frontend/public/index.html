@@ -6,19 +6,21 @@
   <meta name="theme-color" content="#8B1538" />
   <meta name="google-site-verification" content="_HQvctc1B_D8Aa7Xg3mAxTRz9gy9gdGCxgRZAjf8O_4" />
 
-  <title>FareTransit | Flight Search and Reservation Assistance</title>
-  <meta name="description" content="Compare flight options, routes, connections, baggage considerations and travel time with personal reservation assistance from FareTransit." />
+  <title>FareTransit | Flights, Hotels & Car Rental Assistance</title>
+  <meta name="description" content="Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit." />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-  <!-- Canonical and route-specific og:url tags are emitted by React Helmet for the active route. -->
+  <!-- Canonical and route-specific social tags are emitted by the active route or SEO prerender output. -->
 
   <meta property="og:site_name" content="FareTransit" />
-  <meta property="og:title" content="FareTransit | Flight Search With Human Support" />
-  <meta property="og:description" content="Compare flight options and get personal help reviewing routes, connections and reservation details." />
+  <meta property="og:title" content="FareTransit | Flights, Hotels & Car Rental Assistance" />
+  <meta property="og:description" content="Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit." />
   <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://www.faretransit.com/favicon.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="FareTransit | Flight Search With Human Support" />
-  <meta name="twitter:description" content="Compare flight options and get personal help reviewing routes, connections and reservation details." />
+  <meta name="twitter:title" content="FareTransit | Flights, Hotels & Car Rental Assistance" />
+  <meta name="twitter:description" content="Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit." />
+  <meta name="twitter:image" content="https://www.faretransit.com/favicon.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,15 +40,15 @@
           "legalName": "FareTransit LLC",
           "url": "https://www.faretransit.com/",
           "logo": "https://www.faretransit.com/favicon.png",
-          "description": "Independent flight-search and reservation assistance with real human support.",
-          "telephone": "+1-213-965-9727",
+          "description": "Travel-search and reservation assistance for flights, hotels and car rentals with real human support.",
+          "telephone": "+1-800-952-3332",
           "email": "support@faretransit.com",
           "address": {
             "@type": "PostalAddress",
             "streetAddress": "1309 Coffeen Avenue STE 1200",
-            "addressLocality": "Sheridan",
+            "addressLocality": "Casper",
             "addressRegion": "WY",
-            "postalCode": "82801",
+            "postalCode": "82609",
             "addressCountry": "US"
           },
           "areaServed": {
@@ -55,7 +57,7 @@
           },
           "contactPoint": {
             "@type": "ContactPoint",
-            "telephone": "+1-213-965-9727",
+            "telephone": "+1-800-952-3332",
             "contactType": "customer service",
             "areaServed": "US",
             "availableLanguage": "English"
@@ -75,14 +77,131 @@
   </script>
 
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18414311623"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18445776391"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag = window.gtag || gtag;
+
+    window.__fareTransitOriginalPhoneDisplay = '+1 (800) 952-3332';
+    window.__fareTransitOriginalPhoneDigits = '18009523332';
+
+    window.fareTransitReplacePhoneText = function (link, formatted) {
+      var dedicatedNodes = link.querySelectorAll('[data-support-phone-text="true"]');
+      if (dedicatedNodes.length) {
+        dedicatedNodes.forEach(function (node) { node.textContent = formatted; });
+        return;
+      }
+
+      var walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+      var node;
+      var pattern = /\+?1?\s*\(?800\)?[\s-]*952[\s-]*3332/;
+      while ((node = walker.nextNode())) {
+        if (pattern.test(node.nodeValue || '')) {
+          node.nodeValue = String(node.nodeValue || '').replace(pattern, formatted);
+          return;
+        }
+      }
+    };
+
+    window.fareTransitApplyGoogleForwardingNumber = function () {
+      var formatted = window.__fareTransitGoogleForwardingDisplay;
+      var mobile = window.__fareTransitGoogleForwardingMobile;
+      if (!formatted || !mobile || !document.body) return;
+
+      var mobileHref = String(mobile).replace(/^tel:/i, '');
+      document.querySelectorAll('a[href^="tel:"]').forEach(function (link) {
+        var hrefDigits = (link.getAttribute('href') || '').replace(/\D/g, '');
+        if (hrefDigits !== window.__fareTransitOriginalPhoneDigits && hrefDigits !== '8009523332') return;
+
+        link.setAttribute('href', 'tel:' + mobileHref);
+        window.fareTransitReplacePhoneText(link, formatted);
+      });
+    };
+
+    window.fareTransitPhoneConversionCallback = function (formatted_number, mobile_number) {
+      window.__fareTransitGoogleForwardingDisplay = formatted_number;
+      window.__fareTransitGoogleForwardingMobile = mobile_number;
+      window.fareTransitApplyGoogleForwardingNumber();
+    };
+
+    window.fareTransitGetCallAttribution = function () {
+      var params = new URLSearchParams(window.location.search || '');
+      var keys = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'brand'];
+      var attribution = {};
+
+      keys.forEach(function (key) {
+        var value = params.get(key);
+        if (value) attribution[key] = value;
+      });
+
+      try {
+        if (Object.keys(attribution).length) {
+          window.sessionStorage.setItem('faretransit_call_attribution', JSON.stringify(attribution));
+        } else {
+          var stored = window.sessionStorage.getItem('faretransit_call_attribution');
+          if (stored) attribution = JSON.parse(stored) || {};
+        }
+      } catch (e) {
+        // Tracking must never interfere with the call CTA.
+      }
+
+      return attribution;
+    };
+
+    window.fareTransitTrackPhoneClick = function (link) {
+      if (!link || typeof window.gtag !== 'function') return;
+
+      var href = link.getAttribute('href') || '';
+      var digits = href.replace(/\D/g, '');
+      var attribution = window.fareTransitGetCallAttribution();
+      var label = (link.getAttribute('aria-label') || link.textContent || 'Phone CTA').replace(/\s+/g, ' ').trim().slice(0, 100);
+      var forwardingActive = !!window.__fareTransitGoogleForwardingMobile &&
+        digits !== window.__fareTransitOriginalPhoneDigits && digits !== '8009523332';
+
+      window.gtag('event', 'phone_click', {
+        send_to: 'G-TBWQGCGY6B',
+        event_category: 'phone',
+        event_label: label,
+        page_location: window.location.href,
+        page_path: window.location.pathname,
+        phone_destination_type: forwardingActive ? 'google_forwarding_number' : 'business_number',
+        brand: attribution.brand || '',
+        utm_source: attribution.utm_source || '',
+        utm_medium: attribution.utm_medium || '',
+        utm_campaign: attribution.utm_campaign || '',
+        utm_content: attribution.utm_content || '',
+        utm_term: attribution.utm_term || '',
+        gclid_present: attribution.gclid ? 'yes' : 'no',
+        gbraid_present: attribution.gbraid ? 'yes' : 'no',
+        wbraid_present: attribution.wbraid ? 'yes' : 'no'
+      });
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+      window.fareTransitGetCallAttribution();
+      window.fareTransitApplyGoogleForwardingNumber();
+
+      document.addEventListener('click', function (event) {
+        var target = event.target;
+        var link = target && target.closest ? target.closest('a[href^="tel:"]') : null;
+        if (link) window.fareTransitTrackPhoneClick(link);
+      }, true);
+
+      var observer = new MutationObserver(function () {
+        window.fareTransitApplyGoogleForwardingNumber();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+
     window.gtag('js', new Date());
     window.gtag('config', 'AW-18414311623');
     window.gtag('config', 'AW-18364862445');
+    window.gtag('config', 'AW-18445776391');
+    window.gtag('config', 'AW-18445776391/npW0CKTQwfwcEIfs0NtE', {
+      'phone_conversion_number': '+1 (800) 952-3332',
+      'phone_conversion_callback': window.fareTransitPhoneConversionCallback
+    });
     window.gtag('config', 'G-TBWQGCGY6B');
   </script>
 

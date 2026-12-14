@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observeAnnouncementStatus} from '../src/modules/admin/admin.announcement-status.mjs';
+function fixture(){const calls=[];const db={from(table){return {upsert:(data)=>{calls.push([table,data]);return Promise.resolve({error:null});},update:data=>({eq:(key,value)=>{calls.push([table,data,key,value]);return Promise.resolve({error:null});}})};}};return {db,calls};}
+test('reconciliation uses read-only provider GET and saves genuine provider event',async()=>{const {db,calls}=fixture();const result=await observeAnnouncementStatus(db,{email_id:'e1',provider_id:'p1'},{apiKey:'test',fetcher:async(url,opts)=>{assert.equal(opts.method,'GET');assert.equal(url,'https://api.resend.com/emails/p1');return {ok:true,json:async()=>({last_event:'delivered'})};}});assert.equal(result,'observed');assert.equal(calls[0][1].kind,'delivered');assert.equal(calls[0][1].source,'provider_status');});
+test('provider error never invents a failed or delivered event',async()=>{const {db,calls}=fixture();const result=await observeAnnouncementStatus(db,{email_id:'e1',provider_id:'p1'},{apiKey:'test',fetcher:async()=>({ok:false,status:429})});assert.equal(result,'unavailable');assert.equal(calls.length,1);assert.equal(calls[0][1].outcome,'unavailable');});
