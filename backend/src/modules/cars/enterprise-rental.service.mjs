@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { isDeepStrictEqual } from 'node:util';
+import env from '../../config/env.mjs';
 import supabase from '../../config/supabase.mjs';
 import logger from '../../config/logger.mjs';
 
@@ -270,12 +272,21 @@ function sanitizeBilling(billing = {}) {
   };
 }
 
-async function createOrder(input = {}) {
-  const quote = await getQuote(input.quoteToken);
+// The existing unique quote constraint is the durable idempotency boundary.
+async function createOrder(input = {}, { database = supabase, loadQuote = getQuote } = {}) {
+  const quote = await loadQuote(input.quoteToken);
   const customer = validateCustomer(input.customer || {});
   const billing = sanitizeBilling(input.billing || {});
   const reference = `FTCAR-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-  const publicToken = makeToken('ro');
+  const retryKey = input.clientRequestId;
+  if (retryKey !== undefined && (typeof retryKey !== 'string' || !/^[a-f0-9]{64}$/.test(retryKey))) {
+    throw httpError('Invalid checkout retry key.', 400, 'INVALID_REQUEST_ID');
+  }
+  // Bind the public token to a high-entropy browser retry key and the quote.
+  // Legacy callers retain the existing random token behavior.
+  const publicToken = retryKey
+    ? `ro_${crypto.createHmac('sha256', env.jwtSecret).update('enterprise-order:v1:').update(quote.quoteToken).update(':').update(retryKey).digest('base64url')}`
+    : makeToken('ro');
   const row = {
     order_reference: reference,
     public_token: publicToken,
@@ -292,12 +303,29 @@ async function createOrder(input = {}) {
     amount: quote.total,
     currency: quote.currency
   };
-  const { error } = await supabase.from('car_rental_orders').insert(row);
+  const { error } = await database.from('car_rental_orders').insert(row);
+  if (error?.code === '23505') {
+    if (retryKey) {
+      // A concurrent retry or lost response can recover only its own order.
+      const { data: existing, error: lookupError } = await database.from('car_rental_orders')
+        .select('*').eq('quote_token', quote.quoteToken).eq('public_token', publicToken).maybeSingle();
+      if (lookupError) throw httpError('Unable to check the rental order.', 500, 'ORDER_PERSISTENCE_ERROR');
+      const recoverable = existing && (
+        (existing.status === 'payment_pending' && ['not_started', 'authorizing'].includes(existing.payment_status)) ||
+        (existing.status === 'awaiting_manual_booking' && existing.payment_status === 'authorized') ||
+        (existing.status === 'confirmed' && existing.payment_status === 'captured')
+      );
+      if (recoverable && isDeepStrictEqual(existing.customer, customer) && isDeepStrictEqual(existing.billing, billing)) {
+        return { orderReference: existing.order_reference, publicToken: existing.public_token, status: existing.status, paymentStatus: existing.payment_status, amount: Number(existing.amount), currency: existing.currency, quote };
+      }
+    }
+    throw httpError('This rental quote already has an order. Start a new search or contact support.', 409, 'ORDER_ALREADY_EXISTS');
+  }
   if (error) {
     logger.error(`[EnterpriseRental] order insert failed: ${error.message}`);
     throw httpError('Unable to create the rental order.', 500, 'ORDER_PERSISTENCE_ERROR');
   }
-  await supabase.from('car_rental_quotes').update({ status: 'checkout_started', updated_at: new Date().toISOString() }).eq('quote_token', quote.quoteToken);
+  await database.from('car_rental_quotes').update({ status: 'checkout_started', updated_at: new Date().toISOString() }).eq('quote_token', quote.quoteToken);
   return { orderReference: reference, publicToken, status: row.status, paymentStatus: row.payment_status, amount: row.amount, currency: row.currency, quote };
 }
 
