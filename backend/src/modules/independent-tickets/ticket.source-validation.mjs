@@ -64,3 +64,12 @@ export function validateLinkedBooking(source, draft) {
   // No payment status or customer card authorization is inferred from these edits.
   return errors;
 }
+
+// Payment consent is independent of delivery eligibility for verified reservation documents.
+export function eligibleLinkedDocument(b,email){
+ const state=String(b?.status||'').trim().toUpperCase();
+ return Boolean(b?.id&&!b.deleted_at&&Number.isInteger(b.booking_revision)&&b.booking_revision>0&&state&&!['DRAFT','CANCELLED','CANCELED','REFUNDED','VOID','VOIDED','FAILED'].includes(state)&&String(email||'').trim()&&String(b.email||'').trim().toLowerCase()===String(email).trim().toLowerCase());
+}
+export function linkedDocumentRevisionMatches(b,revision,{allowMissing=false}={}){
+ return revision==null?allowMissing:Number(revision)===b.booking_revision;
+}
