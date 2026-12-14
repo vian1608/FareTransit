@@ -2,7 +2,9 @@ import { bookingAPI } from '../../../shared/api/api';
 import journeySessionAPI from '../../../shared/api/journeySessionApi';
 
 const LEGACY_BAGGAGE_KEY = 'faretransit:baggage-requests:v1';
-const FLEX_RATE = 0.10;
+import { FLEX_OFFER_RATE, promoPrice } from '../steps/optionalFlexAssist.mjs';
+
+const FLEX_RATE = FLEX_OFFER_RATE;
 const MAX_BAGS = 3;
 let originalJourneyUpdate = null;
 let persistTimer = null;
@@ -110,14 +112,15 @@ function routeLabel(flight, fallback) {
 function quote() {
   const s = selection();
   const base = ticketBase();
-  const flexPrice = s.flexAssist.selected ? money(base * FLEX_RATE) : 0;
+  const flexPrice = s.flexAssist.selected ? promoPrice(base) : 0;
   return { selection: s, base, flexPrice, addOnTotal: flexPrice, grandTotal: money(ticketDue() + flexPrice) };
 }
 
 async function persist() {
   const token = checkoutToken();
-  if (!token) return;
+  if (!token || isV3Checkout()) return;
   const response = await journeySessionAPI.getCheckout(token);
+  if (isV3Checkout() || checkoutToken() !== token) return;
   const payload = response?.data?.payload || response?.payload || {};
   const updater = originalJourneyUpdate || journeySessionAPI.updateCheckout.bind(journeySessionAPI);
   await updater(token, { payload: { ...payload, addons: selection() } });
@@ -134,11 +137,13 @@ function buildBaggageRequests() {
     .map((item) => ({ passengerIndex: item.travelerIndex, addonType: 'CHECKED_BAGGAGE', journeyDirection: item.direction, quantity: item.quantity, requestedWeightKg: 23, termsVersion: 'BAGGAGE_REQUEST_V1' }));
 }
 
+function isV3Checkout() { return Boolean(document.querySelector('.booking-page-v3')); }
+
 function patchApis() {
   if (!journeySessionAPI.__fareTransitTripAddonPersistence) {
     originalJourneyUpdate = journeySessionAPI.updateCheckout.bind(journeySessionAPI);
     journeySessionAPI.updateCheckout = (token, patch = {}) => {
-      if (!patch?.payload || typeof patch.payload !== 'object') return originalJourneyUpdate(token, patch);
+      if (isV3Checkout() || !patch?.payload || typeof patch.payload !== 'object') return originalJourneyUpdate(token, patch);
       return originalJourneyUpdate(token, { ...patch, payload: { ...patch.payload, addons: selection() } });
     };
     Object.defineProperty(journeySessionAPI, '__fareTransitTripAddonPersistence', { value: true });
@@ -147,7 +152,8 @@ function patchApis() {
   if (!bookingAPI.__fareTransitTripAddonSubmit) {
     const originalCreate = bookingAPI.create.bind(bookingAPI);
     bookingAPI.create = async (data = {}) => {
-      if (!checkoutToken() || !window.location.pathname.startsWith('/booking')) return originalCreate(data);
+      // V3 owns its final choice and totals; never replace them from legacy storage.
+      if (isV3Checkout() || !checkoutToken() || !window.location.pathname.startsWith('/booking')) return originalCreate(data);
       await persist();
       const q = quote();
       const ticketComponent = money(data.customer_price || data.customerPrice || data.displayedWebsitePrice || ticketDue());
@@ -198,7 +204,7 @@ function updateBag(travelerIndex, direction, quantity) {
 }
 
 function ensureHost() {
-  if (!window.location.pathname.startsWith('/booking')) return null;
+  if (isV3Checkout() || !window.location.pathname.startsWith('/booking')) return null;
   let host = document.getElementById('ft-trip-addons-host');
   if (host?.isConnected) return host;
   const paymentHeader = document.getElementById('accordion-header-payment');
@@ -236,7 +242,7 @@ function renderCheckout(force = false) {
   const bagCount = q.selection.baggage.reduce((sum, item) => sum + item.quantity, 0);
   host.innerHTML = `<div class="ft-trip-addons__header"><span class="accordion-step-badge">4</span><div><span>OPTIONAL TRIP SERVICES</span><h2>Customize Your Trip</h2><p>Optional - you can continue without adding anything.</p></div></div>
     <div class="ft-trip-addons__body">
-      <article class="ft-trip-addon-card ft-trip-addon-card--flex"><div class="ft-trip-addon-card__top"><div><span class="ft-trip-addon-icon">↻</span><h3>Flex Assist</h3></div><strong>+$${money(q.base * FLEX_RATE).toFixed(2)}</strong></div><p>Get additional agency support if your travel plans change.</p><ul><li>Priority change assistance</li><li>Alternative-flight and date support</li><li>Dedicated rebooking servicing</li></ul><div class="ft-trip-addon-disclosure"><strong>Important:</strong> Flex Assist is not travel insurance and does not convert the airline fare into a flexible fare. Airline fare differences, taxes, penalties, availability and fare rules may still apply. Changes are not guaranteed.</div><label class="ft-trip-addon-toggle"><input id="ft-flex-toggle" type="checkbox" ${q.selection.flexAssist.selected ? 'checked' : ''}><span><strong>Add Flex Assist</strong><small>10% of ticket selling price ($${q.base.toFixed(2)} × 10%)</small></span><b>+$${money(q.base * FLEX_RATE).toFixed(2)}</b></label></article>
+      <article class="ft-trip-addon-card ft-trip-addon-card--flex"><div class="ft-trip-addon-card__top"><div><span class="ft-trip-addon-icon">↻</span><h3>Flex Assist</h3></div><strong>+$${promoPrice(q.base).toFixed(2)}</strong></div><p>Get additional agency support if your travel plans change.</p><ul><li>Priority change assistance</li><li>Alternative-flight and date support</li><li>Dedicated rebooking servicing</li></ul><div class="ft-trip-addon-disclosure"><strong>Important:</strong> Flex Assist is not travel insurance and does not convert the airline fare into a flexible fare. Airline fare differences, taxes, penalties, availability and fare rules may still apply. Changes are not guaranteed.</div><label class="ft-trip-addon-toggle"><input id="ft-flex-toggle" type="checkbox" ${q.selection.flexAssist.selected ? 'checked' : ''}><span><strong>Add Flex Assist</strong><small>8.5% of ticket selling price ($${q.base.toFixed(2)} × 8.5%)</small></span><b>+$${promoPrice(q.base).toFixed(2)}</b></label></article>
       <article class="ft-trip-addon-card"><div class="ft-trip-addon-card__top"><div><span class="ft-trip-addon-icon">🧳</span><h3>Add Checked Baggage</h3></div><strong>$0.00 now</strong></div><p>Request additional checked baggage by passenger and journey direction.</p><div class="ft-trip-addon-disclosure ft-trip-addon-disclosure--neutral">This submits a request only. Baggage is subject to airline/supplier availability, weight and size limits, fare rules and the confirmed supplier fee. We will send the confirmed baggage price after your reservation; baggage is paid separately and is not confirmed until supplier purchase succeeds.</div>${baggageRows(q.selection)}${bagCount ? `<p class="ft-trip-addon-pending">${bagCount} extra bag${bagCount === 1 ? '' : 's'} requested · $0 due now · pending airline confirmation</p>` : ''}</article>
       <div class="ft-trip-addons__summary"><span>Optional services added to airfare now</span><strong>$${q.addOnTotal.toFixed(2)} USD</strong></div>
     </div>`;
@@ -247,14 +253,14 @@ function renderCheckout(force = false) {
 function setText(node, text) { if (node && String(node.textContent || '').replace(/\s+/g, ' ').trim() !== text) node.textContent = text; }
 
 function syncTotals(force = false) {
-  if (!window.location.pathname.startsWith('/booking')) return;
+  if (isV3Checkout() || !window.location.pathname.startsWith('/booking')) return;
   const q = quote(); const finalText = `$${q.grandTotal.toFixed(2)} USD`;
   const totalRow = document.querySelector('.price-breakdown-section .price-row--total');
   if (totalRow?.parentElement) {
     let host = document.getElementById('ft-trip-addons-sidebar');
     if (!host) { host = document.createElement('div'); host.id = 'ft-trip-addons-sidebar'; totalRow.parentElement.insertBefore(host, totalRow); }
     const bagCount = q.selection.baggage.reduce((sum, b) => sum + b.quantity, 0);
-    const html = `${q.selection.flexAssist.selected ? `<div class="price-row ft-addon-price-row"><span>Flex Assist (10%)</span><strong>+$${q.flexPrice.toFixed(2)}</strong></div>` : ''}${bagCount ? `<div class="price-row ft-addon-price-row"><span>Checked baggage request (${bagCount})</span><strong>$0.00 now</strong></div>` : ''}`;
+    const html = `${q.selection.flexAssist.selected ? `<div class="price-row ft-addon-price-row"><span>Flex Assist (8.5%)</span><strong>+$${q.flexPrice.toFixed(2)}</strong></div>` : ''}${bagCount ? `<div class="price-row ft-addon-price-row"><span>Checked baggage request (${bagCount})</span><strong>$0.00 now</strong></div>` : ''}`;
     if (force || host.dataset.signature !== html) { host.dataset.signature = html; host.innerHTML = html; }
   }
   document.querySelectorAll('.price-total-amount,.booking-itinerary-pricing-summary__discounted').forEach((n) => setText(n, finalText));
