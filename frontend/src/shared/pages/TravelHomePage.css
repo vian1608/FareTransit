@@ -91,3 +91,18 @@
     border-radius: 20px;
   }
 }
+
+
+/* Use the same bounded, full-bleed banner as the Flights landing page.
+   Keep the service links and every section below it in the original wrap. */
+.ft-visual-home { padding-top: 0; }
+html[data-ft-theme] .ft-visual-home > .hero-stack .hero-slider__ui {
+  padding-bottom: 48px !important;
+}
+.ft-visual-home .ft-home-shared-content .ft-visual-actions {
+  margin-top: 18px;
+}
+.ft-visual-home .hero-slider__controls { color: #fff; }
+@media (max-width: 768px) {
+  .ft-visual-home .ft-home-shared-content .ft-visual-actions { margin-top: 12px; }
+}

@@ -4,7 +4,8 @@ import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../constants/supportC
 import { travelImages } from '../data/travelImages';
 import { flightFamousRoutes } from '../data/famousRoutes';
 import TravelImage from '../components/TravelImage';
-import TravelHomeHeroCarousel from '../components/TravelHomeHeroCarousel';
+import HeroSlider from '../components/HeroSlider';
+import { flightHeroSlides } from '../data/heroSlides';
 import './TravelHomePage.css';
 
 const SERVICES = [
@@ -31,18 +32,18 @@ const POPULAR_LINKS = [
 export default function TravelHomePage() {
   return (
     <div className="travel-home-page ft-visual-home">
-      <div className="ft-visual-wrap">
-        <TravelHomeHeroCarousel slides={travelImages.home.slides}>
-          <div className="ft-visual-hero-content">
-            <p className="ft-visual-kicker">Flights · Hotels · Car Rentals</p>
-            <h1 id="travel-home-title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
-            <p>Compare travel options and move from trip planning to a clear, trackable reservation request with real human support.</p>
+      <HeroSlider slides={flightHeroSlides} variant="flights" showControls>
+          <div className="hero-slider__content ft-home-shared-content">
+            <p className="hero-slider__eyebrow">Flights · Hotels · Car Rentals</p>
+            <h1 id="travel-home-title" className="hero-slider__title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
+            <p className="hero-slider__lead">Compare travel options and move from trip planning to a clear, trackable reservation request with real human support.</p>
             <div className="ft-visual-actions">
               <Link className="ft-visual-button" to="/flights">Start with Flights <span aria-hidden="true">→</span></Link>
               <a className="ft-visual-button ft-visual-button--glass" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
             </div>
           </div>
-        </TravelHomeHeroCarousel>
+      </HeroSlider>
+      <div className="ft-visual-wrap">
         <nav className="ft-visual-service-nav" aria-label="Choose a travel service">
           {SERVICES.map(service => <Link key={service.key} to={service.to}>
             <i className={service.icon} aria-hidden="true" /><span>{service.title}</span><span className="ft-visual-arrow" aria-hidden="true">→</span>
