@@ -55,7 +55,8 @@ async function run() {
             assert.equal(metrics.display,'flex');
             const button = footer.getByRole('button',{name:'Contact Us',exact:true});
             assert.equal(await button.getAttribute('aria-expanded'),'false');
-            assert.equal(await button.evaluate(e=>e.getBoundingClientRect().height >= 44),true);
+            const buttonHeight = await button.evaluate(e=>e.getBoundingClientRect().height);
+            assert.ok(buttonHeight >= 44, route + ' ' + theme + ' ' + width + 'px Contact Us button height: ' + buttonHeight);
             const panelId = await button.getAttribute('aria-controls');
             const panel = footer.locator('[id=' + JSON.stringify(panelId) + ']');
             assert.equal(await panel.isVisible(),false);
@@ -64,7 +65,8 @@ async function run() {
             assert.equal(await button.getAttribute('aria-expanded'),'true');
             const mail = panel.getByRole('link',{name:'support@faretransit.com'});
             assert.equal(await mail.getAttribute('href'),'mailto:support@faretransit.com');
-            assert.ok(await mail.evaluate(e=>e.getBoundingClientRect().height >= 44));
+            const mailHeight = await mail.evaluate(e=>e.getBoundingClientRect().height);
+            assert.ok(mailHeight >= 44, route + ' ' + theme + ' ' + width + 'px email link height: ' + mailHeight);
             assert.equal(await panel.locator('address').isVisible(),true);
             await mail.focus();
             assert.notEqual(await mail.evaluate(e=>getComputedStyle(e).outlineStyle),'none');

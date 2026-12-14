@@ -19,7 +19,8 @@ assert.ok(footer.indexOf('title="Contact Us"') < footer.indexOf('className="foot
 assert.match(css,/\.footer \.footer-section__desktop-title \{ display: none; \}/);
 assert.match(css,/\.footer \.footer-section--open \.footer-section__body/);
 assert.match(css,/@media\(max-width: 960px\)/);
-assert.match(css,/min-height: 44px/);
+assert.match(css,/\.footer-section__toggle\s*\{[^}]*min-height:\s*44px/);
+assert.doesNotMatch(read('frontend/src/shared/styles/MobileBookingUX.css'),/\.footer-section__toggle\s*\{/);
 assert.match(css,/--footer-text: var\(--ft-ink-2/);
 assert.doesNotMatch(css,/overflow-x:\s*hidden/);
 assert.match(theme,/button\.ft-support-widget__trigger\) \{ border-radius: 50% !important/);
