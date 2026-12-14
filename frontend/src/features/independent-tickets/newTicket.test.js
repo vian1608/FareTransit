@@ -1,15 +1,16 @@
 /** @jest-environment jsdom */
 import React from 'react';
+import {MemoryRouter} from 'react-router-dom';
 import {createRoot} from 'react-dom/client';
 import {act,Simulate} from 'react-dom/test-utils';
-import IndependentTicketPage from './IndependentTicketPage';
+import IndependentTicketPage,{parseJourney} from './IndependentTicketPage';
 import {HistoryPagination,lastOffset} from './HistoryPagination';
 jest.mock('../../shared/api/api',()=>({__esModule:true,default:{get:jest.fn(),post:jest.fn(),patch:jest.fn()},getApiErrorMessage:()=>''}));
 jest.mock('../../shared/components/AirlineLogo',()=>()=>null);
 jest.mock('./TicketHistory',()=>({__esModule:true,default:()=>null,TicketActivity:()=>null,RecentTickets:({onViewAll})=><section data-testid="recent-tickets"><button onClick={onViewAll}>View all tickets</button></section>}));
 let host,root;
-beforeEach(()=>{global.IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);act(()=>root.render(<IndependentTicketPage/>));});
-afterEach(()=>{act(()=>root.unmount());host.remove();delete global.IS_REACT_ACT_ENVIRONMENT;});
+beforeEach(()=>{jest.spyOn(window,'confirm').mockReturnValue(true);global.IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);act(()=>root.render(<MemoryRouter><IndependentTicketPage/></MemoryRouter>));});
+afterEach(()=>{window.confirm.mockRestore();act(()=>root.unmount());host.remove();delete global.IS_REACT_ACT_ENVIRONMENT;});
 const button=label=>Array.from(host.querySelectorAll('button')).find(b=>b.textContent.trim()===label);
 const click=label=>act(()=>button(label).click());
 test('New ticket immediately opens a blank flight manual editor and leaves booking import available',()=>{
@@ -36,6 +37,20 @@ test('New ticket resets unsaved fields and closes GDS import',()=>{
  expect(host.querySelector('.it-modal')).not.toBeNull();
  click('+ New ticket');
  expect(host.querySelector('.it-modal')).toBeNull();
+ expect(host.querySelector('.it-editor input:not([type=checkbox])').value).toBe('');
+});
+
+test('Canceling New ticket preserves an unsaved draft; confirming resets it',()=>{
+ click('+ New ticket');
+ expect(window.confirm).not.toHaveBeenCalled();
+ const input=host.querySelector('.it-editor input:not([type=checkbox])');
+ act(()=>{input.value='Unsaved entry';Simulate.change(input);});
+ window.confirm.mockReturnValueOnce(false);
+ click('+ New ticket');
+ expect(window.confirm).toHaveBeenCalledTimes(1);
+ expect(input.value).toBe('Unsaved entry');
+ click('+ New ticket');
+ expect(window.confirm).toHaveBeenCalledTimes(2);
  expect(host.querySelector('.it-editor input:not([type=checkbox])').value).toBe('');
 });
 
@@ -94,7 +109,7 @@ test('ticket history is a separate header-accessible view that preserves the cur
  const previous=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
  process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED='true';
  try {
-  act(()=>root.render(<IndependentTicketPage/>));
+  act(()=>root.render(<MemoryRouter><IndependentTicketPage/></MemoryRouter>));
   expect(host.querySelector('.it-page-actions').contains(button('Ticket History'))).toBe(true);
   expect(host.querySelector('#it-history-view').hidden).toBe(true);
   click('+ New ticket');
@@ -144,7 +159,7 @@ test('recent tickets appear only on the idle landing page and open full history'
  const previous=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED;
  process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED='true';
  try {
-  act(()=>root.render(<IndependentTicketPage/>));
+  act(()=>root.render(<MemoryRouter><IndependentTicketPage/></MemoryRouter>));
   expect(host.querySelector('[data-testid="recent-tickets"]')).not.toBeNull();
   click('View all tickets');
   expect(host.querySelector('h1').textContent).toBe('Ticket History');
@@ -173,4 +188,26 @@ test('recent tickets fetch the first history page and display at most five rows'
  const viewButton=host.querySelector('.ith-view-all');
  act(()=>viewButton.click());
  expect(viewAll).toHaveBeenCalledTimes(1);
+});
+
+ test('booking deep link imports for review without creating or sending a ticket',async()=>{
+ const api=jest.requireMock('../../shared/api/api').default;
+ const fixture={customer:{name:'Example Traveler',email:'example@example.test',phone:''},passengers:[{name:'Example Traveler',ticketNumber:''}],references:[],segments:[],payment:{show:false,merchants:[]},notes:'',verified:false,documentType:'itinerary'};
+ api.get.mockClear();api.post.mockClear();
+ api.get.mockResolvedValueOnce({data:{data:fixture,sourceBookingId:'booking-example',reference:'FT-EXAMPLE'}});
+ await act(async()=>{root.render(<MemoryRouter key="linked" initialEntries={['/?booking=booking-example']}><IndependentTicketPage/></MemoryRouter>);});
+ expect(api.get).toHaveBeenCalledWith('/admin/independent-tickets/v1/bookings/booking-example');
+ expect(host.textContent).toContain('Booking imported for review');
+ expect(api.post).not.toHaveBeenCalled();
+});
+
+test('GDS arrival dates require explicit supplier evidence and conflicting dates are rejected',()=>{
+ const base='01 UA 556 Y 31DEC EWRLHR 2200 ';
+ expect(parseJourney(base+'1000 NN1',2026,'outbound')[0].arrivalDate).toBe('');
+ expect(parseJourney(base+'1000 NN1 ARR=2027-01-01',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(parseJourney(base+'1000+1 NN1',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(parseJourney(base+'1000+1 NN1 ARR=2027-01-01',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(()=>parseJourney(base+'1000+1 NN1 ARR=2026-12-31',2026,'outbound')).toThrow(/conflicting explicit arrival dates/);
+ expect(()=>parseJourney(base+'1000 NN1 ARR=2027-02-30',2026,'outbound')).toThrow(/invalid ARR arrival date/);
+ expect(parseJourney('01 UA 556 Y 01JAN NRTSFO 1900 1100 NN1 ARR=2026-12-31',2027,'outbound')[0].arrivalDate).toBe('2026-12-31');
 });

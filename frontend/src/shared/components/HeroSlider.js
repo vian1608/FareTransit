@@ -6,9 +6,10 @@ import './HeroSliderMobileOverrides.css';
 
 const ROTATE_MS = 5000;
 
-function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, showControls = true }) {
+function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, showControls = true, children }) {
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [manuallyPaused, setManuallyPaused] = useState(false);
   const count = slides ? slides.length : 0;
 
   const goTo = useCallback(
@@ -23,12 +24,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
   const goPrev = useCallback(() => goTo(current - 1), [current, goTo]);
 
   useEffect(() => {
-    if (count <= 1 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (count <= 1 || isPaused || manuallyPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % count);
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [count, isPaused]);
+  }, [count, isPaused, manuallyPaused]);
 
   useEffect(() => {
     if (!slides || count <= 1) return;
@@ -100,6 +101,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                     src={bgSrc}
                     fallback={item.fallbackImage}
                     priority={isCurrent}
+                    decoding={(serviceNavActive === 'flights' || children) && index === 0 ? 'auto' : 'async'}
                     alt={item.alt || ''}
                     className="hero-slider__slide-img"
                   />
@@ -111,10 +113,10 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
         </div>
 
         <div className="container hero-slider__ui">
-          <MobileServiceSwitcher active={serviceNavActive} />
+          {!children && <MobileServiceSwitcher active={serviceNavActive} />}
           <div className="hero-slider__main">
             <div className="hero-slider__content-wrapper">
-              <div key={slide.id} className="hero-slider__content">
+              {children || (<div key={slide.id} className="hero-slider__content">
                 <p className="hero-slider__eyebrow">{slide.eyebrow || defaultEyebrow}</p>
                 <h1 className="hero-slider__title">{slide.title || slide.caption}</h1>
                 {(slide.lead || slide.description) && (
@@ -136,7 +138,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                     ))}
                   </div>
                 </div>
-              </div>
+              </div>)}
             </div>
 
             {showControls && (
@@ -170,6 +172,13 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                 >
                   <i className="fas fa-chevron-right" aria-hidden="true" />
                 </button>
+                {children && (
+                  <button type="button" className="hero-slider__arrow"
+                    onClick={() => setManuallyPaused(value => !value)}
+                    aria-label={manuallyPaused ? 'Play slideshow' : 'Pause slideshow'}>
+                    <i className={manuallyPaused ? 'fas fa-play' : 'fas fa-pause'} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -22,6 +22,18 @@
   <meta name="twitter:description" content="Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit." />
   <meta name="twitter:image" content="https://www.faretransit.com/favicon.png" />
 
+  <!-- Start the first homepage hero image before React and external styles load. -->
+  <script>
+    if (window.location.pathname === '/' || window.location.pathname === '%PUBLIC_URL%/' ||
+        window.location.pathname === '%PUBLIC_URL%/flights' || window.location.pathname === '%PUBLIC_URL%/flights/') {
+      var heroPreload = document.createElement('link');
+      heroPreload.rel = 'preload';
+      heroPreload.as = 'image';
+      heroPreload.href = '%PUBLIC_URL%/images/hero/home-hero.webp';
+      heroPreload.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(heroPreload);
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />

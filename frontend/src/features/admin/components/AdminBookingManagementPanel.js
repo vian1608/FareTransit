@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AdminEmailPreviewModal from '../../../shared/components/admin/AdminEmailPreviewModal';
 import AdminGdsImportModalV2 from './AdminGdsImportModalV2';
@@ -198,6 +198,8 @@ function PaymentMerchantSelect({ split, options, onSelect, onManualChange }) {
 
 export default function AdminBookingManagementPanel() {
   const { code } = useParams();
+  const navigate = useNavigate();
+  const sharedFinalTicket = process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
   const [booking, setBooking] = useState(null);
   const [savedReservations,setSavedReservations]=useState(false);
   const [loading, setLoading] = useState(true);
@@ -559,6 +561,7 @@ export default function AdminBookingManagementPanel() {
 
   const sendEmail = async type => {
     if (!booking?.id) return;
+    if(type==='final_ticket'&&sharedFinalTicket){navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(booking.id)}`);return;}
     const info = emailInfo[type];
     const resend = emailWasSent(info.status);
     const action = type === 'booking_request'
@@ -840,8 +843,8 @@ export default function AdminBookingManagementPanel() {
                 <small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>
                 {isAuthorized && <small>{acceptedAt ? `Authorized: ${new Date(acceptedAt).toLocaleString()}` : 'Consent recorded'} · Revision {booking.booking_revision || booking.authorization?.revision || 1}</small>}
                 {info.error && <small className="abm-inline-error">{info.error}</small>}
-                <div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({open:true,type})}>Preview</button>
-                {isAuthorized ? <button className="abm-button" type="button" disabled={busy.pdf} onClick={downloadAuthorizationPdf}>View Evidence</button> : <button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key]?'Sending…':(emailWasSent(info.status)?'Resend':'Send')}</button>}</div>
+                <div><button className="abm-button abm-button--secondary" type="button" onClick={() => type==='final_ticket'&&sharedFinalTicket?navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(booking.id)}&preview=1`):setPreviewModal({open:true,type})}>Preview</button>
+                {isAuthorized ? <button className="abm-button" type="button" disabled={busy.pdf} onClick={downloadAuthorizationPdf}>View Evidence</button> : <button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{type==='final_ticket'&&sharedFinalTicket?'Review & Send':busy[key]?'Sending…':(emailWasSent(info.status)?'Resend':'Send')}</button>}</div>
               </div>;
             })}
           </div>

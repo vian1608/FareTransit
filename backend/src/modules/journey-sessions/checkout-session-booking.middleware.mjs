@@ -1,6 +1,7 @@
 import journeySessionService from './journey-session.service.mjs';
 import {
   buildAuthoritativeTripAddonQuote,
+  applyFinalFlexSelection,
   applyAuthoritativeTripAddonPricing,
 } from '../addons/trip-addon-pricing.service.mjs';
 import flexAddonService from '../addons/flex-addon.service.mjs';
@@ -38,7 +39,8 @@ export async function completeJourneySessionAfterBooking(req, res, next) {
   try {
     if (checkoutToken) {
       const checkout = await journeySessionService.getCheckout(checkoutToken);
-      tripAddons = buildAuthoritativeTripAddonQuote(checkout?.payload || {});
+      const finalPayload = applyFinalFlexSelection(checkout?.payload || {}, req.body || {});
+      tripAddons = buildAuthoritativeTripAddonQuote(finalPayload);
       await journeySessionService.patchCheckout(checkoutToken, {
         payload: {
           ...(checkout?.payload || {}),

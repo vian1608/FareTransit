@@ -570,3 +570,16 @@
     }
   }
 }
+
+/* Destination photos use the existing card ratio; credits stay outside card links. */
+.hotel-page .hotel-destination-photo-credits {
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ft-ink-2, #64748b);
+  margin: 12px 0 0;
+}
+.hotel-page .hotel-destination-photo-credits a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

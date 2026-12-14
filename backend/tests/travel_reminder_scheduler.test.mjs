@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeSource,planMilestones,daysLeft,departureIdentity,summarizeRoute,isCurrentBookingSource} from '../src/modules/travel-reminders/reminder.scheduler.mjs';
+import {normalizeSource,planMilestones,daysLeft,departureIdentity,summarizeRoute,isCurrentBookingSource,isTicketedReminderEligible} from '../src/modules/travel-reminders/reminder.scheduler.mjs';
 const now=Date.parse('2026-12-07T12:00:00Z');
 const base={id:'fixture',reference:'TEST',status:'TICKETED',customer_name:'Sample Test',customer_email:'test@example.test',pnr:'ABC123',created_at:'2026-11-01T00:00:00Z',ticketed_at:'2026-11-01T00:00:00Z',segments:[{from:'JFK',to:'ATL',carrier:'DL',flight:'123',direction:'outbound',departureDate:'2026-12-11',departureTime:'10:00'},{from:'ATL',to:'LAS',carrier:'DL',flight:'456',direction:'outbound',departureDate:'2026-12-11',departureTime:'14:00'},{from:'LAS',to:'JFK',direction:'inbound',departureDate:'2026-12-15',departureTime:'10:00'}]};
 const normalize=(data=base,type='booking')=>normalizeSource(data,type,now).record;
@@ -60,4 +60,32 @@ test('confirmed but unticketed stays pending; reversed return date is held',()=>
  for(const status of ['CONFIRMED','BOOKED'])assert.equal(normalize({...base,status}).status,'pending');
  const j=normalize({...base,segments:[...base.segments.slice(0,2),{...base.segments[2],departureDate:'2026-01-01'}]});
  assert.equal(j.status,'needs_review');assert.match(j.issue,/precedes outbound/);
+});
+
+
+test('only ticketed CRM sources can schedule, including stale and direct journeys',()=>{
+ for(const status of ['CONFIRMED','BOOKED','PENDING','AWAITING_AUTHORIZATION','CANCELLED','REFUNDED','VOIDED']) {
+  assert.ok(planMilestones(normalize({...base,status}),config,now).every(x=>x.status==='skipped'));
+  assert.ok(planMilestones({...normalize(),source_status:status},config,now).every(x=>x.status==='skipped'));
+ }
+ const direct=normalize({...base,revision:1,current_revision:1,sent_at:new Date(now).toISOString()},'direct');
+ assert.ok(planMilestones(direct,config,now).every(x=>x.status==='skipped'));
+ assert.ok(planMilestones(normalize(),config,now).some(x=>x.status==='scheduled'));
+});
+test('live dispatch rejects stale status, recipient changes, disabled delivery and exclusions',()=>{
+ const j=normalize(), b={id:base.id,status:'TICKETED',email:base.customer_email,deleted_at:null};
+ const cfg={dry_run:false,allow_booking:true,enabled:true};
+ const eligible=(journey=j,booking=b,settings=cfg,recipient=base.customer_email,trigger='automatic')=>isTicketedReminderEligible(journey,booking,settings,recipient,trigger,now);
+ assert.equal(eligible(),true);
+ for(const status of ['CONFIRMED','BOOKED','PENDING','CANCELLED','REFUNDED','VOIDED'])assert.equal(eligible(j,{...b,status}),false);
+ for(const patch of [{excluded:true},{opted_out:true},{cancelled_by_admin:true},{source_type:'direct'},{source_status:'PENDING'},{status:'needs_review'}])assert.equal(eligible({...j,...patch}),false);
+ for(const patch of [{deleted_at:'2026-12-06'},{email:'changed@example.test'},{id:'other'}])assert.equal(eligible(j,{...b,...patch}),false);
+ assert.equal(eligible(j,null),false);
+ assert.equal(eligible(j,b,{...cfg,dry_run:true}),false);
+ assert.equal(eligible(j,b,{...cfg,allow_booking:false}),false);
+ assert.equal(eligible(j,b,{...cfg,enabled:false}),false);
+ assert.equal(eligible(j,b,{...cfg,enabled:false},base.customer_email,'manual'),true);
+ assert.equal(eligible(j,b,cfg,'wrong@example.test','manual'),false);
+ assert.equal(eligible({...j,departure_at:new Date(now+3600000).toISOString()}),false);
+ assert.equal(eligible({...j,departure_at:new Date(now-1).toISOString()},b,cfg,base.customer_email,'manual'),false);
 });

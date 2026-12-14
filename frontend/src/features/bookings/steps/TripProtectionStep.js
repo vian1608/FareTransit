@@ -1,12 +1,6 @@
 import React from 'react';
 
-const FLEX_REGULAR_RATE = 0.11;
-const FLEX_OFFER_RATE = 0.085;
-
-const promoPrice = (fare, rate) => {
-  const amount = Number.parseFloat(fare);
-  return Number.isFinite(amount) ? Math.max(0, Math.round(amount * rate)) : 0;
-};
+import { FLEX_REGULAR_RATE, FLEX_OFFER_RATE, promoPrice } from './optionalFlexAssist.mjs';
 
 export default function TripProtectionStep({
   origin,
@@ -28,9 +22,9 @@ export default function TripProtectionStep({
     <section className="booking-v3-section booking-v3-step-section booking-v3-step-section--protection booking-v3-protection-section">
       <div className="booking-v3-section-header booking-v3-section-header--simple">
         <div>
-          <p className="booking-v3-eyebrow">3. Trip Protection & Baggage Fees</p>
+          <p className="booking-v3-eyebrow">Optional · Trip Protection</p>
           <h1>Extra help when travel plans change</h1>
-          <p className="booking-v3-header-copy">Choose whether you want FareTransit Flex Assist added to your reservation before moving to payment.</p>
+          <p className="booking-v3-header-copy">Add FareTransit Flex Assist if you want extra agency assistance, or continue directly to payment.</p>
         </div>
       </div>
 
@@ -39,12 +33,11 @@ export default function TripProtectionStep({
         <span>{origin} → {destination}{hasReturn ? ` → ${finalDestination}` : ''}</span>
       </div>
 
-      <p className="booking-v3-required-choice"><b>* Required:</b> Select Yes or No to continue</p>
+      <p className="booking-v3-required-choice">Optional service. Nothing is added unless you choose it.</p>
 
       <button
         type="button"
-        role="radio"
-        aria-checked={tripProtection === true}
+        aria-pressed={tripProtection === true}
         className={`booking-v3-protection-card${tripProtection === true ? ' is-selected' : ''}`}
         onClick={() => onSelect(true)}
       >
@@ -61,7 +54,7 @@ export default function TripProtectionStep({
                 {savings > 0 && <span className="booking-v3-flex-promo-price__saving">Save ${savings.toFixed(2)}</span>}
               </div>
             </div>
-            <span className="booking-v3-recommended"><i className="fas fa-star" aria-hidden="true" /> HIGHLY RECOMMENDED</span>
+            <span className="ft-optional-flex__tag">Optional</span>
           </div>
           <div className="booking-v3-benefits">
             <div><i className="fas fa-exchange-alt" /><span><b>Changes made easier</b><small>Get help reviewing flight-change and rebooking options when plans change.</small></span></div>
@@ -74,8 +67,7 @@ export default function TripProtectionStep({
 
       <button
         type="button"
-        role="radio"
-        aria-checked={tripProtection === false}
+        aria-pressed={tripProtection === false}
         className={`booking-v3-protection-no${tripProtection === false ? ' is-selected' : ''}`}
         onClick={() => onSelect(false)}
       >
@@ -89,7 +81,7 @@ export default function TripProtectionStep({
       <p className="booking-v3-flex-disclaimer">Flex Assist is a FareTransit agency service, not travel insurance or an airline flexible fare. Airline fare differences, penalties, taxes, availability and fare rules may still apply.</p>
 
       <div className="booking-v3-actions booking-v3-actions--end">
-        <button type="button" className="booking-v3-primary" onClick={onContinue} disabled={typeof tripProtection !== 'boolean'}>Continue to Payment <span aria-hidden="true">→</span></button>
+        <button type="button" className="booking-v3-primary" onClick={onContinue}>{tripProtection === true ? 'Continue with Flex Assist' : 'Continue without Flex Assist'} <span aria-hidden="true">→</span></button>
       </div>
     </section>
   );

@@ -106,7 +106,7 @@ assert.match(carHome, /RENTAL_BRANDS/);
 for (const brand of ['Hertz', 'Avis', 'Budget', 'Enterprise', 'Sixt']) {
   assert.ok(carHome.includes(brand), `Car landing page is missing ${brand}`);
 }
-assert.match(carHome, /to="\/contact"/);
+assert.match(carHome, /<a\s+className="car-ppc-button car-ppc-button--secondary"\s+href="mailto:support@faretransit\.com">\s*<i[^>]*\/>\s*<span>Contact Us<\/span>\s*<\/a>/, "Car rental Contact Us must open the support email composer");
 assert.match(carHome, /data-support-call-primary/);
 assert.doesNotMatch(carHome, /className="car-mobile-cta"/);
 assert.match(carHome, /not affiliated with or endorsed by/);

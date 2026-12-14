@@ -36,3 +36,7 @@
 .ft-support-widget__chat-footer{flex:0 0 auto;padding:8px 10px;text-align:center;font-size:12px;background:#fff;color:#475569;border-top:1px solid #e8ecf0}
 .ft-support-widget__chat-footer a{font-weight:700;color:#146b38;text-decoration:underline}
 @media(max-width:760px){.ft-support-widget__panel--chat{width:min(390px,calc(100vw - 24px));height:min(600px,calc(100dvh - 108px));max-height:calc(100dvh - 108px)}}
+
+/* Leave enough scrollable clearance for the fixed launcher on footer pages. */
+@media(min-width:761px){body:has(.ft-support-widget):has(footer.footer) #root{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}}
+body:has(.ft-support-widget__greeting):has(footer.footer) #root{padding-bottom:calc(160px + env(safe-area-inset-bottom, 0px))}

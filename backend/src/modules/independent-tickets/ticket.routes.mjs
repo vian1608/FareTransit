@@ -9,6 +9,7 @@ import {recipientEntries} from './ticket.recipients.mjs';
 import {normalizeResend,currentArchiveMatches,blockedBookingStatus} from './ticket.resend.mjs';
 import {readReservationRevision} from './reservation.repository.mjs';
 import {ticketSubject} from './ticket.subject.mjs';
+import {readLinkedAuthorization,sharedFinalTicketEnabled} from './ticket.linked-authorization.mjs';
 const router=express.Router();
 const table='independent_tickets';
 const bucket='independent-ticket-pdfs';
@@ -38,7 +39,12 @@ router.use((req,res,next)=>{
 router.get('/bookings/:id',wrap(async(req,res)=>{
  const b=await loadLinked(req.params.id);
  if(!b?.id)return fail(res,404,'Booking not found.');
- res.json({success:true,data:mapBooking(b),sourceBookingId:b.id,reference:b.confirmation_code});
+ let existingTicketId=null;
+ if(process.env.INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true'){
+  const existing=check(await supabase.from(table).select('id').eq('source_booking_id',b.id).order('updated_at',{ascending:false}).limit(1));
+  existingTicketId=existing?.[0]?.id||null;
+ }
+ res.json({success:true,data:mapBooking(b),sourceBookingId:b.id,reference:b.confirmation_code,existingTicketId});
 }));
 router.get('/tickets',wrap(async(req,res)=>{
  const offset=Math.max(0,Math.min(100000,Math.floor(Number(req.query.offset)||0)));
@@ -92,9 +98,14 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
  const d=normalizeTicket(t.draft);
  const errors=validateTicket(d,{sending:true});
  if(errors.length)return fail(res,422,errors.join(' '));
+ let sourceAuthorization=null;
  if(t.source_booking_id){
   const issues=await sourceErrors(t.source_booking_id,d);
   if(issues.length)return fail(res,422,issues.join(' '));
+  if(sharedFinalTicketEnabled()){
+   sourceAuthorization=await readLinkedAuthorization(t.source_booking_id,d.customer.email);
+   if(!sourceAuthorization)return fail(res,409,'A current accepted passenger authorization is required. Reload the booking.');
+  }
  }
  if(req.body.recipientsVerified!==true)return fail(res,422,'Confirm the passenger authorized delivery to the selected recipient addresses.');
  // Internal evidence changes alone must not enqueue a duplicate customer document.
@@ -116,7 +127,7 @@ router.post('/tickets/:id/send',wrap(async(req,res)=>{
    receipt_confirmed:validExternalPaymentReference(m.externalReference)&&m.externalVerified===true
   }))
  }:null;
- const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(publicDocument),html:renderTicket(publicDocument),text:ticketText(publicDocument),snapshot:publicDocument,reference:t.reference,...(declaredPayment?{external_payment_verification:declaredPayment}:{})};
+ const payload={recipient:d.customer.email,group_key:key,subject:ticketSubject(publicDocument),html:renderTicket(publicDocument),text:ticketText(publicDocument),snapshot:publicDocument,reference:t.reference,...(sourceAuthorization?{source_booking_id:t.source_booking_id,source_booking_revision:sourceAuthorization.revision,source_authorization_id:sourceAuthorization.authorizationId}:{}),...(declaredPayment?{external_payment_verification:declaredPayment}:{})};
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:t.id,p_revision:t.revision,p_source:null,p_payload:payload,p_entries:entries,p_actor:req.user.email||'owner'}));
  if(!result)return fail(res,409,'Draft changed before send; reload and retry.');
  // Preserve the original response shape for older CRM tabs on single-recipient sends.
@@ -128,6 +139,12 @@ router.post('/deliveries/:id/add-recipients',wrap(async(req,res)=>{
  const original=check(await supabase.from('independent_ticket_deliveries').select('id,ticket_id,revision,status,payload,pdf_path,idempotency_key').eq('id',req.params.id).maybeSingle());
  if(!original)return fail(res,404,'Delivery not found.');
  if(original.status!=='sent'||!original.pdf_path)return fail(res,409,'Only a successfully sent ticket with an archived PDF may be forwarded.');
+ const linked=await one(original.ticket_id);
+ if(!linked)return fail(res,404,'Ticket not found.');
+ if(linked.source_booking_id&&sharedFinalTicketEnabled()){
+  const b=await loadLinked(linked.source_booking_id);
+  if(!b||blockedBookingStatus(b.status)||validateLinkedBooking(mapBooking(b),normalizeTicket(original.payload.snapshot)).length||!await readLinkedAuthorization(linked.source_booking_id,original.payload.snapshot?.customer?.email))return fail(res,409,'Booking or authorization has changed; review the current ticket.');
+ }
  let entries;
  try{entries=recipientEntries(original.payload.snapshot?.customer?.email||original.payload.recipient,req.body.recipients,original.payload.group_key||original.idempotency_key);}catch(e){return fail(res,422,e.message);}
  const result=check(await supabase.rpc('ft_enqueue_independent_recipient_batch',{p_ticket:original.ticket_id,p_revision:original.revision,p_source:original.id,p_payload:null,p_entries:entries,p_actor:req.user.email||'owner'}));
@@ -146,6 +163,7 @@ router.post('/deliveries/:id/resend',wrap(async(req,res)=>{
   if(!booking||blockedBookingStatus(booking.status))return fail(res,409,'The original booking is unavailable or cancelled.');
   const issues=validateLinkedBooking(mapBooking(booking),normalizeTicket(original.payload.snapshot));
   if(issues.length)return fail(res,409,issues.join(' '));
+  if(sharedFinalTicketEnabled()&&!await readLinkedAuthorization(t.source_booking_id,original.payload.snapshot?.customer?.email))return fail(res,409,'Current passenger authorization is required.');
  }
  const result=await supabase.rpc('ft_enqueue_independent_ticket_resend',{p_source:original.id,p_request:input.requestId,p_recipient:input.recipient,p_reason:input.reason,p_actor:req.user.email||'owner',p_expected_revision:t.revision});
  if(result.error)return fail(res,409,'Resend blocked: check for a pending or uncertain delivery, recipient suppression, recent resend, or changed booking.');

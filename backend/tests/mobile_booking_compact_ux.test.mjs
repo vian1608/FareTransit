@@ -77,7 +77,9 @@ assert.match(mobileCss, /\.security-badge-group\s*\{[\s\S]*flex-direction:\s*row
 assert.match(mobileCss, /\.billing-address-compact-notice\s*\{[\s\S]*padding:\s*0\.65rem\s*!important/);
 assert.match(mobileCss, /\.card-input-wrapper:has\(input:placeholder-shown\) \.card-brand-icon\s*\{[\s\S]*display:\s*none\s*!important/);
 
-// Footer should no longer consume most of the final mobile screen.
-assert.match(mobileCss, /\.footer-section__toggle\s*\{[\s\S]*min-height:\s*36px\s*!important/);
+// Footer disclosures stay compact without shrinking accessible touch targets.
+const footerCss = read('frontend/src/shared/components/Footer.css');
+assert.match(footerCss, /\.footer-section__toggle\s*\{[^}]*min-height:\s*44px/);
+assert.doesNotMatch(mobileCss, /\.footer-section__toggle\s*\{/);
 
 console.log('rebuilt compact mobile booking UX contract: PASS');

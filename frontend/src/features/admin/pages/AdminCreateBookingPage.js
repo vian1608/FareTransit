@@ -40,15 +40,15 @@ export default function AdminCreateBookingPage() {
     {
       id: 'p-1',
       infantType: '',
-      title: 'Mr',
+      title: '',
       firstName: '',
       middleName: '',
       lastName: '',
-      gender: 'Male',
+      gender: '',
       dateOfBirth: '',
       dobText: '',
       passportNumber: '',
-      passportCountry: 'United States',
+      passportCountry: '',
       passportExpiry: ''
     }
   ]);
@@ -529,6 +529,7 @@ export default function AdminCreateBookingPage() {
           dateOfBirth: p.dateOfBirth,
           passportNumber: p.passportNumber,
           passportCountry: p.passportCountry,
+          nationality:p.passportCountry||null,
           passportExpiry: p.passportExpiry
         })),
         flight: {
@@ -759,7 +760,7 @@ export default function AdminCreateBookingPage() {
                   <div className="drawer-form-field ft-title-field">
                     <label>Title</label>
                     <select value={p.title} onChange={e => { const next = [...passengers]; next[pIdx].title = e.target.value; setPassengers(next); }}>
-                      <option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option><option value="Miss">Miss</option><option value="Master">Master</option>
+                      <option value="">Not specified</option><option value="Mr">Mr</option><option value="Mrs">Mrs</option><option value="Ms">Ms</option><option value="Dr">Dr</option><option value="Miss">Miss</option><option value="Master">Master</option>
                     </select>
                   </div>
                   <div className="drawer-form-field">
@@ -777,7 +778,7 @@ export default function AdminCreateBookingPage() {
                   <div className="drawer-form-field">
                     <label>Gender</label>
                     <select value={p.gender} onChange={e => { const next = [...passengers]; next[pIdx].gender = e.target.value; setPassengers(next); }}>
-                      <option value="Male">Male</option><option value="Female">Female</option>
+                      <option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option>
                     </select>
                   </div>
 
@@ -804,7 +805,10 @@ export default function AdminCreateBookingPage() {
                     </select>
                   </div>}
                   <div className="drawer-form-field">
-                    <label>Passport Number</label>
+                    <label>Nationality (optional)</label><input value={p.passportCountry||''} onChange={e=>setPassengers(old=>old.map(row=>row.id===p.id?{...row,passportCountry:e.target.value}:row))}/>
+                  </div>
+                  <div className="drawer-form-field"><label>Passport expiry (optional)</label><input type="date" value={p.passportExpiry||''} onChange={e=>setPassengers(old=>old.map(row=>row.id===p.id?{...row,passportExpiry:e.target.value}:row))}/></div>
+                  <div className="drawer-form-field"><label>Passport Number</label>
                     <input type="text" value={p.passportNumber} onChange={e => { const next = [...passengers]; next[pIdx].passportNumber = e.target.value; setPassengers(next); }} placeholder="A12345678" />
                   </div>
                 </div>
@@ -814,7 +818,7 @@ export default function AdminCreateBookingPage() {
 
             <button
               type="button"
-              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, infantType: '', title: 'Mr', firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', dobText: '', passportNumber: '', passportCountry: 'United States', passportExpiry: '' }])}
+              onClick={() => setPassengers([...passengers, { id: `p-${Date.now()}`, infantType: '', title: '', firstName: '', middleName: '', lastName: '', gender: '', dateOfBirth: '', dobText: '', passportNumber: '', passportCountry: '', passportExpiry: '' }])}
               style={{ background: '#f1f5f9', border: '1px dashed #cbd5e1', color: '#1e3a5f', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', fontSize: '0.82rem', cursor: 'pointer', width: '100%' }}
             >
               + Add Additional Passenger

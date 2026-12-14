@@ -396,3 +396,23 @@ test('one-to-one matching retains known optional fields for repeated flight iden
  assert.deepEqual(validateLinkedBooking(source,{...base,segments:[known,other]}),[]);
  assert.ok(validateLinkedBooking(source,{...base,segments:[other,other]}).length);
 });
+
+
+test('missing legacy ticket numbers return validation errors instead of throwing',()=>{
+ const d=normalizeTicket({documentType:'ticket',customer:{email:'sample@example.test'},passengers:[{name:'Sample Traveler',ticketNumber:'0160000000000'}],references:[{carrier:'UA',pnr:'ABC123'}],segments:[{carrier:'UA',flight:'123',from:'EWR',to:'SFO',departureDate:'2027-01-01',arrivalDate:'2027-01-01',departureTime:'10:00',arrivalTime:'13:00'}]});
+ delete d.passengers[0].ticketNumber;
+ assert.ok(validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+ d.passengers[0].ticketNumber=null;
+ assert.ok(validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+ d.documentType='itinerary';
+ assert.ok(!validateTicket(d).some(e=>e.includes('enter the issued 13-digit ticket number')));
+});
+
+test('overlong ticket numbers are never truncated into an apparently valid issued number',()=>{
+ const raw='0160000000000'+'-'.repeat(40)+'9';
+ const d=normalizeTicket({passengers:[{name:'Example',ticketNumber:raw}],documentType:'ticket'});
+ assert.equal(d.passengers[0].ticketNumber,raw);
+ assert.ok(validateTicket(d).some(e=>e.includes('14 digits')));
+ const tooLong=normalizeTicket({passengers:[{name:'Example',ticketNumber:'0160000000000'+'-'.repeat(300)+'9'}],documentType:'ticket'});
+ assert.ok(validateTicket(tooLong).some(e=>e.includes('expected exactly 13 digits')));
+});

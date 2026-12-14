@@ -19,11 +19,12 @@ function generateConfirmationCode() {
   return `TFS-${year}-${randomPart}`;
 }
 
+const profileValue=(value,max=100)=>String(value??'').trim().slice(0,max)||null;
 const idempotencyStore = new Map();
 const idempotencyCache = new Map();
 
 export const bookingService = {
-  create: async (payload) => {
+  create: async (payload, {adminCreate=false}={}) => {
     const startTime = Date.now();
     const clientRequestId = payload.clientRequestId || payload.client_request_id || payload.idempotencyKey || payload.idempotency_key;
 
@@ -52,7 +53,7 @@ export const bookingService = {
     const departureDate = departureOf(segments[0]) || payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
 
     if (payload.actionType !== 'create_draft') {
-      travellerService.validateTravellers(passengerList, departureDate);
+      travellerService.validateTravellers(passengerList, departureDate, {adminCreate});
     }
 
     // 1.5 — Validate Billing Postal/ZIP Code
@@ -66,9 +67,9 @@ export const bookingService = {
     }
 
     // 2 — Derive master passenger_name from first actual passenger (e.g. John Doe)
-    const firstPass = passengerList[0] || {};
+    const firstPass = (adminCreate?passengerList.find(p=>p.is_primary):passengerList[0]) || {};
     const firstPassName = [firstPass.firstName, firstPass.middleName, firstPass.lastName].filter(Boolean).join(' ');
-    const masterPassengerName = firstPassName.trim() || payload.customerName || 'Valued Passenger';
+    const masterPassengerName = firstPassName.trim() || (adminCreate?'Valued Passenger':payload.customerName) || 'Valued Passenger';
 
     // 3 — Generate confirmation code & prepare insert payload
     const confirmationCode = shortFlightReferencesEnabled() ? await bookingRepository.allocateShortFlightReference() : generateConfirmationCode();
@@ -98,8 +99,9 @@ export const bookingService = {
       const tStartTravellers = Date.now();
       if (passengerList.length > 0) {
         travellers = await bookingRepository.insertTravellers(
-          passengerList.map(p => ({
+          passengerList.map((p,index) => ({
             booking_id: booking.id,
+            ...(adminCreate?{passenger_sequence:index+1,is_primary:p.is_primary===true,suffix:profileValue(p.suffix,20),loyalty_program:profileValue(p.loyaltyProgram??p.loyalty_program),frequent_flyer_number:profileValue(p.frequentFlyerNumber??p.frequent_flyer_number),known_traveler_number:profileValue(p.knownTravelerNumber??p.known_traveler_number),redress_number:profileValue(p.redressNumber??p.redress_number)}:{}),
             role: (p.role || 'adult').toLowerCase(),
             title: p.title || null,
             first_name: p.firstName || '',

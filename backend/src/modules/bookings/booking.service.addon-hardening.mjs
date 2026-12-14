@@ -10,8 +10,8 @@ if (!bookingService.__fareTransitBaggageAncillaryHardening) {
   const coreSearch = bookingService.search?.bind(bookingService);
   const coreByEmail = bookingService.getBookingsForEmail?.bind(bookingService);
 
-  bookingService.create = async (payload = {}) => {
-    const result = await coreCreate(payload);
+  bookingService.create = async (payload = {}, options = {}) => {
+    const result = await coreCreate(payload, options);
     const bookingId = result?.id || result?.booking?.id;
     const baggageRequests = Array.isArray(payload?.baggageRequests) ? payload.baggageRequests : (Array.isArray(payload?.baggage_requests) ? payload.baggage_requests : []);
 

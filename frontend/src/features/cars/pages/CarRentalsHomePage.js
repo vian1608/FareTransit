@@ -178,10 +178,10 @@ function CarRentalsHomePage() {
               <CallButton className="car-ppc-button car-ppc-button--primary" primary>
                 Call {SUPPORT_PHONE_DISPLAY}
               </CallButton>
-              <Link className="car-ppc-button car-ppc-button--secondary" to="/contact">
+              <a className="car-ppc-button car-ppc-button--secondary" href="mailto:support@faretransit.com">
                 <i className="fas fa-envelope" aria-hidden="true" />
                 <span>Contact Us</span>
-              </Link>
+              </a>
             </div>
 
             <div className="car-ppc-hero__notes" aria-label="FareTransit service highlights">

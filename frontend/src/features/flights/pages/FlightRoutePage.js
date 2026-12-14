@@ -8,6 +8,7 @@ import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../../../shared/const
 import { trackLeadConversion } from '../../../shared/utils/analytics';
 import { normalizeError } from '../../../shared/utils/normalizeError';
 import './FlightRoutePage.css';
+import './RouteInquiryLayout.css';
 
 const INITIAL_FORM = {
   fullName: '',
@@ -114,7 +115,7 @@ const FlightRoute = ({ title, metaTitle, metaDescription, originCity, destinatio
   };
 
   return (
-    <div className="flight-route-page">
+    <div className="flight-route-page route-inquiry-page">
       <Helmet>
         <title>{metaTitle}</title>
         <meta name="description" content={metaDescription} />
@@ -138,26 +139,26 @@ const FlightRoute = ({ title, metaTitle, metaDescription, originCity, destinatio
 
       <section className="flight-route-form-section">
         <div className="container">
-          <div className="inquiry-split-layout">
-            <div className="inquiry-left-panel">
+          <div className="route-inquiry-grid">
+            <div className="route-inquiry-info">
               <h2>Need help with {oCity} to {dCity} flights?</h2>
               <p>Call our travel team or submit the request form to review route and booking options.</p>
-              <a href={SUPPORT_PHONE_HREF} className="call-btn flights-btn flights-btn--cta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginBottom: '2rem', padding: '1.25rem', fontSize: '1.2rem', backgroundColor: '#1e293b', color: '#fff', textDecoration: 'none', borderRadius: '8px', fontWeight: 'bold' }}>
-                <i className="fas fa-phone" /> Call {SUPPORT_PHONE_DISPLAY}
+              <a href={SUPPORT_PHONE_HREF} className="route-inquiry-call">
+                <i className="fas fa-phone" aria-hidden="true" /> Call {SUPPORT_PHONE_DISPLAY}
               </a>
-              <div className="benefits-list">
+              <div className="route-inquiry-benefits">
                 <h3>Route assistance</h3>
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                  <li style={{ marginBottom: '1rem' }}><i className="fas fa-check-circle" style={{ color: '#3b82f6', marginRight: '0.6rem' }} />Compare schedule and connection options.</li>
-                  <li><i className="fas fa-check-circle" style={{ color: '#3b82f6', marginRight: '0.6rem' }} />Ask about cabin, baggage, seating, and special-assistance needs.</li>
+                <ul>
+                  <li><i className="fas fa-check-circle" aria-hidden="true" />Compare schedule and connection options.</li>
+                  <li><i className="fas fa-check-circle" aria-hidden="true" />Ask about cabin, baggage, seating, and special-assistance needs.</li>
                 </ul>
               </div>
             </div>
 
-            <div className="inquiry-right-panel">
-              <div className="flight-route-card" style={{ margin: 0 }}>
+            <div className="route-inquiry-form-panel">
+              <div className="flight-route-card route-inquiry-card">
                 <h2>Request {oCode} to {dCode} flight options</h2>
-                <p style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '1.5rem' }}>Share your travel details and our team will review available options.</p>
+                <p className="route-inquiry-intro">Share your travel details and our team will review available options.</p>
                 <form className="flight-route-form" onSubmit={handleSubmit}>
                   <div className="form-group">
                     <label htmlFor="fullName">Full Name *</label>
@@ -211,15 +212,15 @@ const FlightRoute = ({ title, metaTitle, metaDescription, originCity, destinatio
                     <input type="tel" id="phone" name="phone" required value={formData.phone} onChange={handleChange} placeholder="+1 555 123 4567" />
                   </div>
 
-                  <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
-                    <label htmlFor="smsOptIn" style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: '0.78rem', color: '#475569', lineHeight: 1.55 }}>
-                      <input type="checkbox" id="smsOptIn" name="smsOptIn" checked={formData.smsOptIn} onChange={handleChange} style={{ marginTop: '0.2rem' }} />
+                  <div className="route-inquiry-consent">
+                    <label htmlFor="smsOptIn">
+                      <input type="checkbox" id="smsOptIn" name="smsOptIn" checked={formData.smsOptIn} onChange={handleChange} />
                       <span>
                         I agree to receive SMS support updates from FareTransit LLC at the phone number provided. Message &amp; data rates may apply. Reply STOP to opt out.
                         {showFullDisclosure && <> Consent is not a condition of purchase. Message frequency varies. View our privacy and terms pages for details.</>}
                       </span>
                     </label>
-                    <button type="button" onClick={() => setShowFullDisclosure((open) => !open)} style={{ background: 'none', border: 0, color: '#4f46e5', textDecoration: 'underline', cursor: 'pointer', padding: '0.35rem 0 0' }}>
+                    <button type="button" onClick={() => setShowFullDisclosure((open) => !open)} className="route-inquiry-disclosure" aria-expanded={showFullDisclosure}>
                       {showFullDisclosure ? 'Read Less' : 'Read More'}
                     </button>
                   </div>

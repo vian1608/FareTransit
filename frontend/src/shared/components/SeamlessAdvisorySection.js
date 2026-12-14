@@ -21,6 +21,24 @@ const CONTENT = {
       },
     ],
   },
+  hotel: {
+    title: 'Hotel Reservation Assistance',
+    subtitle: 'Find a suitable stay and submit a reservation request for our team to review.',
+    steps: [
+      {
+        title: 'Search Your Destination',
+        text: 'Enter your destination, stay dates and guest count.',
+      },
+      {
+        title: 'Compare Stays',
+        text: 'Review locations, room details, amenities and applicable booking terms.',
+      },
+      {
+        title: 'Request Your Stay',
+        text: 'Submit your preferred hotel for review. A request is not confirmed until the supplier confirms it.',
+      },
+    ],
+  },
   flight: {
     title: 'Personal Booking Assistance',
     subtitle:

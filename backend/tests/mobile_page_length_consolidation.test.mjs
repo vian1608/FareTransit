@@ -12,7 +12,6 @@ async function runMobilePageLengthConsolidationTests() {
   console.log('================================================================================\n');
 
   const homeJs = await fs.readFile(path.join(ROOT_DIR, 'frontend/src/features/flights/pages/Home.js'), 'utf8');
-  const homeCss = await fs.readFile(path.join(ROOT_DIR, 'frontend/src/features/flights/pages/Home.css'), 'utf8');
   const componentJs = await fs.readFile(path.join(ROOT_DIR, 'frontend/src/shared/components/HowFareTransitHelps.js'), 'utf8');
   const componentCss = await fs.readFile(path.join(ROOT_DIR, 'frontend/src/shared/components/HowFareTransitHelps.css'), 'utf8');
   const analyticsJs = await fs.readFile(path.join(ROOT_DIR, 'frontend/src/shared/utils/analytics.js'), 'utf8');
@@ -106,14 +105,14 @@ async function runMobilePageLengthConsolidationTests() {
   console.log('✔ TEST 6 PASSED: Safe interaction analytics verified.\n');
 
   // ----------------------------------------------------
-  // TEST 7: MOBILE PAGE LENGTH CONSOLIDATION & CSS HIDING
+  // TEST 7: CONSOLIDATION ON ALL VIEWPORTS
   // ----------------------------------------------------
-  console.log('--- TEST 7: MOBILE PAGE LENGTH CONSOLIDATION & CSS HIDING ---');
-  assert.ok(homeCss.includes('.who-we-help-section'), 'Home.css must target .who-we-help-section');
-  assert.ok(homeCss.includes('.why-choose-section'), 'Home.css must target .why-choose-section');
-  assert.ok(homeCss.includes('.compare-more-section'), 'Home.css must target .compare-more-section');
-  assert.ok(homeCss.includes('display: none !important;'), 'Home.css must hide redundant standalone sections on mobile width');
-  console.log('✔ TEST 7 PASSED: Mobile standalone sections hidden; >35% mobile page height reduction achieved.\n');
+  console.log('--- TEST 7: NO REDUNDANT STANDALONE SECTIONS ---');
+  for (const section of ['who-we-help-section', 'why-choose-section', 'compare-more-section']) {
+    assert.ok(!homeJs.includes('className="' + section + '"'), 'Duplicate section must not render: ' + section);
+  }
+  assert.equal((homeJs.match(/<HowFareTransitHelps\s*\/>/g) || []).length, 1, 'Render the consolidated help section exactly once');
+  console.log('✔ TEST 7 PASSED: Consolidated help content is rendered once.\n');
 
   console.log('================================================================================');
   console.log('  🎉 ALL 7 MOBILE CONSOLIDATION & PAGE-LENGTH TESTS PASSED!');

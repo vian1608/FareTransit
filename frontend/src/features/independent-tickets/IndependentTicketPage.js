@@ -6,6 +6,7 @@ import CompactSection from './CompactSection';
 import TicketHistory,{TicketActivity,RecentTickets} from './TicketHistory';
 import {parseBaggageAllowance,formatBaggageAllowance} from './baggageAllowance';
 import React,{useEffect,useRef,useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {parseGdsLine} from '../../shared/utils/gdsItineraryHelper';
 import './IndependentTicket.css';
@@ -14,7 +15,7 @@ const blank=()=>({customer:{name:'',email:'',phone:''},passengers:[{name:'',tick
 const newSegment=direction=>({direction,carrier:'',flight:'',from:'',to:'',departureDate:'',arrivalDate:'',departureTime:'',arrivalTime:'',cabin:'',operatingCarrier:'',baggage:''});
 const newMerchant=()=>({merchant:'',amount:'',currency:'USD',cardBrand:'',cardLast4:'',status:'pending'});
 const sample='01 UA 556 Y 15SEP EWRIAH 1045 1336 NN1 ARR=2027-09-15';
-const prompt='Convert the attached Google Flights screenshot to FareTransit GDS-style lines. Use this exact format: '+sample+'. Separate outbound and inbound in your response. Include every connecting segment. Preserve carrier, flight number, date, airport codes, and local departure/arrival times. For missing class/status, use X and NN1 as unverified placeholders, not actual reservation status. List missing information separately for human review; never invent PNR, ticket number, flight times, or dates. Append ARR=YYYY-MM-DD to EACH line when the actual local arrival date is visible or explicitly supplied (including overnight flights); omit ARR= when unknown. Use the actual travel year, not the example year. Never infer arrival dates from clock times alone. Paste only the GDS lines into the matching journey box.';
+const prompt='Convert the attached Google Flights screenshot to FareTransit GDS-style lines. Use this exact format: '+sample+'. Separate outbound and inbound in your response. Include every connecting segment. Preserve carrier, flight number, date, airport codes, and local departure/arrival times. For missing class/status, use X and NN1 as unverified placeholders, not actual reservation status. List missing information separately for human review; never invent PNR, ticket number, flight times, or dates. Append ARR=YYYY-MM-DD to EACH line when the actual local arrival date is visible or explicitly supplied (including overnight flights); omit ARR= when unknown. Preserve an explicit supplier +1, +2 or +3 arrival-day suffix only when present in the source. Use the actual travel year, not the example year. Never infer arrival dates from clock times alone. Paste only the GDS lines into the matching journey box.';
 const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 const validTime=s=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
 export function parseJourney(text,year,direction){
@@ -23,13 +24,19 @@ export function parseJourney(text,year,direction){
  if(!lines.length)throw Error('Enter '+direction+' GDS lines.');
  return lines.map((line,i)=>{
   const arrivalMatch=line.match(/\s+ARR=(\d{4}-\d{2}-\d{2})$/i);
-  const arrivalDate=arrivalMatch?arrivalMatch[1]:'';
+  let arrivalDate=arrivalMatch?arrivalMatch[1]:'';
   if(arrivalDate&&!validDate(arrivalDate))throw Error(direction+' line '+(i+1)+': invalid ARR arrival date.');
   const gdsLine=arrivalMatch?line.slice(0,arrivalMatch.index):line;
   // Reject incomplete lines before the shared parser can insert its legacy defaults.
-  if(!/^\d{1,2}[ .:]+[A-Z0-9]{2,3}\s+\d{1,4}[A-Z]?\s+[A-Z]\s+(?:\d{1,2}[A-Z]{3}|\d{4}-\d{2}-\d{2})\s+[A-Z]{6}\s+\d{4}\s+\d{4}\s+[A-Z0-9]+$/i.test(gdsLine))throw Error(direction+' line '+(i+1)+': use the documented complete GDS format.');
+  if(!/^\d{1,2}[ .:]+[A-Z0-9]{2,3}\s+\d{1,4}[A-Z]?\s+[A-Z]\s+(?:\d{1,2}[A-Z]{3}|\d{4}-\d{2}-\d{2})\s+[A-Z]{6}\s+\d{4}\s+\d{4}(?:\+[1-3])?\s+[A-Z0-9]+$/i.test(gdsLine))throw Error(direction+' line '+(i+1)+': use the documented complete GDS format.');
   const p=parseGdsLine(gdsLine,year,i+1);
   if(!p?.success||!validDate(p.departure_date)||!validTime(p.departure_time)||!validTime(p.arrival_time))throw Error(direction+' line '+(i+1)+': invalid date or time.');
+  // A supplier's explicit +N is evidence; the shared parser's clock-based
+  // inference is not. If both explicit forms exist they must agree.
+  if(/\s\d{4}\+[1-3]\s+[A-Z0-9]+$/i.test(gdsLine)){
+   if(!validDate(p.arrival_date)||(arrivalDate&&arrivalDate!==p.arrival_date))throw Error(direction+' line '+(i+1)+': conflicting explicit arrival dates. Check the supplier itinerary.');
+   arrivalDate=p.arrival_date;
+  }
   return {...newSegment(direction),carrier:p.carrier_code,flight:p.flight_number,from:p.origin_airport,to:p.destination_airport,departureDate:p.departure_date,arrivalDate,departureTime:p.departure_time,arrivalTime:p.arrival_time};
  });
 }
@@ -76,6 +83,8 @@ function RecipientFields({values,onChange,max=5,label='Additional email addresse
 }
 const validAddress=v=>typeof v==='string'&&v.length<=254&&/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v.trim());
 export default function IndependentTicketPage(){
+ const [params]=useSearchParams();
+ const requestedBooking=params.get('booking')||'',requestedPreview=params.get('preview')==='1';
  const persistenceEnabled=process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true';
  const sendingEnabled=persistenceEnabled&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
  const [service,setService]=useState(''),[mode,setMode]=useState(''),[bid,setBid]=useState(''),[source,setSource]=useState(null),[sourceRef,setSourceRef]=useState(''),[draft,setDraft]=useState(blank),[record,setRecord]=useState(null),[deliveries,setDeliveries]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null),[showGds,setShowGds]=useState(false),[confirm,setConfirm]=useState(false);
@@ -99,6 +108,31 @@ export default function IndependentTicketPage(){
   let active=true,inFlight=false;const refresh=async()=>{if(document.hidden||inFlight)return;inFlight=true;try{const r=await api.get(root+'/tickets/'+record.id);if(active)setDeliveries(r.data.deliveries||[]);}catch{/* Retain prior delivery details; never reset the editor. */}finally{inFlight=false;}};
   const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);};
  },[record?.id,persistenceEnabled]);
+ useEffect(()=>{
+  if(!requestedBooking)return undefined;
+  let active=true;
+  setBusy(true);setError('');setNotice('');setService('flight');setMode('booking');setBid(requestedBooking);setHistoryOpen(false);setSource(null);setSourceRef('');setRecord(null);setDraft(blank());setDeliveries([]);setPreview(null);setConfirm(false);
+  setExtraEmails([]);setForward(null);setResendTarget(null);setResendVerified(false);resendRequest.current=null;
+  const load=async()=>{
+   try{
+    const r=await api.get(root+'/bookings/'+encodeURIComponent(requestedBooking));
+    if(!active)return;
+    let document=r.data.data,record=null,deliveries=[];
+    if(persistenceEnabled&&r.data.existingTicketId){
+     const saved=await api.get(root+'/tickets/'+encodeURIComponent(r.data.existingTicketId));
+     if(!active)return;
+     record=saved.data.data;deliveries=saved.data.deliveries||[];
+     if(record?.source_booking_id!==r.data.sourceBookingId)throw Error('Saved ticket belongs to another booking');
+     document=record.draft;
+    }
+    setDraft(document);setRecord(record);setDeliveries(deliveries);setSource(r.data.sourceBookingId);setSourceRef(r.data.reference||'');setEditorEpoch(v=>v+1);
+    setNotice(record?'Existing linked ticket loaded. Review current booking facts and use delivery history to resend.':'Booking imported for review; no email sent.');
+    if(requestedPreview){const p=await api.post(root+'/preview',{data:document,sourceBookingId:r.data.sourceBookingId});if(active)setPreview(p.data);}
+   }catch(e){if(active)setError(e.response?.data?.error?.message||e.message);}
+   finally{if(active)setBusy(false);}
+  };
+  load();return()=>{active=false;};
+ },[requestedBooking,requestedPreview,persistenceEnabled]);
  const run=async(fn)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.response?.data?.error?.message||e.userMessage||e.message);}finally{lock.current=false;setBusy(false);}};
  const update=fn=>{setDraft(d=>({...reconcileSeats(fn(d)),verified:false}));setPreview(null);setConfirm(false);};
  const patch=(key,value)=>update(d=>({...d,[key]:value}));
@@ -106,7 +140,7 @@ export default function IndependentTicketPage(){
  const changeRow=(key,i,field,value)=>update(d=>({...d,[key]:d[key].map((r,j)=>i===j?{...r,[field]:value,...(key==='passengers'&&field==='name'&&r.name!==value?{seats:[]}: {})}:r)}));
  const removeRow=(key,i)=>update(d=>({...d,[key]:d[key].filter((_,j)=>i!==j)}));
  const changeMerchant=(i,key,value)=>update(d=>({...d,payment:{...d.payment,merchants:d.payment.merchants.map((m,j)=>j===i?{...m,...(key==='externalVerified'?{}:{externalVerified:false}),[key]:value}:m)}}));
- const clear=()=>{setHistoryOpen(false);resetLayout();resetRecipients();setService('flight');setMode('manual');setShowGds(false);setBid('');setSource(null);setSourceRef('');setRecord(null);setDraft(blank());setPreview(null);setDeliveries([]);setConfirm(false);setError('');setNotice('');};
+ const clear=()=>{if(lock.current)return;const hasUnsavedChanges=JSON.stringify(draft)!==JSON.stringify(record?.draft||blank());if(hasUnsavedChanges&&!window.confirm('Discard unsaved ticket changes and start a new ticket? Saved tickets and delivery history will remain available.'))return;setHistoryOpen(false);resetLayout();resetRecipients();setService('flight');setMode('manual');setShowGds(false);setBid('');setSource(null);setSourceRef('');setRecord(null);setDraft(blank());setPreview(null);setDeliveries([]);setConfirm(false);setError('');setNotice('');requestAnimationFrame(()=>{editorHeading.current?.scrollIntoView?.({block:'start'});editorHeading.current?.querySelector('h1')?.focus({preventScroll:true});});};
  const selectMode=m=>{resetLayout();resetRecipients();setMode(m);setSource(null);setSourceRef('');setRecord(null);setDraft(blank());setPreview(null);setDeliveries([]);setConfirm(false);};
  const fetchBooking=()=>run(async()=>{if(!bid.trim())throw Error('Enter booking ID.');const r=await api.get(root+'/bookings/'+encodeURIComponent(bid.trim()));resetRecipients();setDeliveries([]);resetLayout();setDraft(r.data.data);setSource(r.data.sourceBookingId);setSourceRef(r.data.reference||'');setRecord(null);setPreview(null);setConfirm(false);setNotice('Booking imported into independent draft. Original booking remains unchanged.');});
  const saveDraft=async()=>{if(record&&JSON.stringify(record.draft)===JSON.stringify(draft))return record;const r=record?await api.patch(root+'/tickets/'+record.id,{revision:record.revision,data:draft}):await api.post(root+'/tickets',{sourceBookingId:source,data:draft});setRecord(r.data.data);setDraft(r.data.data.draft);await loadHistory();return r.data.data;};
@@ -157,7 +191,7 @@ export default function IndependentTicketPage(){
  const processQueued=id=>run(async()=>{setNotice('Checking and processing queued delivery…');await processDelivery(id,record.id);});
  const recoverVersion=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id);if(r.data.data.ticket_id!==record.id)throw Error('Delivery does not belong to this ticket.');resetRecipients();resetLayout();setDraft({...r.data.data.snapshot,verified:false});setConfirm(false);setPreview(null);setNotice('Historical snapshot restored to the editor. Save to create a new draft revision.');});
  const download=delivery=>run(async()=>{const r=await api.get(root+'/deliveries/'+delivery.id+'/pdf',{responseType:'blob'});const url=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=url;a.download=(delivery.ticket_reference||record?.reference||'FareTransit-ticket')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- return <main className="it-page"><header ref={editorHeading}><div><p>FareTransit / Customer Service</p><h1>{historyOpen?'Ticket History':'E-Ticket Generator'}</h1><p>{historyOpen?'Search saved tickets and review email delivery activity.':'Create an independent agency itinerary or receipt from a genuine reservation.'}</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><div className="it-page-actions">{persistenceEnabled&&<button ref={historyButton} type="button" className={historyOpen?'it-primary':''} aria-pressed={historyOpen} aria-controls="it-history-view" disabled={busy} onClick={historyOpen?showEditor:showHistory}>{historyOpen?'← Back to ticket':'Ticket History'}</button>}<button type="button" onClick={clear} disabled={busy}>+ New ticket</button></div></header>
+ return <main className="it-page"><header ref={editorHeading}><div><p>FareTransit / Customer Service</p><h1 tabIndex={-1}>{historyOpen?'Ticket History':'E-Ticket Generator'}</h1><p>{historyOpen?'Search saved tickets and review email delivery activity.':'Create an independent agency itinerary or receipt from a genuine reservation.'}</p>{!persistenceEnabled&&<p role="status" className="it-notice">Review mode — use the editor and generate a draft preview. Nothing is saved or emailed yet. Keep this tab open while editing.</p>}</div><div className="it-page-actions">{persistenceEnabled&&<button ref={historyButton} type="button" className={historyOpen?'it-primary':''} aria-pressed={historyOpen} aria-controls="it-history-view" disabled={busy} onClick={historyOpen?showEditor:showHistory}>{historyOpen?'← Back to ticket':'Ticket History'}</button>}<button type="button" onClick={clear} disabled={busy}>+ New ticket</button></div></header>
  {error&&<p role="alert" className="it-error">{error}</p>}{notice&&<p role="status" className="it-notice">{notice}</p>}
  <div className="it-editor-view" hidden={historyOpen}>
  <section className="it-card"><h2>1. Select service</h2><div className="it-row">{[['flight','Flights'],['hotel','Hotels — Under process'],['car','Cars — Under process']].map(([v,l])=><button key={v} type="button" disabled={v!=='flight'||busy} className={service===v?'it-primary':''} onClick={()=>setService(v)}>{l}</button>)}</div>
@@ -166,7 +200,7 @@ export default function IndependentTicketPage(){
  {service==='flight'&&mode&&(mode==='manual'||source)&&<fieldset key={editorEpoch} disabled={busy} className="it-editor">
  <section className="it-card"><CompactSection title="3. Customer & document" initialOpen={!draft.customer.name||!draft.customer.email} summary={[draft.customer.name,draft.customer.email,draft.documentType==='ticket'?'Issued e-ticket receipt':'Flight itinerary'].filter(Boolean).join(' · ')}><div className="it-grid"><Field label="Customer name" value={draft.customer.name} onChange={v=>changeCustomer('name',v)}/><Field label="Primary recipient email" type="email" value={draft.customer.email} onChange={v=>changeCustomer('email',v)}/><Field label="Phone (optional)" value={draft.customer.phone} onChange={v=>changeCustomer('phone',v)}/><Choice label="Document type" value={draft.documentType} onChange={v=>patch('documentType',v)} options={ [['itinerary','Flight itinerary'],['ticket','Issued e-ticket receipt']]}/></div>
  {source&&<p>Saved passenger, recipient and flight facts must match the booking. {draft.reservationGroups?.length?'Edit the reservation PNRs and issued ticket numbers in the CRM booking, then fetch it again.':'You may enter missing airline PNRs and issued ticket numbers from verified supplier records.'} CRM payment and card authorization are not required to send an itinerary or issued-ticket receipt.</p>}</CompactSection></section>
- <section className="it-card"><CompactSection title="Passengers" initialOpen summary={draft.passengers.length+' passenger(s) · '+draft.passengers.filter(p=>p.name.trim()).length+' named'}><small className="it-seat-hint">Expand the optional seats row below each passenger to edit assignments. Changing passenger names or flight identity clears affected assignments for verification.</small>{draft.passengers.map((p,i)=><div className="it-record" key={i}><div className="it-row"><Field label="Passenger name" value={p.name} disabled={Boolean(draft.reservationGroups?.length)} onChange={v=>changeRow('passengers',i,'name',v)}/>{!draft.reservationGroups?.length&&<><div style={{flex:1,minWidth:180}}><Field label="Issued ticket number (13 digits, if applicable)" value={p.ticketNumber} onChange={v=>changeRow('passengers',i,'ticketNumber',v)}/><small role="status" style={{color:p.ticketNumber&& !/^\d{13}$/.test(p.ticketNumber.replace(/[- ]/g,''))?'#9b1826':undefined}}>{p.ticketNumber.replace(/\D/g,'').length} / 13 digits{p.ticketNumber&&!/^\d{13}$/.test(p.ticketNumber.replace(/[- ]/g,''))?' — check against original airline receipt':''}</small></div><button type="button" onClick={()=>removeRow('passengers',i)}>Remove</button></>}</div><PassengerSeatFields passenger={p} index={i} segments={draft.segments} onSeat={(index,key,seat)=>update(d=>setPassengerSeat(d,index,key,seat))}/></div>)}{!draft.reservationGroups?.length&&<button type="button" onClick={()=>patch('passengers',[...draft.passengers,{name:'',ticketNumber:''}])}>+ Add passenger</button>}</CompactSection></section>
+ <section className="it-card"><CompactSection title="Passengers" initialOpen summary={draft.passengers.length+' passenger(s) · '+draft.passengers.filter(p=>p.name.trim()).length+' named'}><small className="it-seat-hint">Expand the optional seats row below each passenger to edit assignments. Changing passenger names or flight identity clears affected assignments for verification.</small>{draft.passengers.map((p,i)=><div className="it-record" key={i}><div className="it-row"><Field label="Passenger name" value={p.name} disabled={Boolean(draft.reservationGroups?.length)} onChange={v=>changeRow('passengers',i,'name',v)}/>{!draft.reservationGroups?.length&&<><div style={{flex:1,minWidth:180}}><Field label="Issued ticket number (13 digits, if applicable)" value={p.ticketNumber} onChange={v=>changeRow('passengers',i,'ticketNumber',v)}/><small role="status" style={{color:p.ticketNumber&& !/^\d{13}$/.test(String(p.ticketNumber??'').replace(/[- ]/g,''))?'#9b1826':undefined}}>{String(p.ticketNumber??'').replace(/\D/g,'').length} / 13 digits{p.ticketNumber&&!/^\d{13}$/.test(String(p.ticketNumber??'').replace(/[- ]/g,''))?' — check against original airline receipt':''}</small></div><button type="button" onClick={()=>removeRow('passengers',i)}>Remove</button></>}</div><PassengerSeatFields passenger={p} index={i} segments={draft.segments} onSeat={(index,key,seat)=>update(d=>setPassengerSeat(d,index,key,seat))}/></div>)}{!draft.reservationGroups?.length&&<button type="button" onClick={()=>patch('passengers',[...draft.passengers,{name:'',ticketNumber:''}])}>+ Add passenger</button>}</CompactSection></section>
  {draft.reservationGroups?.length?<section className="it-card"><CompactSection title="Airline reservations" initialOpen summary={draft.reservationGroups.length+' reservations · imported from CRM'}>
  <p>Each confirmation and ticket number is linked to the applicable flights and passengers. To correct these values, save the reservation details in the CRM and fetch the booking again.</p>
  {draft.reservationGroups.map((g,i)=><div className="it-record" key={i}>

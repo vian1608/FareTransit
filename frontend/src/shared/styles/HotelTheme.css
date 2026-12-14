@@ -242,15 +242,7 @@
 /* ─────────────────────────────────────────────
    Shared footer while traveler remains in Hotels
    ───────────────────────────────────────────── */
-.footer.footer--hotels {
-  background: linear-gradient(145deg, #33434b 0%, var(--tfs-hotel-elegant-slate) 48%, #263c40 100%);
-  border-top-color: var(--tfs-hotel-coastal-teal);
-}
-
-.footer.footer--hotels .footer-section a:hover,
-.footer.footer--hotels .footer-section__toggle:hover {
-  color: var(--tfs-hotel-soft-sand);
-}
+/* Shared footer colors are defined in Footer.css. */
 
 /* ─────────────────────────────────────────────
    Hotel-linked secure payment / authorization
