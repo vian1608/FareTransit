@@ -172,7 +172,13 @@ function addEditorialStructuredData(html, page, canonicalUrl) {
 function verifyEditorialOutput(html, page, canonicalUrl) {
   const assert = require('node:assert/strict');
   assert.equal((html.match(/<link[^>]*rel=["']canonical["'][^>]*>/gi) || []).length, 1, page.path + ': canonical count');
-  assert.ok(html.includes('href="' + canonicalUrl + '"'), page.path + ': canonical URL');
+  const canonical = html.match(/<link[^>]*rel=["']canonical["'][^>]*>/i)?.[0] || '';
+  assert.ok(canonical.includes('href="' + canonicalUrl + '"') && canonical.includes('data-rh="true"'), page.path + ': canonical URL or ownership');
+  for (const name of ['robots', 'googlebot']) {
+    const tags = [...html.matchAll(new RegExp('<meta[^>]*name=["\\\']' + name + '["\\\'][^>]*>', 'gi'))].map(match => match[0]);
+    assert.equal(tags.length, 1, page.path + ': ' + name + ' count');
+    assert.ok(tags[0].includes('content="index, follow,') && tags[0].includes('data-rh="true"'), page.path + ': ' + name + ' directives or ownership');
+  }
   assert.ok(html.includes('<h1>' + escapeHtml(page.h1) + '</h1>'), page.path + ': missing heading');
   assert.ok(html.includes('data-seo-editorial-prerender="true"'), page.path + ': missing prerender');
   const schemas = [...html.matchAll(/<script[^>]*data-seo-editorial-schema="true"[^>]*>([\s\S]*?)<\/script>/g)]
@@ -208,6 +214,15 @@ function renderPage(template, page) {
   html = setCanonical(html, canonicalUrl);
   html = setRootShell(html, page);
   if (page.editorial) {
+    // CRA's template is not server-rendered by Helmet. Mark the route-specific
+    // tags as managed so navigation to another route cannot keep stale canonicals
+    // or duplicate index/noindex directives.
+    html = html.replace(/<meta\b[^>]*>/gi, tag => {
+      if (!/(?:name=["'](?:description|robots|googlebot|twitter:title|twitter:description)["']|property=["']og:(?:title|description|url)["'])/i.test(tag)) return tag;
+      return /\bdata-rh=/.test(tag) ? tag : tag.replace(/<meta/i, '<meta data-rh="true"');
+    });
+    html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, tag =>
+      /\bdata-rh=/.test(tag) ? tag : tag.replace(/<link/i, '<link data-rh="true"'));
     html = addEditorialStructuredData(html, page, canonicalUrl);
     verifyEditorialOutput(html, page, canonicalUrl);
   }
