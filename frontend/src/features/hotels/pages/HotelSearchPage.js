@@ -249,9 +249,16 @@ export default function HotelSearchPage() {
     {!hasSearch && <section className="ft-guide-section" aria-labelledby="hotel-guides-title"><div className="container">
       <p className="ft-guide-kicker">Plan your stay</p><h2 id="hotel-guides-title">Explore popular hotel destinations</h2>
       <div className="ft-guide-grid">{Object.values(hotelDestinations).map(destination => <Link className="ft-guide-card" key={destination.slug} to={`/hotels/${destination.slug}`}>
-        <div className="ft-guide-image"><TravelImage src={travelImages.hotels.card} fallback={travelImages.hotels.fallback} /></div>
+        <div className="ft-guide-image"><TravelImage src={destination.photo.src} alt={destination.photo.alt} referrerPolicy="no-referrer" /></div>
         <div className="ft-guide-body"><h3>{destination.city}</h3><p>Explore hotel areas and stay planning tips.</p><span>View destination guide →</span></div>
       </Link>)}</div>
+      <p className="hotel-destination-photo-credits">
+        Photo credits: {Object.values(hotelDestinations).map((destination, index) => <React.Fragment key={destination.slug}>
+          {index > 0 && ' · '}
+          <a href={destination.photo.source} target="_blank" rel="noopener noreferrer">{destination.city}: {destination.photo.author}</a>
+          {' ('}<a href={destination.photo.licenseUrl} target="_blank" rel="noopener noreferrer">{destination.photo.license}</a>{')'}
+        </React.Fragment>)}. Photos resized and cropped for display.
+      </p>
     </div></section>}
     <SeamlessAdvisorySection variant="flight"/>
     {selected && <BookingRequestModal property={selected} search={searchFromUrl} onClose={()=>setSelected(null)} onCreated={onCreated}/>} 

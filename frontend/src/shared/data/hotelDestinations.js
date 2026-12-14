@@ -2,6 +2,14 @@ export const hotelDestinations = {
   miami: {
     slug: 'miami',
     city: 'Miami',
+    photo: {
+      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Miami_-_Skyline_from_Harbor.jpg/1280px-Miami_-_Skyline_from_Harbor.jpg",
+      alt: "Downtown Miami skyline across the blue waters of Biscayne Bay",
+      source: "https://commons.wikimedia.org/wiki/File:Miami_-_Skyline_from_Harbor.jpg",
+      author: "P. Hughes",
+      license: "CC BY-SA 4.0",
+      licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+    },
     title: 'Hotels in Miami | Stay Planning & Reservation Help | FareTransit',
     pageName: 'Hotels in Miami',
     description: 'Compare Miami hotel areas, stay types and practical booking considerations, then search live hotel options and request reservation assistance from FareTransit.',
@@ -22,6 +30,14 @@ export const hotelDestinations = {
   'new-york': {
     slug: 'new-york',
     city: 'New York City',
+    photo: {
+      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Skyline_of_Manhattan.jpg/1280px-Skyline_of_Manhattan.jpg",
+      alt: "Manhattan skyline and Empire State Building at sunset",
+      source: "https://commons.wikimedia.org/wiki/File:Skyline_of_Manhattan.jpg",
+      author: "Michael Discenza",
+      license: "CC0 1.0",
+      licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    },
     title: 'Hotels in New York City | Stay Planning & Reservation Help | FareTransit',
     pageName: 'Hotels in New York City',
     description: 'Compare New York City hotel areas and practical stay considerations, then search live hotel options and request reservation assistance from FareTransit.',
@@ -42,6 +58,14 @@ export const hotelDestinations = {
   'las-vegas': {
     slug: 'las-vegas',
     city: 'Las Vegas',
+    photo: {
+      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Vegas_Strip_viewed_from_the_STRAT.jpg/1280px-Vegas_Strip_viewed_from_the_STRAT.jpg",
+      alt: "Illuminated Las Vegas Strip and resort towers at night",
+      source: "https://commons.wikimedia.org/wiki/File:Vegas_Strip_viewed_from_the_STRAT.jpg",
+      author: "Julian Lupyan",
+      license: "CC0 1.0",
+      licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    },
     title: 'Hotels in Las Vegas | Stay Planning & Reservation Help | FareTransit',
     pageName: 'Hotels in Las Vegas',
     description: 'Compare Las Vegas hotel areas, resort-style stays and booking considerations, then search live hotel options and request reservation assistance from FareTransit.',
@@ -60,6 +84,14 @@ export const hotelDestinations = {
   orlando: {
     slug: 'orlando',
     city: 'Orlando',
+    photo: {
+      src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Lake_Eola_and_Orlando_skyline.jpg/1280px-Lake_Eola_and_Orlando_skyline.jpg",
+      alt: "Lake Eola fountain and downtown Orlando skyline on a sunny day",
+      source: "https://commons.wikimedia.org/wiki/File:Lake_Eola_and_Orlando_skyline.jpg",
+      author: "Michael Rivera",
+      license: "CC BY-SA 4.0",
+      licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+    },
     title: 'Hotels in Orlando | Family Stay Planning & Reservation Help | FareTransit',
     pageName: 'Hotels in Orlando',
     description: 'Compare Orlando hotel areas for theme-park, family and airport stays, then search live hotel options and request reservation assistance from FareTransit.',
