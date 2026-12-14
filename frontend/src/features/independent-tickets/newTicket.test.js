@@ -9,8 +9,8 @@ jest.mock('../../shared/api/api',()=>({__esModule:true,default:{get:jest.fn(),po
 jest.mock('../../shared/components/AirlineLogo',()=>()=>null);
 jest.mock('./TicketHistory',()=>({__esModule:true,default:()=>null,TicketActivity:()=>null,RecentTickets:({onViewAll})=><section data-testid="recent-tickets"><button onClick={onViewAll}>View all tickets</button></section>}));
 let host,root;
-beforeEach(()=>{global.IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);act(()=>root.render(<MemoryRouter><IndependentTicketPage/></MemoryRouter>));});
-afterEach(()=>{act(()=>root.unmount());host.remove();delete global.IS_REACT_ACT_ENVIRONMENT;});
+beforeEach(()=>{jest.spyOn(window,'confirm').mockReturnValue(true);global.IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);act(()=>root.render(<MemoryRouter><IndependentTicketPage/></MemoryRouter>));});
+afterEach(()=>{window.confirm.mockRestore();act(()=>root.unmount());host.remove();delete global.IS_REACT_ACT_ENVIRONMENT;});
 const button=label=>Array.from(host.querySelectorAll('button')).find(b=>b.textContent.trim()===label);
 const click=label=>act(()=>button(label).click());
 test('New ticket immediately opens a blank flight manual editor and leaves booking import available',()=>{
@@ -37,6 +37,20 @@ test('New ticket resets unsaved fields and closes GDS import',()=>{
  expect(host.querySelector('.it-modal')).not.toBeNull();
  click('+ New ticket');
  expect(host.querySelector('.it-modal')).toBeNull();
+ expect(host.querySelector('.it-editor input:not([type=checkbox])').value).toBe('');
+});
+
+test('Canceling New ticket preserves an unsaved draft; confirming resets it',()=>{
+ click('+ New ticket');
+ expect(window.confirm).not.toHaveBeenCalled();
+ const input=host.querySelector('.it-editor input:not([type=checkbox])');
+ act(()=>{input.value='Unsaved entry';Simulate.change(input);});
+ window.confirm.mockReturnValueOnce(false);
+ click('+ New ticket');
+ expect(window.confirm).toHaveBeenCalledTimes(1);
+ expect(input.value).toBe('Unsaved entry');
+ click('+ New ticket');
+ expect(window.confirm).toHaveBeenCalledTimes(2);
  expect(host.querySelector('.it-editor input:not([type=checkbox])').value).toBe('');
 });
 
