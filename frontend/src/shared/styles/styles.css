@@ -1879,61 +1879,7 @@ body {
     opacity: 0.9;
 }
 
-/* Footer */
-.footer {
-    background: #1e293b;
-    color: white;
-    padding: 3rem 0 1rem;
-}
-
-.footer-content {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 2rem;
-    margin-bottom: 2rem;
-}
-
-.footer-section h3,
-.footer-section h4 {
-    margin-bottom: 1rem;
-    color: #f1f5f9;
-}
-
-.footer-section p {
-    color: #94a3b8;
-    line-height: 1.6;
-}
-
-.footer-section ul {
-    list-style: none;
-}
-
-.footer-section ul li {
-    margin-bottom: 0.5rem;
-}
-
-.footer-section ul li a {
-    color: #94a3b8;
-    text-decoration: none;
-    transition: color 0.3s ease;
-}
-
-.footer-section ul li a:hover {
-    color: #f1f5f9;
-}
-
-.footer-section ul li i {
-    margin-right: 0.5rem;
-    color: #667eea;
-}
-
-.footer-bottom {
-    border-top: 1px solid #334155;
-    padding-top: 1rem;
-    text-align: center;
-    color: #94a3b8;
-}
-
+/* Shared footer styles live in Footer.css. */
 /* Mobile-First Responsive Design */
 
 /* Large Mobile Devices (480px - 768px) */
@@ -2207,20 +2153,8 @@ body {
         font-size: 2.5rem;
     }
 
-    /* Footer Mobile */
-    .footer {
-        padding: 2rem 0 1rem;
-    }
+/* Shared footer styles live in Footer.css. */
 
-    .footer-content {
-        grid-template-columns: 1fr;
-        gap: 1.5rem;
-        text-align: center;
-    }
-
-    .footer-section {
-        margin-bottom: 1rem;
-    }
 }
 
 /* Small Mobile Devices (320px - 480px) */
@@ -2387,25 +2321,8 @@ body {
         font-size: 0.85rem;
     }
 
-    /* Footer Small Mobile */
-    .footer {
-        padding: 1.5rem 0 1rem;
-    }
+/* Shared footer styles live in Footer.css. */
 
-    .footer-section h3,
-    .footer-section h4 {
-        font-size: 1rem;
-        margin-bottom: 0.75rem;
-    }
-
-    .footer-section p,
-    .footer-section ul li {
-        font-size: 0.85rem;
-    }
-
-    .footer-bottom {
-        font-size: 0.8rem;
-    }
 }
 
 /* Extra Small Devices (320px and below) */
