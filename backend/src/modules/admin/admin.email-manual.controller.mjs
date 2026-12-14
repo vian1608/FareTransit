@@ -1,3 +1,4 @@
+import {readManualAuthorization} from '../authorizations/manual-authorization-link.mjs';
 import {sharedFinalTicketEnabled,sharedFinalTicketConflict} from '../independent-tickets/ticket.linked-authorization.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -56,16 +57,21 @@ export const adminEmailManualController = {
         });
       }
 
+      let verified=null;
+      if(requestedType==='authorization'){
+        verified=await readManualAuthorization(booking.id,req.body?.authorizationToken,{allowAccepted:true});
+        if(!verified||String(req.body?.recipient||'').trim().toLowerCase()!==verified.recipient)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Prepare the current authorization email and confirm its original recipient.'}});
+      }
       const timestamp = new Date().toISOString();
       const recipient = String(
-        req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
+        verified?.recipient || req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
       ).trim().toLowerCase() || null;
       const adminIdentity = req.user?.email || req.staff?.email || 'admin';
 
-      await bookingRepository.updateBookingStatus(
-        booking.id,
-        config.bookingFields(timestamp, recipient)
-      );
+      if(verified){
+        const {data,error}=await supabase.from('bookings').update(config.bookingFields(timestamp,recipient)).eq('id',booking.id).eq('booking_revision',verified.revision).eq('authorization_token',req.body.authorizationToken).eq('authorization_status',verified.bookingAuthorizationStatus).is('deleted_at',null).select('id').maybeSingle();
+        if(error||!data)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Booking authorization changed. Review before marking sent.'}});
+      }else await bookingRepository.updateBookingStatus(booking.id,config.bookingFields(timestamp, recipient));
 
       const { error: deliveryError } = await supabase.from('email_deliveries').insert({
         booking_id: booking.id,

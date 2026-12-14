@@ -9,7 +9,6 @@ import Handlebars from 'handlebars';
 import env from '../../config/env.mjs';
 import { resolvePrimaryPassengerName } from '../bookings/primary-passenger.mjs';
 import { buildCanonicalItinerary } from '../../shared/utils/airline-lookup.mjs';
-import passengerAuthorizationService from '../authorizations/passenger-authorization.service.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
 import { renderEmailItineraryHtml, renderEmailItineraryText } from './email-itinerary-renderer.mjs';
 
@@ -165,7 +164,7 @@ www.faretransit.com
       return { success: false, missingFields: ['Booking record'] };
     }
 
-    const customerEmail = booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
+    const customerEmail = authContext.snapshot?.passenger?.email || booking.email || booking.contacts?.[0]?.email || booking.travellers?.[0]?.email || '';
     if (!customerEmail || !customerEmail.includes('@')) {
       missingFields.push('Valid Customer Email');
     }
@@ -186,10 +185,10 @@ www.faretransit.com
     }
 
     const confirmationCode = booking.confirmation_code || booking.confirmationCode || 'TFS-PENDING';
-    const passengerName = resolvePrimaryPassengerName(booking);
+    const passengerName = authContext.snapshot?.passenger?.name || resolvePrimaryPassengerName(booking);
     const passengerFirstName = passengerName.split(' ')[0] || 'Passenger';
-    const currency = (booking.currency || 'USD').toUpperCase();
-    const authorizedAmount = parseFloat(booking.authorized_amount || booking.customer_price || booking.total_amount || 0).toFixed(2);
+    const currency = (authContext.snapshot?.paymentAuthorization?.currency || booking.currency || 'USD').toUpperCase();
+    const authorizedAmount = parseFloat(authContext.snapshot?.paymentAuthorization?.authorizedAmount ?? (booking.authorized_amount || booking.customer_price || booking.total_amount || 0)).toFixed(2);
 
     // Previewing an authorization email must be read-only. Creating a real
     // passenger authorization token writes several DB records and can make the
@@ -203,29 +202,11 @@ www.faretransit.com
       splits = [{ merchant_name: 'FareTransit', amount: authorizedAmount, currency }];
     }
 
-    let manifestSource = authContext.snapshot?.passenger?.travellers || booking;
-    let token = authContext.token || booking.authorization_token || booking.authorizationToken || null;
-    let expiresAt = authContext.expiresAt || booking.authorization_expires_at || booking.authorizationExpiresAt || null;
-    if (token && expiresAt) {
-      const expiryMs = new Date(expiresAt).getTime();
-      if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
-        token = null;
-        expiresAt = null;
-      }
-    }
-    if (!token && booking.id && !previewOnly) {
-      const authResult = await passengerAuthorizationService.createAuthorizationToken(booking).catch(() => null);
-      if (authResult?.token) {
-        token = authResult.token;
-        manifestSource = authResult.snapshot?.passenger?.travellers || authResult.request_snapshot?.passenger?.travellers || manifestSource;
-        expiresAt = authResult.expiresAt || authResult.expires_at || new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-      }
-    }
-    const authUrl = token
-      ? `https://www.faretransit.com/authorize/${token}`
-      : (previewOnly
-          ? 'https://www.faretransit.com/authorize/SECURE-LINK-GENERATED-ON-SEND'
-          : 'https://www.faretransit.com/authorize/pending');
+    const manifestSource=authContext.snapshot?.passenger?.travellers || booking;
+    const token=previewOnly?null:authContext.token;
+    const expiresAt=previewOnly?null:authContext.expiresAt;
+    if(!previewOnly&&(!/^fta_[A-Za-z0-9_-]{32}$/.test(token||'')||!(new Date(expiresAt).getTime()>Date.now())||!authContext.snapshot?.paymentAuthorization?.splits?.length))throw Error('AUTHORIZATION_LINK_REQUIRED');
+    const authUrl=token?`https://www.faretransit.com/authorize/${token}`:'';
     const splitsHtml = `
       <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin: 16px 0;">
         <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #8b1236; letter-spacing: 0.8px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
@@ -284,15 +265,16 @@ www.faretransit.com
           <p>Please review and authorize your flight reservation for total amount <strong>$${authorizedAmount} ${currency}</strong>.</p>
           ${splitsHtml}
           <div style="text-align: center; margin: 24px 0;">
-            <a href="${authUrl}" style="background-color: #8b1236; color: #ffffff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px; display: inline-block;">Authorize Booking Now</a>
+            ${authUrl ? `<a href="${authUrl}" style="background-color: #8b1236; color: #ffffff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px; display: inline-block;">Authorize Booking Now</a>` : '<strong>Preview only — generate a secure link before sending.</strong>'}
           </div>
-          <p style="font-size: 12px; color: #64748b;">Or copy this URL: ${authUrl}</p>
+          ${authUrl ? `<p style="font-size: 12px; color: #64748b;">Or copy this URL: ${authUrl}</p>` : ''}
           <hr />
           <p style="font-size: 12px; color: #64748b;">FareTransit Support: support@faretransit.com | ${env.supportPhoneDisplay}</p>
         </div>
       `;
     }
 
+    if(previewOnly)html='<p style="color:#8b1236;font-weight:bold">PREVIEW ONLY — not ready to send.</p>'+html.replace(/href\s*=\s*(["'])\1/gi,'');
     html = appendPassengerManifest(html, manifestSource);
     const subject = `Action Required — Authorize Booking ${confirmationCode}`;
     const text = `
@@ -307,10 +289,7 @@ Total Authorized Amount: ${authorizedAmount} ${currency}
 
 ${renderPassengerManifestText(manifestSource)}
 
-Secure Authorization URL:
-${authUrl}
-
-This authorization link expires in 24 hours.
+${authUrl ? `Secure Authorization URL:\n${authUrl}\n\nExpires: ${expiresAt}` : 'PREVIEW ONLY — generate a secure authorization link before sending.'}
 
 Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.com
     `.trim();
@@ -323,7 +302,7 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       html,
       text,
       missingFields,
-      authorizationExpiresAt: token ? (expiresAt || new Date(Date.now() + 24 * 3600 * 1000).toISOString()) : null,
+      authorizationExpiresAt: token ? expiresAt : null,
       authorizationUrl: token ? authUrl : null,
       previewOnly
     };
