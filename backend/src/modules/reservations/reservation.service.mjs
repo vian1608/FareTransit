@@ -343,8 +343,8 @@ export async function createCarReservation(payload = {}, actorId = null) {
   throwDb(billingError, 'Unable to create billing details');
 
   if (internal.supplierCost != null || internal.sellingPrice != null || internal.adminNotes) {
-    const supplierCost = internal.supplierCost == null ? null : money(internal.supplierCost);
-    const sellingPrice = internal.sellingPrice == null ? money(draftPayment.totalAmount) : money(internal.sellingPrice);
+    const supplierCost = internal.supplierCost == null || internal.supplierCost === '' ? null : money(internal.supplierCost);
+    const sellingPrice = internal.sellingPrice == null || internal.sellingPrice === '' ? money(draftPayment.totalAmount) : money(internal.sellingPrice);
     const { error: internalError } = await supabase.from('reservation_internal_financials').insert({
       reservation_id: reservation.id,
       supplier_cost: supplierCost,
@@ -444,7 +444,7 @@ export async function updateCarReservation(reference, payload = {}, actorId = nu
   if (payload.internalFinancials) {
     const internal = payload.internalFinancials;
     const supplierCost = internal.supplierCost == null || internal.supplierCost === '' ? null : money(internal.supplierCost);
-    const sellingPrice = internal.sellingPrice == null || internal.sellingPrice === '' ? money(payment.totalAmount || reservation.total_amount) : money(internal.sellingPrice);
+    const sellingPrice = internal.sellingPrice == null || internal.sellingPrice === '' ? money(payment.totalAmount ?? reservation.total_amount) : money(internal.sellingPrice);
     const row = {
       reservation_id: reservation.id,
       supplier_cost: supplierCost,
