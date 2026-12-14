@@ -50,6 +50,17 @@ function normalizeAttachments(attachments = []) {
   }));
 }
 
+// A provider receipt is acceptance, not evidence of inbox delivery.
+export function requireEmailAcceptance(id, { accepted = true } = {}) {
+  if (typeof id !== 'string' || !id.trim() || !accepted) {
+    const error = new Error('Email provider did not confirm acceptance. Verify delivery before retrying.');
+    error.code = 'EMAIL_ACCEPTANCE_UNCONFIRMED';
+    error.statusCode = 502;
+    throw error;
+  }
+  return id;
+}
+
 async function sendViaSmtp({ recipient, subject, html, attachments = [] }) {
   const transporter = nodemailer.createTransport({
     host: process.env.EMAIL_HOST || 'smtp.gmail.com',
@@ -64,7 +75,7 @@ async function sendViaSmtp({ recipient, subject, html, attachments = [] }) {
     html,
     attachments: normalizeAttachments(attachments)
   });
-  return { id: info.messageId, provider: 'smtp' };
+  return { id: requireEmailAcceptance(info.messageId, { accepted: Array.isArray(info.accepted) && info.accepted.length > 0 && !(info.rejected?.length) }), provider: 'smtp' };
 }
 
 export async function sendCustomerHtmlEmail({ recipient, subject, html, attachments = [] }) {
@@ -82,7 +93,7 @@ export async function sendCustomerHtmlEmail({ recipient, subject, html, attachme
         attachments: normalizedAttachments.map(item => ({ filename: item.filename, content: item.content.toString('base64') }))
       } : {})
     });
-    if (!error) return { ...(data || {}), provider: 'resend', from, to: recipient, subject };
+    if (!error) return { ...data, id: requireEmailAcceptance(data?.id), provider: 'resend', from, to: recipient, subject };
     if (!smtpConfigured()) throw new Error(error.message || 'Unable to send customer email.');
   }
 
