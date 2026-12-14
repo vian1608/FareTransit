@@ -3,7 +3,7 @@ import React from 'react';
 import {MemoryRouter} from 'react-router-dom';
 import {createRoot} from 'react-dom/client';
 import {act,Simulate} from 'react-dom/test-utils';
-import IndependentTicketPage from './IndependentTicketPage';
+import IndependentTicketPage,{parseJourney} from './IndependentTicketPage';
 import {HistoryPagination,lastOffset} from './HistoryPagination';
 jest.mock('../../shared/api/api',()=>({__esModule:true,default:{get:jest.fn(),post:jest.fn(),patch:jest.fn()},getApiErrorMessage:()=>''}));
 jest.mock('../../shared/components/AirlineLogo',()=>()=>null);
@@ -185,4 +185,15 @@ test('recent tickets fetch the first history page and display at most five rows'
  expect(api.get).toHaveBeenCalledWith('/admin/independent-tickets/v1/bookings/booking-example');
  expect(host.textContent).toContain('Booking imported for review');
  expect(api.post).not.toHaveBeenCalled();
+});
+
+test('GDS arrival dates require explicit supplier evidence and conflicting dates are rejected',()=>{
+ const base='01 UA 556 Y 31DEC EWRLHR 2200 ';
+ expect(parseJourney(base+'1000 NN1',2026,'outbound')[0].arrivalDate).toBe('');
+ expect(parseJourney(base+'1000 NN1 ARR=2027-01-01',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(parseJourney(base+'1000+1 NN1',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(parseJourney(base+'1000+1 NN1 ARR=2027-01-01',2026,'outbound')[0].arrivalDate).toBe('2027-01-01');
+ expect(()=>parseJourney(base+'1000+1 NN1 ARR=2026-12-31',2026,'outbound')).toThrow(/conflicting explicit arrival dates/);
+ expect(()=>parseJourney(base+'1000 NN1 ARR=2027-02-30',2026,'outbound')).toThrow(/invalid ARR arrival date/);
+ expect(parseJourney('01 UA 556 Y 01JAN NRTSFO 1900 1100 NN1 ARR=2026-12-31',2027,'outbound')[0].arrivalDate).toBe('2026-12-31');
 });
