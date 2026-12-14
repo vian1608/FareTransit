@@ -550,3 +550,5 @@
     font-size: 0.88rem;
   }
 }
+
+.amtrak-page{background:var(--ft-bg,#f3f4f6);color:var(--ft-ink,#111418)}.amtrak-page :is(.amtrak-inquiry-card,.amtrak-card,.amtrak-disclaimer,.inquiry-left-panel){background:var(--ft-surface-1,#fff);border-color:var(--ft-border-strong,#cfd4dc);color:var(--ft-ink,#111418);box-shadow:var(--ft-shadow,none)}.amtrak-page :is(.amtrak-sms-box,.amtrak-section--muted){background:var(--ft-surface-3,#eff1f4);border-color:var(--ft-border,#e2e5ea)}.amtrak-page :is(.inquiry-left-title,.inquiry-form-title,.benefits-list-title,.amtrak-section__title,.amtrak-card h3,.amtrak-form__group label){color:var(--ft-ink,#111418)}.amtrak-page :is(.inquiry-left-lead,.amtrak-inquiry__intro,.benefits-list-items li,.amtrak-sms-inner label,.amtrak-card p,.amtrak-steps,.amtrak-disclaimer){color:var(--ft-ink-2,#464d5a)}

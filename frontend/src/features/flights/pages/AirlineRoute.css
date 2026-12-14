@@ -349,3 +349,6 @@
   max-width: 42rem;
   margin: 0 auto;
 }
+
+/* Keep airline logo plates neutral for supplied artwork. */
+.airline-route-page{padding-top:0;background:var(--ft-bg,#f3f4f6);color:var(--ft-ink,#111418)}.airline-route-page .airline-container{padding:clamp(1rem,3vw,2rem) 1rem}.airline-route-page :is(.airline-card,.route-card,.faq-container){background:var(--ft-surface-1,#fff);border-color:var(--ft-border-strong,#cfd4dc);color:var(--ft-ink,#111418);box-shadow:var(--ft-shadow,none)}.airline-route-page :is(h1,h2,h3,h4,label){color:var(--ft-ink,#111418)}.airline-route-page :is(.hero-titles p,.route-card p,.form-subtitle,.faq-item p,.call-disclaimer,.airline-footer-disclaimer p){color:var(--ft-ink-2,#464d5a)}.airline-route-page :is(.call-btn,.submit-btn){background:var(--ft-cta,#2563eb);color:var(--ft-accent-ink,#fff)}.airline-route-page :is(.call-btn,.submit-btn):hover:not(:disabled){filter:brightness(1.08);background:var(--ft-cta,#2563eb);color:var(--ft-accent-ink,#fff)}
