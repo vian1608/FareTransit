@@ -5,6 +5,17 @@ const H=3600000,D=24*H;
 const str=v=>String(v??'').trim();
 const upper=v=>str(v).toUpperCase();
 export const isCurrentBookingSource=row=>Boolean(row?.id&&!row.deleted_at&&!['CANCELLED','CANCELED','REFUNDED','VOID','VOIDED'].includes(upper(row.status)));
+// A current source is not necessarily eligible to receive customer email.
+export function isTicketedReminderEligible(j,booking,config,recipient,trigger,now=Date.now()){
+ if(!j||j.source_type!=='booking'||upper(j.source_status)!=='TICKETED'||j.status!=='active'||j.excluded||j.opted_out||j.cancelled_by_admin)return false;
+ if(!isCurrentBookingSource(booking)||booking.id!==j.source_id||upper(booking.status)!=='TICKETED')return false;
+ if(!config||config.dry_run!==false||config.allow_booking!==true)return false;
+ if(trigger!=='manual'&&trigger!=='automatic')return false;
+ if(trigger==='automatic'&&config.enabled!==true)return false;
+ if(!validEmail(recipient)||str(recipient).toLowerCase()!==str(j.customer_email).toLowerCase()||str(recipient).toLowerCase()!==str(booking.email).toLowerCase())return false;
+ const depart=Date.parse(j.departure_at);
+ return Number.isFinite(depart)&&depart>now+(trigger==='automatic'?2*H:0);
+}
 const iso=n=>Number.isFinite(n)?new Date(n).toISOString():null;
 const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 export const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(v))&&str(v).length<=254;
@@ -79,6 +90,7 @@ export function planMilestones(j,settings={},now=Date.now(),restoredAt=null,hist
   if(j.excluded){state='excluded';reason='Excluded by administrator';}
   else if(STAGES.indexOf(stage)<=latestStage){state='skipped';reason='Earlier or repeated milestone superseded by delivery history';}
   else if(!stages.includes(stage)){state='skipped';reason='Milestone disabled';}
+  else if(j.source_type!=='booking'||upper(j.source_status)!=='TICKETED'){state='skipped';reason='Only ticketed CRM bookings receive reminders';}
   else if(j.status!=='active'){state='skipped';reason=j.issue||('Journey '+j.status);}
   else if(due===null||!Number.isFinite(due)||!Number.isFinite(dep)){state='skipped';reason='Departure time unavailable';}
   else if(dep-now<=2*H){state='skipped';reason='Departure cutoff reached';}
