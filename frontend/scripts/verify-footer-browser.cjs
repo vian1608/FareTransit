@@ -25,6 +25,19 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(500).end(); }
 });
 
+// Keep locator identity stable while aria-expanded changes during keyboard activation.
+async function setDisclosures(footer, expanded, exceptName) {
+  const names = ['Popular Travel','Explore','Travel Help','Legal','Contact Us'];
+  for (const name of names) {
+    if (name === exceptName) continue;
+    const toggle = footer.getByRole('button', {name, exact:true});
+    if (await toggle.getAttribute('aria-expanded') !== String(expanded)) {
+      await toggle.press('Enter', {timeout:5000});
+      assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded), name + ' disclosure state');
+    }
+  }
+}
+
 async function auditFooter(page, footer, label) {
   await footer.scrollIntoViewIfNeeded();
   if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({path:axePath});
@@ -62,7 +75,7 @@ async function run() {
           try {
           await page.setViewportSize({width,height:900});
           // Start each mobile assertion with closed panels, even after an earlier failure.
-          for (const toggle of await footer.locator('button[aria-expanded="true"]:visible').all()) await toggle.click();
+          if (width <= 640) await setDisclosures(footer, false);
 
           const popular = footer.getByRole('heading', {name:'Popular Travel',exact:true});
           assert.equal(await popular.count(),1, route + ' popular heading');
@@ -93,13 +106,9 @@ async function run() {
             assert.notEqual(await mail.evaluate(e=>getComputedStyle(e).outlineStyle),'none');
             if (width === 375) {
               // Audit every link and heading, not only the contact panel.
-              for (const toggle of await footer.locator('button[aria-expanded="false"]:visible').all()) await toggle.click();
+              await setDisclosures(footer, true);
               try { await auditFooter(page, footer, label); }
-              finally {
-                for (const toggle of await footer.locator('button[aria-expanded="true"]:visible').all()) {
-                  if (await toggle.textContent() !== await button.textContent()) await toggle.click();
-                }
-              }
+              finally { await setDisclosures(footer, false, 'Contact Us'); }
             }
             await button.focus(); await page.keyboard.press('Space');
             await panel.waitFor({state:'hidden'});
