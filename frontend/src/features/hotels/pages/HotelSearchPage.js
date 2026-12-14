@@ -260,7 +260,7 @@ export default function HotelSearchPage() {
         </React.Fragment>)}. Photos resized and cropped for display.
       </p>
     </div></section>}
-    <SeamlessAdvisorySection variant="flight"/>
+    <SeamlessAdvisorySection variant="hotel"/>
     {selected && <BookingRequestModal property={selected} search={searchFromUrl} onClose={()=>setSelected(null)} onCreated={onCreated}/>} 
   </div>;
 }

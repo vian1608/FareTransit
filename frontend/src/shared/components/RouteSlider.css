@@ -207,3 +207,23 @@ html[data-ft-theme="light"] .route-slider {--ft-scroll-thumb: #b8c0cc;}
 @media (forced-colors: active) {
   html[data-ft-theme] .route-slider {--ft-scroll-thumb: ButtonText;}
 }
+
+
+/* Flights: hide only the scrollbar chrome, preserving swipe, arrows,
+   keyboard navigation, scroll snapping and automatic carousel movement. */
+.flights-page .route-slider-section .route-slider {
+  scrollbar-width: none;
+}
+.flights-page .route-slider-section .route-slider::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+@layer ft-route-scrollbar {
+  html[data-ft-theme] .flights-page .route-slider-section .route-slider {
+    scrollbar-width: none !important;
+  }
+  html[data-ft-theme] .flights-page .route-slider-section .route-slider::-webkit-scrollbar {
+    display: none !important;
+    height: 0 !important;
+  }
+}
