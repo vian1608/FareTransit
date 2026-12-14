@@ -49,6 +49,7 @@ export default function SupportCallCTA({
       className={`support-call-cta support-call-cta--${resolvedTheme} support-call-cta--${mode} ${compact ? 'support-call-cta--compact' : ''} ${className}`.trim()}
       onClick={handleClick}
       aria-label={`Call FareTransit at ${SUPPORT_PHONE_DISPLAY}. ${resolvedTitle}`}
+      data-support-call-component="true"
       data-support-call-inline={isInlineSupport ? 'true' : undefined}
       data-support-call-primary={isInlineSupport && primary ? 'true' : undefined}
     >

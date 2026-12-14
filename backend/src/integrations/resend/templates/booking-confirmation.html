@@ -15,7 +15,7 @@
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:640px;background:#ffffff;border-collapse:separate;border-spacing:0;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(79,16,43,.12);">
           <tr>
             <td align="center" style="background:#8b1236;padding:24px 18px;">
-              <div style="font-size:24px;line-height:28px;font-weight:900;color:#ffffff;letter-spacing:2px;">THE FINAL SEAT</div>
+              <div style="font-size:24px;line-height:28px;font-weight:900;color:#ffffff;letter-spacing:2px;">FareTransit</div>
               <div style="font-size:11px;line-height:15px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:#f8dfe8;margin-top:5px;">{{emailHeaderSubtitle}}</div>
             </td>
           </tr>
@@ -41,7 +41,7 @@
 
           <tr>
             <td style="padding:8px 30px 18px;">
-              <a href="https://www.faretransit.com/my-bookings?code={{confirmationCode}}" style="display:block;background:#9f1239;color:#fff;text-decoration:none;text-align:center;font-size:15px;font-weight:800;padding:14px 18px;border-radius:9px;">View My Booking</a>
+              <a href="{{#if bookingLookupUrl}}{{bookingLookupUrl}}{{else}}https://www.faretransit.com/my-bookings{{/if}}" style="display:block;background:#9f1239;color:#fff;text-decoration:none;text-align:center;font-size:15px;font-weight:800;padding:14px 18px;border-radius:9px;">View My Booking</a>
             </td>
           </tr>
 
@@ -94,7 +94,7 @@
           <tr>
             <td align="center" style="background:#0f2746;padding:22px 20px;color:#d9e3ef;font-size:12px;line-height:19px;">
               <strong style="color:#ffffff;">FareTransit LLC</strong><br>
-              support@faretransit.com &nbsp;·&nbsp; <a href="tel:+18887808855" style="color:#d9e3ef;text-decoration:none;">+1 (888) 780-8855</a><br>
+              support@faretransit.com &nbsp;·&nbsp; <a href="tel:+18009523332" style="color:#d9e3ef;text-decoration:none;">+1 (800) 952-3332</a><br>
               <a href="https://www.faretransit.com" style="color:#e2b84d;text-decoration:none;">www.faretransit.com</a>
             </td>
           </tr>

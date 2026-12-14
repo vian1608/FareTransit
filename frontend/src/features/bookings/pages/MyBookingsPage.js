@@ -16,8 +16,11 @@ function MyBookings() {
 
   const performSearch = useCallback(async (queryToSearch) => {
     const query = String(queryToSearch || '').trim();
+    if (/^FT[0-9]{6}$/i.test(query)) {
+      setBookings([]); setSearched(false); setError('For your privacy, use the secure View My Booking link in your confirmation email, or contact FareTransit support with your booking reference.'); return;
+    }
     if (!query) {
-      setError('Please enter a confirmation code or email address.');
+      setError('Please enter your confirmation code.');
       return;
     }
 
@@ -51,12 +54,24 @@ function MyBookings() {
     }
 
     const userStr = localStorage.getItem('user');
-    if (!userStr) return;
+    const token = localStorage.getItem('token');
+    if (!userStr || !token) return;
     try {
       const userObj = JSON.parse(userStr);
       if (userObj?.email) {
-        setSearchQuery(userObj.email);
-        performSearch(userObj.email);
+        setLoading(true);
+        setError('');
+        setSearched(true);
+        bookingAPI.getByUser(userObj.email)
+          .then((response) => {
+            if (response?.success) setBookings(Array.isArray(response.data) ? response.data : []);
+            else setBookings([]);
+          })
+          .catch(() => {
+            setBookings([]);
+            setError('Unable to load your saved bookings. You can still retrieve a reservation using its confirmation code.');
+          })
+          .finally(() => setLoading(false));
       }
     } catch {
       // Ignore stale local user data. Manual booking lookup remains available.
@@ -68,11 +83,18 @@ function MyBookings() {
     performSearch(searchQuery);
   };
 
+  const statusText = (status) => String(status || 'PENDING')
+    .toUpperCase()
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+
   const getBookingStatusBadge = (status) => {
     const value = String(status || 'PENDING').toUpperCase();
-    if (['DONE', 'CONFIRMED', 'TICKETED', 'COMPLETED'].includes(value)) return <span className="status-badge status-badge--done">Confirmed</span>;
-    if (['FAILED', 'CANCELLED'].includes(value)) return <span className="status-badge status-badge--failed">Cancelled</span>;
-    return <span className="status-badge status-badge--pending">Pending</span>;
+    const text = statusText(value);
+    if (['DONE', 'CONFIRMED', 'TICKETED', 'COMPLETED', 'BOOKED'].includes(value)) return <span className="status-badge status-badge--done">{text}</span>;
+    if (['FAILED', 'CANCELLED', 'CANCELED', 'DECLINED'].includes(value)) return <span className="status-badge status-badge--failed">{text}</span>;
+    return <span className="status-badge status-badge--pending">{text}</span>;
   };
 
   const getPaymentBadge = (status) => {
@@ -80,6 +102,24 @@ function MyBookings() {
     if (value === 'PAID') return <span className="status-badge status-badge--done" style={{ backgroundColor: '#d1fae5', color: '#065f46' }}><i className="fas fa-check-circle" /> Paid</span>;
     if (value === 'FAILED') return <span className="status-badge status-badge--failed" style={{ backgroundColor: '#fee2e2', color: '#991b1b' }}><i className="fas fa-exclamation-triangle" /> Payment Failed</span>;
     return <span className="status-badge status-badge--pending" style={{ backgroundColor: '#fef3c7', color: '#92400e' }}><i className="fas fa-clock" /> Payment Pending</span>;
+  };
+
+  const getAuthorizationBadge = (status) => {
+    const value = String(status || 'NONE').toUpperCase();
+    if (value === 'AUTHORIZED') return <span className="status-badge status-badge--done"><i className="fas fa-check-circle" /> Authorized</span>;
+    if (['DECLINED', 'EXPIRED'].includes(value)) return <span className="status-badge status-badge--failed">{statusText(value)}</span>;
+    if (value === 'NONE') return <span className="status-badge status-badge--pending">Authorization Not Started</span>;
+    return <span className="status-badge status-badge--pending">Authorization {statusText(value)}</span>;
+  };
+
+  const serviceTypeOf = (booking) => {
+    const serviceType = String(booking.service_type || booking.serviceType || '').toUpperCase();
+    const bookingType = String(booking.booking_type || booking.bookingType || '').toUpperCase();
+    if (['FLIGHT', 'CAR', 'HOTEL'].includes(serviceType)) return serviceType;
+    if (['FLIGHT', 'CAR', 'HOTEL'].includes(bookingType)) return bookingType;
+    if (booking.rental_company_name || booking.pickup_location || booking.vehicle_name || booking.vehicle_category) return 'CAR';
+    if (booking.property_name || booking.check_in || booking.check_out) return 'HOTEL';
+    return 'FLIGHT';
   };
 
   const deriveRouteDisplay = (booking) => {
@@ -98,10 +138,38 @@ function MyBookings() {
   };
 
   const derivePassengerName = (booking) => {
-    if (booking.passenger_name && booking.passenger_name !== 'Valued Customer') return booking.passenger_name;
+    if (booking.passenger_name && !['Valued Customer', 'Customer'].includes(booking.passenger_name)) return booking.passenger_name;
     const traveller = booking.travellers?.[0];
-    return traveller?.first_name ? [traveller.first_name, traveller.middle_name, traveller.last_name].filter(Boolean).join(' ') : 'Details unavailable';
+    return traveller?.first_name ? [traveller.first_name, traveller.middle_name, traveller.last_name].filter(Boolean).join(' ') : (booking.customer_name || 'Details unavailable');
   };
+
+  const formatDate = (raw) => {
+    if (!raw) return 'Details unavailable';
+    const value = new Date(raw);
+    return Number.isNaN(value.getTime()) ? String(raw) : value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const renderCarDetails = (booking, amount) => (
+    <div className="booking-info-grid">
+      <div className="info-column"><span className="info-label">Renter / Customer</span><strong className="info-value">{derivePassengerName(booking)}</strong></div>
+      <div className="info-column"><span className="info-label">Rental Route</span><strong className="info-value"><i className="fas fa-car route-symbol" />{booking.pickup_location && booking.dropoff_location ? `${booking.pickup_location} to ${booking.dropoff_location}` : (booking.pickup_location || booking.dropoff_location || 'Details unavailable')}</strong></div>
+      <div className="info-column"><span className="info-label">Rental Company</span><strong className="info-value">{booking.rental_company_name || 'Details unavailable'}</strong></div>
+      <div className="info-column"><span className="info-label">Pickup Date</span><strong className="info-value">{formatDate(booking.pickup_at)}</strong></div>
+      <div className="info-column"><span className="info-label">Vehicle</span><strong className="info-value">{booking.vehicle_name || booking.vehicle_category || 'Details unavailable'}</strong></div>
+      <div className="info-column"><span className="info-label">Total Amount</span><strong className="info-value">{Number.isFinite(amount) ? `$${amount.toFixed(2)}` : 'Not available'} {booking.currency || 'USD'}</strong></div>
+    </div>
+  );
+
+  const renderHotelDetails = (booking, amount) => (
+    <div className="booking-info-grid">
+      <div className="info-column"><span className="info-label">Guest / Customer</span><strong className="info-value">{derivePassengerName(booking)}</strong></div>
+      <div className="info-column"><span className="info-label">Property</span><strong className="info-value"><i className="fas fa-hotel route-symbol" />{booking.property_name || 'Details unavailable'}</strong></div>
+      <div className="info-column"><span className="info-label">Destination</span><strong className="info-value">{booking.destination || 'Details unavailable'}</strong></div>
+      <div className="info-column"><span className="info-label">Check-in</span><strong className="info-value">{formatDate(booking.check_in || booking.departure_date)}</strong></div>
+      <div className="info-column"><span className="info-label">Check-out</span><strong className="info-value">{formatDate(booking.check_out)}</strong></div>
+      <div className="info-column"><span className="info-label">Total Amount</span><strong className="info-value">{Number.isFinite(amount) ? `$${amount.toFixed(2)}` : 'Not available'} {booking.currency || 'USD'}</strong></div>
+    </div>
+  );
 
   return (
     <div className="my-bookings-page">
@@ -110,7 +178,7 @@ function MyBookings() {
       <div className="bookings-container">
         <header className="bookings-header">
           <h1>Track Your Bookings</h1>
-          <p>Retrieve and view reservation details using your confirmation code or email address.</p>
+          <p>Retrieve a reservation with its confirmation code. Signed-in customers also see bookings linked to their account.</p>
         </header>
 
         <div className="bookings-layout">
@@ -120,11 +188,11 @@ function MyBookings() {
                 <i className="fas fa-search search-icon" />
                 <input
                   type="text"
-                  placeholder="Enter confirmation code or email..."
+                  placeholder="Enter confirmation code..."
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   className="search-input-field"
-                  aria-label="Booking confirmation code or email"
+                  aria-label="Booking confirmation code"
                 />
                 <button type="submit" className="search-submit-btn" disabled={loading}>
                   {loading ? <><i className="fas fa-circle-notch fa-spin" /> Searching...</> : 'Retrieve'}
@@ -142,33 +210,39 @@ function MyBookings() {
                   <div className="bookings-list-title"><h3>Matches Found ({bookings.length})</h3></div>
                   <div className="bookings-grid-list">
                     {bookings.map((booking) => {
-                      const code = booking.confirmation_code || booking.confirmationCode;
+                      const code = booking.confirmation_code || booking.confirmationCode || booking.booking_reference;
+                      const serviceType = serviceTypeOf(booking);
+                      const carBooking = serviceType === 'CAR';
+                      const hotelBooking = serviceType === 'HOTEL';
                       const carrier = deriveCarrier(booking);
-                      const isAmtrak = carrier.toLowerCase().includes('amtrak');
+                      const isAmtrak = serviceType === 'FLIGHT' && carrier.toLowerCase().includes('amtrak');
                       const amount = Number(booking.customer_price ?? booking.amount ?? booking.total_amount);
+                      const serviceLabel = carBooking ? 'CAR RENTAL' : hotelBooking ? 'HOTEL' : 'FLIGHT';
 
                       return (
-                        <div key={booking.id || code} className="booking-card-item">
+                        <div key={`${serviceType}-${booking.id || code}`} className="booking-card-item">
                           <div className="booking-card-top">
-                            <div className="card-ref-block"><span className="ref-label">CONFIRMATION CODE</span><strong className="ref-value">{code || 'N/A'}</strong></div>
-                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>{getBookingStatusBadge(booking.status)}{getPaymentBadge(booking.payment_status)}</div>
+                            <div className="card-ref-block"><span className="ref-label">CONFIRMATION CODE</span><strong className="ref-value">{code || 'N/A'}</strong><span className="ref-label" style={{ marginTop: '0.35rem' }}>{serviceLabel}</span></div>
+                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>{getBookingStatusBadge(booking.status)}{carBooking ? getAuthorizationBadge(booking.authorization_status) : getPaymentBadge(booking.payment_status)}</div>
                           </div>
 
                           <div className="booking-card-body">
-                            <div className="booking-info-grid">
-                              <div className="info-column"><span className="info-label">Passenger Name</span><strong className="info-value">{derivePassengerName(booking)}</strong></div>
-                              <div className="info-column"><span className="info-label">Route</span><strong className="info-value"><i className={`fas ${isAmtrak ? 'fa-train' : 'fa-plane'} route-symbol`} />{deriveRouteDisplay(booking)}</strong></div>
-                              <div className="info-column"><span className="info-label">Airline / Transit</span><strong className="info-value">{carrier}</strong></div>
-                              <div className="info-column"><span className="info-label">Travel Date</span><strong className="info-value">{deriveDepartureDate(booking)}</strong></div>
-                              <div className="info-column"><span className="info-label">Total Amount</span><strong className="info-value">{Number.isFinite(amount) ? `$${amount.toFixed(2)}` : 'Not available'} {booking.currency || 'USD'}</strong></div>
-                              <div className="info-column"><span className="info-label">Booking Date</span><strong className="info-value">{booking.created_at ? new Date(booking.created_at).toLocaleDateString() : 'N/A'}</strong></div>
-                            </div>
+                            {carBooking ? renderCarDetails(booking, amount) : hotelBooking ? renderHotelDetails(booking, amount) : (
+                              <div className="booking-info-grid">
+                                <div className="info-column"><span className="info-label">Passenger Name</span><strong className="info-value">{derivePassengerName(booking)}</strong></div>
+                                <div className="info-column"><span className="info-label">Route</span><strong className="info-value"><i className={`fas ${isAmtrak ? 'fa-train' : 'fa-plane'} route-symbol`} />{deriveRouteDisplay(booking)}</strong></div>
+                                <div className="info-column"><span className="info-label">Airline / Transit</span><strong className="info-value">{carrier}</strong></div>
+                                <div className="info-column"><span className="info-label">Travel Date</span><strong className="info-value">{deriveDepartureDate(booking)}</strong></div>
+                                <div className="info-column"><span className="info-label">Total Amount</span><strong className="info-value">{Number.isFinite(amount) ? `$${amount.toFixed(2)}` : 'Not available'} {booking.currency || 'USD'}</strong></div>
+                                <div className="info-column"><span className="info-label">Booking Date</span><strong className="info-value">{booking.created_at ? new Date(booking.created_at).toLocaleDateString() : 'N/A'}</strong></div>
+                              </div>
+                            )}
                           </div>
 
                           <div className="booking-card-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                             {code && (
-                              <Link to={`/booking-confirmed/${encodeURIComponent(code)}`} className="view-ticket-btn">
-                                <i className="fas fa-file-alt" /> View Reservation
+                              <Link to={`/reservation/${encodeURIComponent(booking.lookup_reference || code)}`} className="view-ticket-btn">
+                                <i className={`fas ${carBooking ? 'fa-car' : hotelBooking ? 'fa-hotel' : 'fa-file-alt'}`} /> View Reservation
                               </Link>
                             )}
                             <Link to={`/contact?booking=${encodeURIComponent(code || '')}`} className="view-ticket-btn" style={{ backgroundColor: '#475569', borderColor: '#334155' }}>
@@ -181,9 +255,9 @@ function MyBookings() {
                   </div>
                 </div>
               ) : searched ? (
-                <div className="bookings-state-container"><div className="empty-icon-circle"><i className="fas fa-calendar-times" /></div><h3>No Bookings Found</h3><p>We couldn't find a reservation matching <strong>"{searchQuery}"</strong>. Verify the reference or email and try again.</p></div>
+                <div className="bookings-state-container"><div className="empty-icon-circle"><i className="fas fa-calendar-times" /></div><h3>No Bookings Found</h3><p>We couldn't find a reservation matching <strong>"{searchQuery}"</strong>. Verify the confirmation reference and try again.</p></div>
               ) : (
-                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your confirmation code or associated email address.</p></div>
+                <div className="bookings-state-container"><div className="search-prompt-icon"><i className="fas fa-passport" /></div><h3>Retrieve Booking Information</h3><p>Enter your existing confirmation code, or use the secure link in your confirmation email for six-digit booking references.</p></div>
               )}
             </div>
           </div>

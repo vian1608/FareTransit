@@ -207,8 +207,8 @@ a[href][class*="action"]:focus-visible {
   }
 
   .car-rentals-home-page .car-faq-item summary:hover {
-    color: var(--car-blue-dark);
-    background: #f3f9ff;
+    color: var(--ft-ink, var(--car-blue-dark));
+    background: var(--ft-surface-3, #f3f9ff);
   }
 }
 
@@ -224,6 +224,31 @@ a[href][class*="action"]:focus-visible {
 
 .car-rentals-home-page .car-faq-item summary {
   transition: color .18s ease, background-color .18s ease;
+}
+
+/* Keep FAQ text and surface paired in every interaction state. */
+@layer ft-car-faq-interaction {
+  html[data-ft-theme] .car-rentals-home-page .car-faq-item > summary {
+    background: var(--ft-surface-1) !important;
+    color: var(--ft-ink) !important;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    html[data-ft-theme] .car-rentals-home-page .car-faq-item > summary:hover {
+      background: var(--ft-surface-3) !important;
+      color: var(--ft-ink) !important;
+    }
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-faq-item > summary:is(:focus-visible, :active) {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-ink) !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-faq-item > summary:focus-visible {
+    outline: 2px solid var(--ft-focus) !important;
+    outline-offset: -3px !important;
+  }
+  html[data-ft-theme] .car-rentals-home-page .car-faq-item > summary::after {
+    color: var(--ft-accent) !important;
+  }
 }
 
 /* Shared support phone cards already had hover movement. Strengthen the visual

@@ -14,11 +14,12 @@ import env from '../../config/env.mjs';
 import { parseGdsItineraryText } from '../../shared/utils/gds-itinerary-parser.mjs';
 
 import { emailRendererService } from '../emails/email-renderer.service.mjs';
+import { normalizeAdminBookingPayload } from '../bookings/admin-booking-normalization.mjs';
 
 export const adminController = {
   createBooking: async (req, res, next) => {
     try {
-      const payload = req.body;
+      const payload = normalizeAdminBookingPayload(req.body);
       const result = await bookingService.create(payload);
 
       const booking = result?.booking || result;
@@ -59,7 +60,7 @@ export const adminController = {
         if (type === 'booking_request') {
           rendered = await emailRendererService.renderBookingRequestEmail(booking);
         } else if (type === 'authorization') {
-          rendered = await emailRendererService.renderAuthorizationEmail(booking);
+          rendered = await emailRendererService.renderAuthorizationEmail(booking, { previewOnly: true });
         } else if (type === 'final_ticket') {
           rendered = await emailRendererService.renderFinalTicketEmail(booking);
         } else {
@@ -83,6 +84,7 @@ export const adminController = {
         html: rendered.html,
         text: rendered.text,
         missingFields: rendered.missingFields || [],
+        previewOnly: rendered.previewOnly === true,
         authorizationUrl: rendered.authorizationUrl || null,
         authorizationExpiresAt: rendered.authorizationExpiresAt || null
       };
@@ -662,7 +664,7 @@ export const adminController = {
         0
       );
 
-      const paymentSplits = completeBooking.paymentSplits || completeBooking.payment_splits || [];
+      const paymentSplits = await bookingRepository.getPaymentSplitsWithReferences(completeBooking.id);
 
       return res.json({
         success: true,
@@ -673,7 +675,8 @@ export const adminController = {
           customer_price: authorizedAmount,
           total_amount: authorizedAmount,
           authorized_amount: authorizedAmount,
-          payment_splits: paymentSplits
+          payment_splits: paymentSplits,
+          paymentSplits
         },
         paymentAuthorization: {
           authorizedAmount,
@@ -1049,9 +1052,21 @@ export const adminController = {
         const splits = booking.payment_splits || booking.paymentSplits || [];
         const sCents = splits.length > 0
           ? splits.reduce((sum, s) => sum + Math.round(Number(s.amount || 0) * 100), 0)
-          : bCents;
+          : 0;
 
-        if (splits.length > 0 && Math.abs(sCents - bCents) !== 0) {
+        if (splits.length === 0) {
+          return res.status(400).json({
+            success: false,
+            requestId: reqId,
+            emailType: 'authorization',
+            error: {
+              code: 'PAYMENT_SPLITS_REQUIRED',
+              message: `Save a payment breakdown before sending the authorization email. Add one or more merchant splits totaling $${(bCents / 100).toFixed(2)}.`
+            }
+          });
+        }
+
+        if (Math.abs(sCents - bCents) !== 0) {
           return res.status(400).json({
             success: false,
             requestId: reqId,

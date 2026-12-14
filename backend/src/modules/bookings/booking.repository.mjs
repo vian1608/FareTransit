@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
 import logger from '../../config/logger.mjs';
-import { buildCanonicalItinerary, calculateTripSummary } from '../../shared/utils/airline-lookup.mjs';
+import { buildCanonicalItinerary, calculateTripSummary, resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 import bookingMapper from './booking.mapper.mjs';
 import { BOOKING_STATUSES } from './booking.constants.mjs';
 
@@ -15,8 +16,92 @@ const auditLogsMemoryStore = new Map();
 const paymentMethodsMemoryStore = new Map();
 const emailDeliveriesMemoryStore = new Map();
 
+const splitMerchantType = (split = {}) => {
+  const explicit = String(split.merchant_type || split.merchantType || '').trim().toUpperCase();
+  if (['AIRLINE', 'FARETRANSIT', 'OTHER'].includes(explicit)) return explicit;
+  if (String(split.merchant_name || split.merchantName || '').trim().toLowerCase() === 'faretransit llc') return 'FARETRANSIT';
+  return String(split.merchant_code || split.merchantCode || '').trim() ? 'AIRLINE' : 'OTHER';
+};
+
+
+// Transaction identifiers are optional operational metadata, never payment credentials.
+function splitTransactionReference(split = {}) {
+  const raw = split.transaction_reference ?? split.transactionReference ?? null;
+  if (raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || raw.trim().length > 100 || /[\x00-\x1f\x7f]/.test(raw)) {
+    const error = new Error('Transaction reference must be text of up to 100 characters.');
+    error.status = 400;
+    throw error;
+  }
+  return raw.trim() || null;
+}
+
+function carrySplitReferences(input, formatted, previous) {
+  const hasReference = row => Object.prototype.hasOwnProperty.call(row, 'transaction_reference') || Object.prototype.hasOwnProperty.call(row, 'transactionReference');
+  if (input.every(hasReference)) return;
+  const signature = row => JSON.stringify([
+    String(row.merchant_name || row.merchantName || '').trim().toLowerCase(),
+    Math.round(Number(row.amount) * 100),
+    String(row.currency || 'USD').toUpperCase()
+  ]);
+  const existing = previous.filter(row => row.transaction_reference);
+  const matched = new Set();
+  formatted.forEach((row, index) => {
+    const key = signature(row);
+    const candidates = existing.filter(old => signature(old) === key);
+    if (candidates.length === 1 && formatted.filter(other => signature(other) === key).length === 1) {
+      matched.add(candidates[0]);
+      if (!hasReference(input[index])) row.transaction_reference = candidates[0].transaction_reference;
+    }
+  });
+  if (existing.some(row => !matched.has(row))) {
+    const error = new Error('Existing transaction references need review. Edit and save the splits in the Payment & Splits section.');
+    error.status = 409;
+    throw error;
+  }
+}
+
+function redactSplitReferences(splits = []) {
+  return splits.map(({ transactionReference, transaction_reference, ...split }) => ({ ...split, ...(transactionReference || transaction_reference ? { transaction_reference: '••••' } : {}) }));
+}
+
+async function mirrorBookingPaymentSplits(bookingId, splits = [], defaultCurrency = 'USD') {
+  try {
+    await supabase.from('booking_payment_splits').delete().eq('booking_id', bookingId);
+    if (!splits.length) return;
+    const structured = splits.map((split, index) => ({
+      booking_id: bookingId,
+      merchant_name: String(split.merchant_name || split.merchantName || '').trim(),
+      merchant_type: splitMerchantType(split),
+      merchant_code: String(split.merchant_code || split.merchantCode || '').trim().toUpperCase() || null,
+      amount: Math.round(Number(split.amount || 0) * 100) / 100,
+      transaction_reference: splitTransactionReference(split),
+      currency: String(split.currency || defaultCurrency || 'USD').toUpperCase(),
+      display_order: index + 1,
+      updated_at: new Date().toISOString()
+    }));
+    let result = await supabase.from('booking_payment_splits').insert(structured);
+    if (result.error && (String(result.error.message).includes('schema cache') || String(result.error.message).includes('column'))) {
+      const compatible = structured.map(({ merchant_type, merchant_code, ...row }) => row);
+      result = await supabase.from('booking_payment_splits').insert(compatible);
+    }
+    if (result.error) logger.warn(`[PaymentSplits] mirror warning: ${result.error.message}`);
+  } catch (error) {
+    logger.warn(`[PaymentSplits] mirror warning: ${error.message}`);
+  }
+}
 
 export const bookingRepository = {
+  allocateShortFlightReference: async () => {
+    const {data,error} = await supabase.rpc('allocate_short_flight_reference');
+    if (error || !/^FT[0-9]{6}$/.test(String(data || ''))) {
+      const err = new Error('Unable to allocate a booking reference. Please contact FareTransit support.');
+      err.code = error?.code === '2200H' ? 'BOOKING_REFERENCE_CAPACITY_EXHAUSTED' : 'BOOKING_REFERENCE_ALLOCATION_FAILED';
+      err.statusCode = 503;
+      throw err;
+    }
+    return data;
+  },
   getBookingByClientRequestId: async (clientRequestId) => {
     if (!clientRequestId) return null;
 
@@ -212,6 +297,7 @@ export const bookingRepository = {
           arrival_time: f.arrival_time_str || f.arrival_time || '',
           cabin: f.cabin_class || f.cabin || 'Economy',
           stop_count: parseInt(f.stops || 0, 10),
+          duration: f.duration || null,
           _source: 'flights_table'
         };
       });
@@ -348,7 +434,12 @@ export const bookingRepository = {
     }
 
     if (!data && !memOverridden) return null;
-    const base = { ...(data || {}), ...(memOverridden || {}) };
+    // The database is authoritative whenever a row was fetched. Memory is only a
+    // fallback/cache and must never overwrite a newer booking_revision, token
+    // lifecycle status, price, itinerary metadata, or other persisted state.
+    const base = data
+      ? { ...(memOverridden || {}), ...data }
+      : { ...(memOverridden || {}) };
     if (!base.id) return null;
     return base;
   },
@@ -460,7 +551,7 @@ export const bookingRepository = {
       fetchWithTimeout(supabase.from('contacts').select('*').eq('booking_id', realId), 'contacts', []),
       fetchWithTimeout(supabase.from('flights').select('*').eq('booking_id', realId), 'flights', []),
       fetchWithTimeout(supabase.from('payments').select('*').eq('booking_id', realId), 'payments', []),
-      fetchWithTimeout(supabase.from('booking_itinerary_segments').select('*').eq('booking_id', realId).order('segment_sequence', { ascending: true }), 'itinerarySegments', []),
+      fetchWithTimeout(supabase.from('booking_itinerary_segments').select('*').eq('booking_id', realId).order('journey_index', { ascending: true }).order('segment_sequence', { ascending: true }), 'itinerarySegments', []),
       fetchWithTimeout(
         isUUID
           ? supabase.from('email_logs').select('*').eq('booking_id', realId).order('created_at', { ascending: false }).limit(25)
@@ -520,6 +611,7 @@ export const bookingRepository = {
           arrival_time: f.arrival_time_str || f.arrival_time || '',
           cabin: f.cabin_class || f.cabin || 'Economy',
           stop_count: parseInt(f.stops || 0, 10),
+          duration: f.duration || null,
           _source: 'flights_table'
         };
       });
@@ -650,7 +742,7 @@ export const bookingRepository = {
         ...enriched.authorization,
         status: authStatus,
         authorizedAt: enriched.authorized_at || canonical.authorization?.authorizedAt || null,
-        revision: enriched.authorization_revision || 1
+        revision: enriched.booking_revision || enriched.authorization_revision || 1
       },
       authorization_status: authStatus,
       authorization_email_status: authActivity.status,
@@ -863,11 +955,11 @@ export const bookingRepository = {
 
     // Create Immutable Append-Only Ticket Snapshot
     if (cleanPnr || cleanTkt) {
+      // getById already includes the itinerary relations; do not fetch them twice.
       const completeBooking = await bookingRepository.getById(realId);
-      const relations = await bookingRepository.getRelations(realId);
-      const finalItinerary = (relations?.itinerarySegments && relations.itinerarySegments.length > 0)
-        ? relations.itinerarySegments
-        : (completeBooking?.itinerary_segments || completeBooking?.flights || []);
+      const finalItinerary = completeBooking?.itinerary_segments?.length
+        ? completeBooking.itinerary_segments
+        : (completeBooking?.flights || []);
 
       await bookingRepository.createTicketSnapshot({
         booking_id: realId,
@@ -1142,6 +1234,7 @@ export const bookingRepository = {
     if (finalRecord.cardholder_name) finalRecord.cardholderName = finalRecord.cardholder_name;
     if (finalRecord.cardholderName) finalRecord.cardholder_name = finalRecord.cardholderName;
     paymentMethodsMemoryStore.set(bookingId, finalRecord);
+    await bookingRepository.bumpAuthorizationRevision(bookingId, { reason: 'Saved payment method or billing reference changed', actor: 'admin' });
     logger.info(`[BillingUpdate] Updated billing details for booking ${bookingId}`);
     return finalRecord;
   },
@@ -1487,7 +1580,8 @@ export const bookingRepository = {
             arrival_date: f.arrival_date || '',
             arrival_time: f.arrival_time_str || f.arrival_time || '',
             cabin: f.cabin_class || f.cabin || 'Economy',
-            stop_count: parseInt(f.stops || 0, 10)
+            stop_count: parseInt(f.stops || 0, 10),
+            duration: f.duration || null
           };
         });
       }
@@ -1550,6 +1644,65 @@ export const bookingRepository = {
     return data;
   },
 
+
+  bumpAuthorizationRevision: async (bookingIdInput, { reason = 'Authorization-sensitive booking details changed', actor = 'system' } = {}) => {
+    const booking = await bookingRepository.findBaseBookingRecord(bookingIdInput);
+    if (!booking?.id) return { bookingRevision: 1, reauthorizationRequired: false };
+    const realId = booking.id;
+    const now = new Date().toISOString();
+    const currentRevision = Math.max(1, Number(booking.booking_revision || 1));
+    const nextRevision = currentRevision + 1;
+
+    const { data: authRows } = await supabase
+      .from('passenger_authorizations')
+      .select('id,status,authorization_status,authorization_revision,token')
+      .eq('booking_id', realId);
+    const rows = Array.isArray(authRows) ? authRows : [];
+    const hasPriorAuthorization = rows.length > 0 || Boolean(booking.authorization_token);
+    const pendingIds = rows
+      .filter(row => ['pending', 'awaiting_authorization', 'awaiting_passenger'].includes(String(row.status || row.authorization_status || '').toLowerCase()))
+      .map(row => row.id);
+
+    if (pendingIds.length > 0) {
+      const { error: supersedeError } = await supabase
+        .from('passenger_authorizations')
+        .update({
+          status: 'superseded',
+          authorization_status: 'SUPERSEDED',
+          superseded_at: now,
+          reauthorization_requested_at: now,
+          reauthorization_reason: reason,
+          status_reason: reason,
+          updated_at: now
+        })
+        .in('id', pendingIds);
+      if (supersedeError) throw new Error(`AUTHORIZATION_SUPERSEDE_FAILED: ${supersedeError.message}`);
+    }
+
+    const bookingFields = {
+      booking_revision: nextRevision,
+      authorization_token: null,
+      authorization_expires_at: null,
+      authorization_status: hasPriorAuthorization ? 'REAUTHORIZATION_REQUIRED' : (booking.authorization_status || 'NOT_CREATED'),
+      updated_at: now
+    };
+    const { data, error } = await supabase.from('bookings').update(bookingFields).eq('id', realId).select().maybeSingle();
+    if (error) throw new Error(`AUTHORIZATION_REVISION_UPDATE_FAILED: ${error.message}`);
+
+    const merged = { ...booking, ...bookingFields, ...(data || {}) };
+    bookingsMemoryStore.set(realId, merged);
+    if (merged.confirmation_code) bookingsMemoryStore.set(merged.confirmation_code, merged);
+
+    await bookingRepository.recordAuditLog({
+      bookingId: realId,
+      action: 'AUTHORIZATION_REVISION_BUMPED',
+      oldValue: { bookingRevision: currentRevision, authorizationStatus: booking.authorization_status || null },
+      newValue: { bookingRevision: nextRevision, authorizationStatus: bookingFields.authorization_status, reason },
+      actor
+    }).catch(() => null);
+
+    return { bookingRevision: nextRevision, reauthorizationRequired: hasPriorAuthorization, supersededCount: pendingIds.length };
+  },
 
   updateStatus: async (id, updateFields) => {
     const cleanFields = { ...updateFields };
@@ -1871,7 +2024,7 @@ export const bookingRepository = {
         }, 0);
         const splitTotal = centsSum / 100;
 
-        await bookingRepository.savePaymentSplits(realId, payload.paymentSplits);
+        await bookingRepository.savePaymentSplits(realId, payload.paymentSplits, { skipAuthorizationRevision: true });
         if (splitTotal > 0 && (payload.customerTotal === undefined || payload.customerTotal === null)) {
           bookingUpdateFields.customer_price = splitTotal;
           bookingUpdateFields.total_amount = splitTotal;
@@ -1885,8 +2038,19 @@ export const bookingRepository = {
       if (Array.isArray(payload.itinerarySegments) && payload.itinerarySegments.length > 0) {
         const validSegs = payload.itinerarySegments.filter(s => (s.origin_airport || s.originCode || s.origin_code) && (s.destination_airport || s.destinationCode || s.destination_code));
         if (validSegs.length > 0) {
-          await bookingRepository.saveItinerarySegments(realId, validSegs);
+          await bookingRepository.saveItinerarySegments(realId, validSegs, { skipAuthorizationRevision: true });
         }
+      }
+
+      const authorizationSensitiveChange =
+        (Array.isArray(payload.paymentSplits) && payload.paymentSplits.length > 0) ||
+        (Array.isArray(payload.itinerarySegments) && payload.itinerarySegments.length > 0) ||
+        payload.customerTotal !== undefined || payload.authorizedAmount !== undefined || payload.currency !== undefined;
+      if (authorizationSensitiveChange) {
+        await bookingRepository.bumpAuthorizationRevision(realId, {
+          reason: payload.auditReason || 'Authorization-sensitive booking details changed in Admin Dashboard',
+          actor: adminId
+        });
       }
 
       // Record Audit Event with detailed changes list
@@ -1961,7 +2125,7 @@ export const bookingRepository = {
     return data;
   },
 
-  saveItinerarySegments: async (bookingId, segments = []) => {
+  saveItinerarySegments: async (bookingId, segments = [], options = {}) => {
     try {
       let outboundSeq = 1;
       let returnSeq = 1;
@@ -1975,12 +2139,13 @@ export const bookingRepository = {
 
         return {
           booking_id: bookingId,
-          trip_type: seg.trip_type || 'one_way',
-          leg: dir,
+          trip_type: String(seg.trip_type || seg.itinerary_type || 'ONE_WAY').toUpperCase(),
           direction: dir,
           journey_direction: dir,
+          journey_index: Number(seg.journey_index || seg.journeyIndex || (dir === 'return' ? 2 : 1)),
+          journey_role: String(seg.journey_role || seg.journeyRole || (dir === 'return' ? 'RETURN' : (dir === 'multi_city' ? 'TRIP' : 'OUTBOUND'))).toUpperCase(),
           segment_sequence: seq,
-          carrier_name: seg.carrier_name || seg.airline_name || seg.airline || (code ? `${code} Airlines` : ''),
+          carrier_name: resolveAirlineName(code, seg.carrier_name || seg.airline_name || seg.airline || '') || code,
           carrier_code: code,
           marketing_carrier_code: code,
           operating_carrier: seg.operating_carrier || seg.operatingCarrier || null,
@@ -2032,6 +2197,9 @@ export const bookingRepository = {
           logger.info(`[saveItinerarySegments] Saved ${validRows.length} segments to booking_itinerary_segments for ${bookingId}.`);
           // Also persist to flights table for maximum redundancy
           await bookingRepository._persistToFlightsTable(bookingId, validRows);
+          if (!options.skipAuthorizationRevision) {
+            await bookingRepository.bumpAuthorizationRevision(bookingId, { reason: options.reason || 'Flight itinerary changed', actor: options.actor || 'admin' });
+          }
           return;
         }
         logger.warn(`[saveItinerarySegments] booking_itinerary_segments insert failed: ${insertErr.message}. Falling back to flights table.`);
@@ -2041,6 +2209,9 @@ export const bookingRepository = {
 
       // Attempt 2: Persist to the production flights table (always exists in production)
       await bookingRepository._persistToFlightsTable(bookingId, rows);
+      if (!options.skipAuthorizationRevision) {
+        await bookingRepository.bumpAuthorizationRevision(bookingId, { reason: options.reason || 'Flight itinerary changed', actor: options.actor || 'admin' });
+      }
     } catch (e) {
       logger.warn(`saveItinerarySegments error: ${e.message}`);
     }
@@ -2060,8 +2231,9 @@ export const bookingRepository = {
       const flightRows = canonicalRows.map((seg) => ({
         booking_id: bookingId,
         leg: seg.journey_direction === 'return' ? 'return' : 'outbound',
-        trip_type: seg.direction === 'return' ? 'round-trip' : 'one-way',
+        trip_type: String(seg.trip_type || seg.itinerary_type || '').toUpperCase() === 'MULTI_CITY' ? 'multi-city' : (String(seg.trip_type || seg.itinerary_type || '').toUpperCase() === 'ROUND_TRIP' ? 'round-trip' : 'one-way'),
         airline_name: seg.carrier_name || seg.airline_name || '',
+        carrier_code: seg.carrier_code || seg.marketing_carrier_code || '',
         flight_number: seg.flight_number || '',
         departure_airport: seg.origin_airport || '',
         arrival_airport: seg.destination_airport || '',
@@ -2085,20 +2257,32 @@ export const bookingRepository = {
     }
   },
 
-  savePaymentSplits: async (bookingIdInput, splits = []) => {
+  savePaymentSplits: async (bookingIdInput, splits = [], options = {}) => {
     try {
       const booking = await bookingRepository.getById(bookingIdInput);
       const realId = booking ? booking.id : bookingIdInput;
       const refCode = booking ? (booking.confirmation_code || booking.bookingReference || realId) : bookingIdInput;
 
-      const formatted = (splits || []).map((s, index) => ({
-        booking_id: realId,
-        merchant_name: s.merchant_name || s.merchantName || 'Merchant',
-        amount: parseFloat(s.amount || 0),
-        currency: (s.currency || booking?.currency || 'USD').toUpperCase(),
-        display_order: index + 1
-      }));
+      const formatted = (splits || []).map((s, index) => {
+        const merchantCode = String(s.merchant_code || s.merchantCode || '').trim().toUpperCase() || null;
+        const rawName = String(s.merchant_name || s.merchantName || 'Merchant').trim();
+        const merchantType = String(s.merchant_type || s.merchantType || (rawName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
+        const merchantName = merchantType === 'AIRLINE' ? (resolveAirlineName(merchantCode, rawName) || rawName) : (merchantType === 'FARETRANSIT' ? 'FareTransit LLC' : rawName);
+        return {
+          booking_id: realId,
+          merchant_name: merchantName,
+          merchant_type: merchantType,
+          merchant_code: merchantCode,
+          amount: parseFloat(s.amount || 0),
+          transaction_reference: splitTransactionReference(s),
+          currency: (s.currency || booking?.currency || 'USD').toUpperCase(),
+          display_order: index + 1
+        };
+      });
 
+      const previousSplits = await bookingRepository.getPaymentSplitsWithReferences(realId);
+      if (!formatted.length && previousSplits.some(row => row.transaction_reference)) throw new Error('Use Payment & Splits to review existing transaction references.');
+      carrySplitReferences(splits || [], formatted, previousSplits);
       // Cache in memory store under BOTH keys (UUID and Confirmation Code)
       splitsMemoryStore.set(realId, formatted);
       if (refCode && refCode !== realId) {
@@ -2125,11 +2309,30 @@ export const bookingRepository = {
         });
       }
 
+      await mirrorBookingPaymentSplits(realId, formatted, booking?.currency || 'USD');
+      if (!options.skipAuthorizationRevision) {
+        await bookingRepository.bumpAuthorizationRevision(realId, { reason: options.reason || 'Payment authorization split changed', actor: options.actor || 'admin' });
+      }
       return formatted;
     } catch (e) {
       logger.warn(`savePaymentSplits notice: ${e.message}`);
+      if (e.status === 409) throw e;
       return [];
     }
+  },
+
+  // Admin-only read; general customer-facing projections do not need reference IDs.
+  getPaymentSplitsWithReferences: async (bookingId) => {
+    const result = await supabase.from('payment_authorization_splits')
+      .select('id,booking_id,merchant_name,merchant_type,merchant_code,amount,currency,display_order,transaction_reference')
+      .eq('booking_id', bookingId).order('display_order', { ascending: true }).order('created_at', { ascending: true });
+    if (result.error) throw new Error('Could not reload payment split references.');
+    if (result.data?.length) return result.data;
+    const fallback = await supabase.from('booking_payment_splits')
+      .select('id,booking_id,merchant_name,merchant_type,merchant_code,amount,currency,display_order,transaction_reference')
+      .eq('booking_id', bookingId).is('removed_at', null).order('display_order', { ascending: true });
+    if (fallback.error) throw new Error('Could not reload payment split references.');
+    return fallback.data || [];
   },
 
   getPaymentSplits: async (bookingIdInput) => {
@@ -2146,10 +2349,10 @@ export const bookingRepository = {
       }
 
       const inMemReal = splitsMemoryStore.get(realId);
-      if (inMemReal && inMemReal.length > 0) return inMemReal;
+      if (inMemReal && inMemReal.length > 0) return inMemReal.map(({ transaction_reference, ...row }) => row);
 
       const inMemRef = splitsMemoryStore.get(refCode);
-      if (inMemRef && inMemRef.length > 0) return inMemRef;
+      if (inMemRef && inMemRef.length > 0) return inMemRef.map(({ transaction_reference, ...row }) => row);
 
       const { data } = await supabase
         .from('payment_authorization_splits')
@@ -2162,14 +2365,14 @@ export const bookingRepository = {
         if (refCode && refCode !== realId) {
           splitsMemoryStore.set(refCode, data);
         }
-        return data;
+        return data.map(({ transaction_reference, ...row }) => row);
       }
     } catch (e) {
       /* non-blocking fallback */
     }
 
     const fallbackReal = splitsMemoryStore.get(bookingIdInput);
-    return fallbackReal || [];
+    return (fallbackReal || []).map(({ transaction_reference, ...row }) => row);
   },
 
   getFlightsCount: async (bookingId) => {
@@ -2297,7 +2500,10 @@ export const bookingRepository = {
       authorization_email_sent_at: booking.authorization_email_sent_at
     };
 
-    const originalSplits = await bookingRepository.getPaymentSplits(realId);
+    const originalSplitResult = await supabase.from('payment_authorization_splits').select('*').eq('booking_id', realId).order('display_order', { ascending: true });
+    if (originalSplitResult.error) throw new Error('Unable to load existing payment splits before saving.');
+    const originalSplits = originalSplitResult.data || [];
+    const previousReferences = originalSplits.length ? originalSplits : await bookingRepository.getPaymentSplitsWithReferences(realId);
 
     let originalAuthRecord = null;
     try {
@@ -2334,7 +2540,15 @@ export const bookingRepository = {
             booking_id: realId,
             merchant_name: s.merchant_name || s.merchantName,
             amount: s.amount,
-            currency: s.currency
+            currency: s.currency,
+            merchant_type: s.merchant_type || null,
+            merchant_code: s.merchant_code || null,
+            transaction_reference: s.transaction_reference || null,
+            display_order: s.display_order || 1,
+            ...(s.id ? { id: s.id } : {}),
+            ...(s.authorization_id ? { authorization_id: s.authorization_id } : {}),
+            ...(s.split_reference ? { split_reference: s.split_reference } : {}),
+            ...(s.status ? { status: s.status } : {})
           })));
         }
       } catch (se) {}
@@ -2380,7 +2594,7 @@ export const bookingRepository = {
 
     try {
       // 3. Log Payment splits received
-      logger.info(`[Transaction] 3. Payment splits received: ${JSON.stringify(splitsInput)}`);
+      logger.info(`[Transaction] 3. Payment splits received: ${Array.isArray(splitsInput) ? splitsInput.length : 0}`);
 
       // 4. Validate all splits
       if (!Array.isArray(splitsInput) || splitsInput.length === 0) {
@@ -2404,14 +2618,22 @@ export const bookingRepository = {
         const curr = (s.currency || booking.currency || 'USD').toUpperCase().trim();
         currencies.add(curr);
 
+        const merchantCode = String(s.merchantCode || s.merchant_code || '').trim().toUpperCase() || null;
+        const merchantType = String(s.merchantType || s.merchant_type || (mName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
+        const merchantName = merchantType === 'AIRLINE' ? (resolveAirlineName(merchantCode, mName) || mName) : (merchantType === 'FARETRANSIT' ? 'FareTransit LLC' : mName);
         return {
           booking_id: realId,
-          merchant_name: mName,
+          merchant_name: merchantName,
+          merchant_type: merchantType,
+          merchant_code: merchantCode,
           amount: Math.round(rawAmt * 100) / 100,
+          transaction_reference: splitTransactionReference(s),
+          display_order: idx + 1,
           currency: curr
         };
       });
 
+      carrySplitReferences(splitsInput, formattedSplits, previousReferences);
       if (currencies.size > 1) {
         throw new Error('Mixed currencies within one booking payment split are not allowed.');
       }
@@ -2440,6 +2662,7 @@ export const bookingRepository = {
       if (delSplitsErr) {
         const isSchemaMiss = delSplitsErr.message?.includes('schema cache') || delSplitsErr.message?.includes('not found');
         if (isSchemaMiss) {
+          if (previousReferences.some(row => row.transaction_reference) || formattedSplits.some(row => row.transaction_reference)) throw new Error('Payment split reference storage is unavailable.');
           logger.warn(`[Transaction] payment_authorization_splits table not in schema cache; splits stored in memory only.`);
           splitsTableAvailable = false;
         } else {
@@ -2449,15 +2672,16 @@ export const bookingRepository = {
       // 6. Log Rows affected (deleted splits)
       logger.info(`[Transaction] 6. Rows affected (deleted splits): ${delSplitsData?.length || 0}`);
 
+      if (!splitsTableAvailable && formattedSplits.some(row => row.transaction_reference)) throw new Error('Unable to persist payment split references.');
       if (splitsTableAvailable && formattedSplits.length > 0) {
-        logger.info(`[Transaction] 5. Executing: INSERT INTO payment_authorization_splits VALUES ${JSON.stringify(formattedSplits)}`);
+        logger.info(`[Transaction] 5. Inserting ${formattedSplits.length} payment split rows`);
         const { data: insSplitsData, error: insSplitsErr } = await supabase
           .from('payment_authorization_splits')
           .insert(formattedSplits)
           .select();
         if (insSplitsErr) {
           const isSchemaMiss = insSplitsErr.message?.includes('schema cache') || insSplitsErr.message?.includes('not found');
-          if (!isSchemaMiss) {
+          if (!isSchemaMiss || formattedSplits.some(s => s.transaction_reference)) {
             throw new Error(`DATABASE_ERROR [payment_authorization_splits insert]: ${insSplitsErr.message}`);
           }
           logger.warn(`[Transaction] payment_authorization_splits insert skipped (schema cache miss).`);
@@ -2508,76 +2732,11 @@ export const bookingRepository = {
       // 6. Log Rows affected (payments update)
       logger.info(`[Transaction] 6. Rows affected (payments update): ${pData?.length || 0}`);
 
-      let newStatus = booking.status;
-      let newAuthStatus = booking.authorization_status || 'PENDING';
-      const amountChanged = Math.abs(oldTotal - calculatedTotal) > 0.001;
-      const isAccepted = (originalAuthRecord?.status === 'accepted' || originalAuthRecord?.status === 'ACCEPTED' || booking.authorization_status === 'ACCEPTED' || booking.authorization_status === 'AUTHORIZED');
-
-      if (amountChanged) {
-        if (isAccepted) {
-          newStatus = 'REAUTHORIZATION_REQUIRED';
-          newAuthStatus = 'REAUTHORIZATION_REQUIRED';
-
-          try {
-            const { passengerAuthorizationService } = await import('../authorizations/passenger-authorization.service.mjs');
-            const newAuth = await passengerAuthorizationService.createAuthorizationToken(realId, {
-              authorizedAmount: calculatedTotal,
-              currency: (booking.currency || 'USD').toUpperCase()
-            });
-
-            if (newAuth?.token) {
-              const bAuthFields = {
-                authorization_token: newAuth.token,
-                authorization_expires_at: newAuth.expires_at
-              };
-              // 5. Log SQL update query executed (bookings auth token update)
-              logger.info(`[Transaction] 5. Executing: UPDATE bookings SET authorization_token = '${newAuth.token}', authorization_expires_at = '${newAuth.expires_at}' WHERE id = '${realId}'`);
-              const { data: bAuthData, error: bAuthErr } = await supabase
-                .from('bookings')
-                .update(bAuthFields)
-                .eq('id', realId)
-                .select();
-              if (bAuthErr) {
-                throw new Error(`DATABASE_ERROR [bookings auth update]: ${bAuthErr.message}`);
-              }
-              // 6. Log Rows affected
-              logger.info(`[Transaction] 6. Rows affected (bookings auth update): ${bAuthData?.length || 0}`);
-
-              // Sync memory
-              const existingMem = bookingsMemoryStore.get(realId) || {};
-              const updatedMemAuth = { ...existingMem, ...bAuthFields, ...(bAuthData?.[0] || {}) };
-              bookingsMemoryStore.set(realId, updatedMemAuth);
-              if (updatedMemAuth.confirmation_code) {
-                bookingsMemoryStore.set(updatedMemAuth.confirmation_code, updatedMemAuth);
-              }
-            }
-          } catch (authCreateErr) {
-            // Re-throw if it was a DB error during auth create to ensure rollback
-            if (authCreateErr.message?.includes('DATABASE_ERROR')) {
-              throw authCreateErr;
-            }
-            logger.warn(`[Transaction] Could not create reauthorization request: ${authCreateErr.message}`);
-          }
-        } else {
-          if (originalAuthRecord) {
-            // 5. Log SQL update query executed (passenger_authorizations update)
-            logger.info(`[Transaction] 5. Executing: UPDATE passenger_authorizations SET authorized_amount = ${calculatedTotal} WHERE id = '${originalAuthRecord.id}'`);
-            const { data: pAuthData, error: pAuthErr } = await supabase
-              .from('passenger_authorizations')
-              .update({
-                authorized_amount: calculatedTotal,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', originalAuthRecord.id)
-              .select();
-            if (pAuthErr) {
-              throw new Error(`DATABASE_ERROR [passenger_authorizations update]: ${pAuthErr.message}`);
-            }
-            // 6. Log Rows affected
-            logger.info(`[Transaction] 6. Rows affected (passenger_authorizations update): ${pAuthData?.length || 0}`);
-          }
-        }
-      }
+      // Authorization requests are immutable. Payment/split changes never patch an
+      // existing passenger authorization. The successful mutation is followed by
+      // a revision bump which supersedes any pending request.
+      const newStatus = booking.status;
+      const newAuthStatus = booking.authorization_status || 'PENDING';
 
       const updatePayload = {
         total_amount: calculatedTotal,
@@ -2585,8 +2744,7 @@ export const bookingRepository = {
         status: newStatus,
         authorization_status: newAuthStatus,
         payment_status: targetPaymentStatus,
-        transaction_reference: paymentMetadata.referenceId || null,
-        provider_payment_id: paymentMetadata.referenceId || null
+        ...(paymentMetadata.referenceId ? { transaction_reference: paymentMetadata.referenceId, provider_payment_id: paymentMetadata.referenceId } : {})
       };
 
       // 5. Log SQL update query executed (bookings core update)
@@ -2644,92 +2802,12 @@ export const bookingRepository = {
         bookingsMemoryStore.set(updatedMemB.confirmation_code, updatedMemB);
       }
 
-      // ── Patch pending passenger_authorizations record ────────────────────
-      try {
-        const { passengerAuthorizationService } = await import('../authorizations/passenger-authorization.service.mjs');
-        const splitCurrency = formattedSplits[0]?.currency || booking.currency || 'USD';
-        const updatedAuth = await passengerAuthorizationService.updateAuthorizationAmountAndSplits(
-          realId,
-          calculatedTotal,
-          formattedSplits,
-          splitCurrency
-        );
-        if (updatedAuth?.token) {
-          const authFields = {
-            authorization_token: updatedAuth.token,
-            authorization_expires_at: updatedAuth.expires_at
-          };
-          // 5. Log SQL update query executed
-          logger.info(`[Transaction] 5. Executing: UPDATE bookings SET authorization_token = '${updatedAuth.token}', authorization_expires_at = '${updatedAuth.expires_at}' WHERE id = '${realId}'`);
-          const { data: bAuthData2, error: bAuthErr2 } = await supabase
-            .from('bookings')
-            .update(authFields)
-            .eq('id', realId)
-            .select();
-          if (bAuthErr2) {
-            throw new Error(`DATABASE_ERROR [bookings auth patch update]: ${bAuthErr2.message}`);
-          }
-          // 6. Log Rows affected
-          logger.info(`[Transaction] 6. Rows affected (bookings auth patch update): ${bAuthData2?.length || 0}`);
-
-          // Sync memory
-          const existingMem2 = bookingsMemoryStore.get(realId) || {};
-          const updatedMemAuth2 = { ...existingMem2, ...authFields, ...(bAuthData2?.[0] || {}) };
-          bookingsMemoryStore.set(realId, updatedMemAuth2);
-          if (updatedMemAuth2.confirmation_code) {
-            bookingsMemoryStore.set(updatedMemAuth2.confirmation_code, updatedMemAuth2);
-          }
-
-          // Send a new authorization email to the passenger if pending
-          if (!isAccepted) {
-            try {
-              const freshBooking = await bookingRepository.getById(realId);
-              await passengerAuthorizationService.sendAuthorizationEmail(updatedAuth, freshBooking);
-              
-              const emailFields = {
-                authorization_email_sent_at: new Date().toISOString()
-              };
-              // 5. Log SQL update query executed
-              logger.info(`[Transaction] 5. Executing: UPDATE bookings SET authorization_email_sent_at = '${emailFields.authorization_email_sent_at}' WHERE id = '${realId}'`);
-              const { data: bEmailData, error: bEmailErr } = await supabase
-                .from('bookings')
-                .update(emailFields)
-                .eq('id', realId)
-                .select();
-              if (bEmailErr) {
-                throw new Error(`DATABASE_ERROR [bookings email update]: ${bEmailErr.message}`);
-              }
-              // 6. Log Rows affected
-              logger.info(`[Transaction] 6. Rows affected (bookings email update): ${bEmailData?.length || 0}`);
-
-              // Sync memory
-              const existingMem3 = bookingsMemoryStore.get(realId) || {};
-              const updatedMemEmail = { ...existingMem3, ...emailFields, ...(bEmailData?.[0] || {}) };
-              bookingsMemoryStore.set(realId, updatedMemEmail);
-              if (updatedMemEmail.confirmation_code) {
-                bookingsMemoryStore.set(updatedMemEmail.confirmation_code, updatedMemEmail);
-              }
-            } catch (emailErr) {
-              if (emailErr.message?.includes('DATABASE_ERROR')) {
-                throw emailErr;
-              }
-              logger.warn(`[Transaction] Could not send re-authorization email: ${emailErr.message}`);
-            }
-          }
-        }
-      } catch (authPatchErr) {
-        if (authPatchErr.message?.includes('DATABASE_ERROR')) {
-          throw authPatchErr;
-        }
-        logger.warn(`[Transaction] Non-fatal: could not patch pending auth: ${authPatchErr.message}`);
-      }
-
       // Record audit logs
       await bookingRepository.recordAuditLog({
         bookingId: realId,
         action: 'PAYMENT_SPLITS_AND_BOOKING_AMOUNT_UPDATED',
-        oldValue: JSON.stringify({ authorizedAmount: oldTotal, splits: originalSplits, status: booking.status, paymentStatus: booking.payment_status }),
-        newValue: JSON.stringify({ authorizedAmount: calculatedTotal, splits: formattedSplits, status: newStatus, paymentStatus: targetPaymentStatus }),
+        oldValue: JSON.stringify({ authorizedAmount: oldTotal, splits: redactSplitReferences(originalSplits), status: booking.status, paymentStatus: booking.payment_status }),
+        newValue: JSON.stringify({ authorizedAmount: calculatedTotal, splits: redactSplitReferences(formattedSplits), status: newStatus, paymentStatus: targetPaymentStatus }),
         actor: adminId
       });
 
@@ -2768,19 +2846,22 @@ export const bookingRepository = {
       logger.info(`[Transaction] 5. Executing: SELECT amount FROM payment_authorization_splits WHERE booking_id = '${realId}'`);
       const { data: dbSplits, error: dbSplitsErr } = await supabase
         .from('payment_authorization_splits')
-        .select('amount')
-        .eq('booking_id', realId);
+        .select('amount,transaction_reference,display_order')
+        .eq('booking_id', realId).order('display_order', { ascending: true });
 
       let readBackTotal = calculatedTotal; // default: trust calculated total if table unavailable
       if (dbSplitsErr) {
         const isSchemaMiss = dbSplitsErr.message?.includes('schema cache') || dbSplitsErr.message?.includes('not found');
-        if (isSchemaMiss) {
+        if (isSchemaMiss && !formattedSplits.some(s => s.transaction_reference)) {
           logger.warn(`[Transaction] payment_authorization_splits not in schema cache; skipping DB read-after-write for splits. Using in-memory total.`);
         } else {
           throw new Error(`READ_AFTER_WRITE_VERIFICATION_FAILED: Could not read back splits from database: ${dbSplitsErr.message}`);
         }
       } else {
         readBackTotal = (dbSplits || []).reduce((sum, s) => sum + Math.round(Number(s.amount) * 100), 0) / 100;
+        if ((dbSplits || []).length !== formattedSplits.length || formattedSplits.some((s, i) => (s.transaction_reference || null) !== (dbSplits[i]?.transaction_reference || null))) {
+          throw new Error('READ_AFTER_WRITE_VERIFICATION_FAILED: Payment split references did not persist.');
+        }
       }
 
       // 7. Log Final booking amount after update query (readBackTotal and dbCustomerPrice)
@@ -2797,6 +2878,11 @@ export const bookingRepository = {
       }
 
       logger.info(`[Transaction] Commit successful for booking ${realId}. Splits total: $${calculatedTotal.toFixed(2)}`);
+      await mirrorBookingPaymentSplits(realId, formattedSplits, booking.currency || 'USD');
+      await bookingRepository.bumpAuthorizationRevision(realId, {
+        reason: reason || 'Payment authorization amount or merchant split changed',
+        actor: adminId
+      });
       logger.info(`[Transaction] --- updatePaymentSplitsAndTotal END ---`);
 
       // Return refreshed full booking representation
@@ -2897,6 +2983,12 @@ export const bookingRepository = {
       });
     } catch (audErr) {
       logger.warn(`[updatePricingAtomic] Audit insert warning for ${base.id}:`, audErr.message);
+    }
+
+    const totalChanged = Math.abs(Number(base.customer_price || base.total_amount || 0) - Number(customerTotal || 0)) > 0.001;
+    const currencyChanged = String(base.currency || 'USD').toUpperCase() !== String(currency || 'USD').toUpperCase();
+    if (totalChanged || currencyChanged) {
+      await bookingRepository.bumpAuthorizationRevision(base.id, { reason: reason || 'Customer price or authorization currency changed', actor: adminId });
     }
 
     const updated = await bookingRepository.getById(base.id);
@@ -3455,14 +3547,15 @@ export const bookingRepository = {
   },
 
   saveAuthorizationSnapshot: async (snapshotData) => {
-    const snapId = snapshotData.id || `auth_snap_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const snapId = snapshotData.id || randomUUID();
     const record = { ...snapshotData, id: snapId, created_at: snapshotData.created_at || new Date().toISOString() };
-    authSnapshotsMemoryStore.set(snapId, record);
     try {
-      await supabase.from('authorization_snapshots').insert(record);
+      const { error } = await supabase.from('authorization_snapshots').insert(record);
+      if (error) throw new Error(error.message);
     } catch (e) {
-      logger.warn(`authorization_snapshots insert notice (stored in memory store): ${e.message}`);
+      if (process.env.NODE_ENV !== 'test') throw new Error(`AUTHORIZATION_EVIDENCE_PERSISTENCE_FAILED: ${e.message}`);
     }
+    authSnapshotsMemoryStore.set(snapId, record);
     return record;
   },
 

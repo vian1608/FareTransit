@@ -15,9 +15,11 @@ import AdminLogin from '../features/admin/pages/AdminLoginPage';
 import AdminDashboard from '../features/admin/pages/AdminDashboardPage';
 import AdminCreateBookingPage from '../features/admin/pages/AdminCreateBookingPage';
 import AdminVouchersPage from '../features/admin/pages/AdminVouchersPage';
+import AdminCarRentalOrdersPage from '../features/admin/pages/AdminCarRentalOrdersPage';
 import AdminVoucherShortcut from '../features/admin/components/AdminVoucherShortcut';
 import OneWayConfirmation from '../features/bookings/pages/OneWayConfirmationPage';
 import RoundTripConfirmation from '../features/bookings/pages/RoundTripConfirmationPage';
+import ReservationDetailsPage from '../features/bookings/pages/ReservationDetailsPage';
 import TermsAndConditions from '../shared/pages/TermsAndConditionsPage';
 import ContactInfo from '../shared/pages/ContactInfoPage';
 import NotFoundPage from '../shared/pages/NotFoundPage';
@@ -47,14 +49,33 @@ import {
 import { PaymentBootstrap, TokenizedPaymentPage } from '../features/journey/TokenizedPaymentRoutes';
 
 import CarRentalsHomePage from '../features/cars/pages/CarRentalsHomePage';
+import CarRentalCallLandingPage from '../features/cars/pages/CarRentalCallLandingPage';
 import CarRentalLocationPage from '../features/cars/pages/CarRentalLocationPage';
+import CarRentalAirportPage, { CarRentalAirportHubPage } from '../features/cars/pages/CarRentalAirportPage';
 import CarSearchUrlGuard from '../features/cars/pages/CarSearchUrlGuard';
+import CarRentalCheckoutPage from '../features/cars/pages/CarRentalCheckoutPage';
+import CarRentalConfirmationPage from '../features/cars/pages/CarRentalConfirmationPage';
 import HotelSearchPage from '../features/hotels/pages/HotelSearchPage';
 import HotelDestinationPage from '../features/hotels/pages/HotelDestinationPage';
 
 function LegacyAirlineRedirect() {
   const { airlineSlug } = useParams();
   return <Navigate to={`/book/${airlineSlug}`} replace />;
+}
+
+function BookingConfirmationCompatibilityRoute() {
+  const { confirmationCode } = useParams();
+  const code = String(confirmationCode || '');
+  if (code.startsWith('r_')) return <BookingConfirmationRoute />;
+
+  const readToken = typeof window !== 'undefined'
+    ? sessionStorage.getItem(`reservationReadToken:${code}`)
+    : null;
+  if (readToken?.startsWith('r_')) {
+    return <Navigate to={`/booking-confirmed/${encodeURIComponent(readToken)}`} replace />;
+  }
+
+  return <Navigate to={`/reservation/${encodeURIComponent(code)}`} replace />;
 }
 
 function AdminDashboardWithVoucherShortcut() {
@@ -86,10 +107,15 @@ function App() {
                 <Route path="/hotels/results" element={<HotelSearchPage />} />
                 <Route path="/hotels/:destinationSlug" element={<HotelDestinationPage />} />
 
-                {/* Car Rentals: results are URL-authoritative and copy/paste safe. */}
+                {/* Car Rentals: Enterprise inventory, FareTransit checkout, and paid-search call traffic. */}
                 <Route path="/car-rentals" element={<CarRentalsHomePage />} />
+                <Route path="/car-rental/call-now" element={<CarRentalCallLandingPage />} />
+                <Route path="/car-rental/airport" element={<CarRentalAirportHubPage />} />
+                <Route path="/car-rental/airport/:airportCode" element={<CarRentalAirportPage />} />
                 <Route path="/car-rentals/search" element={<CarSearchUrlGuard />} />
                 <Route path="/car-rentals/results" element={<CarSearchUrlGuard />} />
+                <Route path="/car-rentals/checkout/:quoteToken" element={<CarRentalCheckoutPage />} />
+                <Route path="/car-rentals/confirmation/:publicToken" element={<CarRentalConfirmationPage />} />
                 <Route path="/car-rentals/:locationSlug" element={<CarRentalLocationPage />} />
 
                 {/* Legacy Amtrak Route Redirect */}
@@ -101,6 +127,7 @@ function App() {
                 <Route path="/admin/login" element={<AdminLogin />} />
                 <Route path="/admin/dashboard" element={<AdminDashboardWithVoucherShortcut />} />
                 <Route path="/admin/vouchers" element={<AdminVouchersPage />} />
+                <Route path="/admin/car-orders" element={<AdminCarRentalOrdersPage />} />
                 <Route path="/admin/bookings/new" element={<AdminCreateBookingPage />} />
                 <Route path="/admin/bookings/:code" element={<AdminDashboard />} />
 
@@ -201,10 +228,11 @@ function App() {
 
                 <Route path="/authorize/:token" element={<PassengerAuthorization />} />
                 <Route path="/confirmation/success" element={<LegacyPaymentSuccessRoute />} />
-                <Route path="/booking-confirmed/:confirmationCode" element={<BookingConfirmationRoute />} />
+                <Route path="/booking-confirmed/:confirmationCode" element={<BookingConfirmationCompatibilityRoute />} />
                 <Route path="/booking-confirmed" element={<LegacyPaymentSuccessRoute />} />
 
                 <Route path="/my-bookings" element={<MyBookings />} />
+                <Route path="/reservation/:reference" element={<ReservationDetailsPage />} />
                 <Route path="/signin" element={<SignIn />} />
                 <Route path="/signup" element={<SignUp />} />
                 <Route path="/confirmation/one-way" element={<OneWayConfirmation />} />

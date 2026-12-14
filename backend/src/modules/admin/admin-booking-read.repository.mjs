@@ -5,6 +5,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const BOOKING_DETAIL_COLUMNS = [
   'id','confirmation_code','status','payment_status','total_amount','customer_price','supplier_price',
+  'transaction_reference','provider_payment_id','payment_provider',
   'discount_percent','discount_amount','currency','passenger_name','email','phone','internal_notes',
   'original_api_price','created_at','updated_at','version','authorization_token','authorization_status',
   'authorized_amount','airline_code','airline_name','airline_logo_url','airline_confirmation_number',
@@ -18,10 +19,14 @@ const BOOKING_DETAIL_COLUMNS = [
 
 const BOOKING_CORE_COLUMNS = [
   'id','confirmation_code','status','payment_status','total_amount','customer_price','supplier_price',
+  'transaction_reference','provider_payment_id','payment_provider',
   'discount_percent','discount_amount','currency','passenger_name','email','phone','internal_notes',
   'original_api_price','created_at','updated_at','voucher_id','voucher_code','voucher_discount',
   'price_before_voucher','minimum_payable_floor'
 ].join(',');
+
+// Preserve the legacy reduced projection for installations before migration 127.
+const LEGACY_BOOKING_CORE_COLUMNS = BOOKING_CORE_COLUMNS.replace(',transaction_reference,provider_payment_id,payment_provider','');
 
 const LIST_COLUMNS = [
   'id','confirmation_code','status','payment_status','customer_price','total_amount','currency',
@@ -30,12 +35,15 @@ const LIST_COLUMNS = [
 ].join(',');
 const LIST_CORE_COLUMNS = 'id,confirmation_code,status,payment_status,total_amount,currency,passenger_name,email,phone,created_at,updated_at';
 
-const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry';
+const TRAVELLER_COLUMNS = 'id,booking_id,role,title,first_name,middle_name,last_name,date_of_birth,gender,nationality,passport_number,passport_expiry,passenger_sequence,is_primary,created_at';
+const LEGACY_TRAVELLER_COLUMNS = TRAVELLER_COLUMNS.replace(',passenger_sequence,is_primary', '');
 const CONTACT_COLUMNS = 'id,booking_id,email,country_code,phone_number';
 const FLIGHT_COLUMNS = 'id,booking_id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,duration,stops,cabin_class,created_at';
 const PAYMENT_COLUMNS = 'id,booking_id,payment_provider,payment_amount,currency,payment_status,payment_date,refund_reference_id,refund_amount,refund_reason,refund_timestamp,created_at';
 const PAYMENT_METHOD_COLUMNS = 'id,booking_id,payment_provider,provider_payment_method_id,cardholder_name,card_brand,card_last4,card_exp_month,card_exp_year,billing_email,billing_address_line1,billing_address_line2,billing_city,billing_state,billing_postal_code,billing_country,billing_phone,removed_at,updated_at';
-const SPLIT_COLUMNS = 'id,booking_id,merchant_name,amount,currency,created_at,updated_at';
+const SPLIT_COLUMNS = 'id,booking_id,merchant_name,merchant_type,merchant_code,amount,currency,display_order,created_at,updated_at,removed_at,transaction_reference';
+const SPLIT_CORE_COLUMNS = 'id,booking_id,merchant_name,amount,currency,display_order,created_at,updated_at,removed_at';
+const LEGACY_SPLIT_COLUMNS = 'id,booking_id,merchant_name,amount,currency,created_at,updated_at';
 
 function mapFlightToSegment(flight, index) {
   const direction = ['return', 'inbound'].includes(String(flight.leg || '').toLowerCase()) ? 'return' : 'outbound';
@@ -72,26 +80,61 @@ async function safeResult(promise, fallback) {
 async function loadCore(identifier) {
   const raw = String(identifier || '').trim();
   if (!raw) return null;
-  const applyIdentifier = query => UUID_RE.test(raw) ? query.eq('id', raw) : query.eq('confirmation_code', raw);
+  const applyIdentifier = query => {
+    if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
+    return UUID_RE.test(raw) ? query.eq('id', raw) : query.eq('confirmation_code', raw);
+  };
 
   let result = await applyIdentifier(supabase.from('bookings').select(BOOKING_DETAIL_COLUMNS)).maybeSingle();
   if (result.error && isSchemaDrift(result.error)) {
     result = await applyIdentifier(supabase.from('bookings').select(BOOKING_CORE_COLUMNS)).maybeSingle();
+    if (result.error && isSchemaDrift(result.error)) {
+      result = await applyIdentifier(supabase.from('bookings').select(LEGACY_BOOKING_CORE_COLUMNS)).maybeSingle();
+    }
   }
   if (result.error) throw new Error(result.error.message);
   return result.data || null;
 }
 
+async function loadPaymentSplits(bookingId) {
+  const legacy = await safeResult(
+    supabase.from('payment_authorization_splits').select(LEGACY_SPLIT_COLUMNS + ',transaction_reference,display_order,merchant_type,merchant_code').eq('booking_id', bookingId).order('display_order', { ascending: true }).order('created_at', { ascending: true }),
+    []
+  );
+  if ((legacy.data || []).length) return { data: legacy.data.map((row, index) => ({ ...row, display_order: row.display_order || index + 1, _source: 'payment_authorization_splits' })), error: null };
+
+  let canonical = await safeResult(
+    supabase.from('booking_payment_splits').select(SPLIT_COLUMNS).eq('booking_id', bookingId).is('removed_at', null).order('display_order', { ascending: true }),
+    []
+  );
+  if (canonical.error && isSchemaDrift(canonical.error)) {
+    canonical = await safeResult(
+      supabase.from('booking_payment_splits').select(SPLIT_CORE_COLUMNS).eq('booking_id', bookingId).is('removed_at', null).order('display_order', { ascending: true }),
+      []
+    );
+  }
+  return { data: canonical.data || [], error: canonical.error || legacy.error || null };
+}
+
+async function loadTravellers(bookingId) {
+  let result = await safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []);
+  if (result.error && /passenger_sequence|is_primary/i.test(result.error.message || '')) {
+    result = await safeResult(supabase.from('travellers').select(LEGACY_TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }).order('id', { ascending: true }), []);
+  }
+  return result;
+}
+
 async function loadDetailRelations(bookingId) {
   const [travellersRes, contactsRes, flightsRes, paymentsRes, methodRes, splitsRes] = await Promise.all([
-    safeResult(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId), []),
-    safeResult(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId), []),
+    loadTravellers(bookingId),
+    safeResult(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeResult(supabase.from('flights').select(FLIGHT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), []),
     safeResult(supabase.from('payments').select(PAYMENT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(5), []),
     safeResult(supabase.from('booking_payment_methods').select(PAYMENT_METHOD_COLUMNS).eq('booking_id', bookingId).is('removed_at', null).maybeSingle(), null),
-    safeResult(supabase.from('booking_payment_splits').select(SPLIT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), [])
+    loadPaymentSplits(bookingId)
   ]);
 
+  if (travellersRes.error || contactsRes.error) throw new Error('Unable to load current passenger or contact details. Refresh and retry.');
   return {
     travellers: travellersRes.data || [],
     contacts: contactsRes.data || [],
@@ -115,6 +158,7 @@ function buildListQuery(filters, page, pageSize, columns, includeFlights) {
     .order('created_at', { ascending: false })
     .range(from, to);
 
+  if (process.env.BOOKING_TRASH_ENABLED === 'true') query = query.is('deleted_at', null);
   if (filters.reference) query = query.ilike('confirmation_code', `%${String(filters.reference).trim()}%`);
   if (filters.name) query = query.ilike('passenger_name', `%${String(filters.name).trim()}%`);
   if (filters.email) query = query.ilike('email', `%${String(filters.email).trim()}%`);

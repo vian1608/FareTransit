@@ -1,4 +1,8 @@
+import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, stopCount, explicitDurationMinutes, arrivalDateForDisplay } from './flight-schedule-details.mjs';
+import { emailAirlineLogoCell, emailAirlineLogoUrl } from './email-airline-logo.mjs';
+import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
 import Handlebars from 'handlebars';
+import { orderedPrimaryPassengers, resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
 
 /**
  * Canonical Airline Lookup Service & Itinerary Builder
@@ -21,6 +25,7 @@ export const AIRLINE_DIRECTORY = [
   { name: 'KLM', iataCode: 'KL', icaoCode: 'KLM', logoUrl: '/airlines/kl.png' },
   { name: 'Emirates', iataCode: 'EK', icaoCode: 'UAE', logoUrl: '/airlines/ek.png' },
   { name: 'Qatar Airways', iataCode: 'QR', icaoCode: 'QTR', logoUrl: '/airlines/qr.png' },
+  { name: 'Royal Air Maroc', iataCode: 'AT', icaoCode: 'RAM', logoUrl: '/airlines/at.png' },
   { name: 'Turkish Airlines', iataCode: 'TK', icaoCode: 'THY', logoUrl: '/airlines/tk.png' },
   { name: 'Singapore Airlines', iataCode: 'SQ', icaoCode: 'SIA', logoUrl: '/airlines/sq.png' },
   { name: 'Cathay Pacific', iataCode: 'CX', icaoCode: 'CPA', logoUrl: '/airlines/cx.png' },
@@ -149,17 +154,19 @@ export function getAirlineName(carrierCode) {
 
 export function resolveAirlineName(carrierCode, providedName) {
   const code = String(carrierCode || '').trim().toUpperCase();
-  if (!genericAirlineName(providedName)) return String(providedName).trim();
+  const supplied = String(providedName || '').trim();
+  const codePlaceholder = code && new RegExp(`^${code}\\s+Airlines?$`, 'i').test(supplied);
   const found = getAirlineName(code);
+  if (found && (genericAirlineName(supplied) || codePlaceholder)) return found;
+  if (!genericAirlineName(supplied) && !codePlaceholder) return supplied;
   if (found) return found;
-  return code ? `${code} Airlines` : '';
+  return code || '';
 }
 
 export function getCarrierLogoUrl(carrierCode) {
   const code = String(carrierCode || '').trim().toUpperCase();
   if (!code) return '';
-  const match = AIRLINE_DIRECTORY.find(a => a.iataCode === code);
-  return match?.logoUrl || `https://assets.duffel.com/img/airlines/for-floor/sq/${code}.png`;
+  return emailAirlineLogoUrl(code);
 }
 
 function extractRawSegments(bookingOrSegments) {
@@ -190,7 +197,8 @@ function extractRawSegments(bookingOrSegments) {
       departure_time: f.departure_time_str || f.departure_time || '',
       arrival_time: f.arrival_time_str || f.arrival_time || '',
       cabin: f.cabin_class || f.cabin || 'Economy',
-      stop_count: Number.parseInt(f.stops || 0, 10)
+      stop_count: stopCount(f.stops ?? f.stop_count),
+      duration: f.duration ?? null
     }));
   }
 
@@ -201,7 +209,7 @@ function extractRawSegments(bookingOrSegments) {
   return rawSegments;
 }
 
-function normalizeSegment(s, idx, totalInDir, bookingContext = {}) {
+function normalizeSegment(s, idx, totalInDir, bookingContext = {}, journeyIndex = 1, journeyRole = 'OUTBOUND', itineraryType = 'ONE_WAY') {
   const rawFlightNumber = s.flight_number || s.flightNumber || s.number || '';
   const providedName = s.airline_name || s.carrier_name || s.airline || bookingContext.airline_name || bookingContext.airline || bookingContext.carrier_name || '';
   let code = String(s.marketing_carrier_code || s.carrier_code || s.carrier || s.airline_code || bookingContext.carrier_code || bookingContext.airline_code || '').trim().toUpperCase();
@@ -216,6 +224,9 @@ function normalizeSegment(s, idx, totalInDir, bookingContext = {}) {
   return {
     id: s.id || `seg_${idx}`,
     sequence: s.segment_sequence !== undefined ? Number.parseInt(s.segment_sequence, 10) : idx + 1,
+    journeyIndex: Number(s.journey_index || s.journeyIndex || journeyIndex || 1),
+    journeyRole: String(s.journey_role || s.journeyRole || journeyRole || 'OUTBOUND').toUpperCase(),
+    itineraryType,
     airlineName,
     carrierCode: code,
     operatingCarrier: s.operating_carrier || s.operatingCarrier || '',
@@ -233,7 +244,8 @@ function normalizeSegment(s, idx, totalInDir, bookingContext = {}) {
     arrivalTime: s.arrival_time || s.arrival_time_str || s.arrivalTime || s.arrival?.time || '',
     cabinClass: s.cabin || s.cabin_class || s.class || s.cabinClass || 'Economy',
     aircraft: s.aircraft || s.aircraft_type || s.equipment || '',
-    stops: s.stops !== undefined ? Number.parseInt(s.stops, 10) : (s.stop_count !== undefined ? Number.parseInt(s.stop_count, 10) : Math.max(0, totalInDir - 1))
+    durationMinutes: explicitDurationMinutes(s.durationMinutes ?? s.duration_minutes ?? s.duration),
+    stops: stopCount(s.stops ?? s.stop_count) ?? (Array.isArray(s.fare_details?.segments) && s.fare_details.segments.length > 1 ? s.fare_details.segments.length - 1 : 0)
   };
 }
 
@@ -242,11 +254,11 @@ function rememberPresentation(booking, itinerary) {
   const key = String(booking.confirmation_code || booking.confirmationCode || booking.id || '').trim();
   if (!key) return;
   presentationCache.set(key, {
-    passengers: Array.isArray(booking.travellers) ? booking.travellers : (Array.isArray(booking.passengers) ? booking.passengers : []),
+    passengers: orderedPrimaryPassengers([booking.travellers, booking.passengers, booking.traveller_details].find(value => Array.isArray(value) && value.length) || [], booking.passenger_name || booking.passengerName),
     contacts: Array.isArray(booking.contacts) ? booking.contacts : [],
     email: booking.email || booking.customerEmail || '',
     phone: booking.phone || booking.customerPhone || '',
-    passengerName: booking.passenger_name || booking.passengerName || '',
+    passengerName: resolvePrimaryPassengerName(booking),
     itinerary
   });
   if (presentationCache.size > MAX_PRESENTATION_CACHE) {
@@ -254,61 +266,103 @@ function rememberPresentation(booking, itinerary) {
   }
 }
 
+function normalizeCanonicalItineraryType(value, rawSegments = []) {
+  const raw = String(value || '').trim().toUpperCase().replace(/[-\s]+/g, '_');
+  if (raw === 'MULTI_CITY' || raw === 'MULTICITY') return 'MULTI_CITY';
+  if (raw === 'ROUND_TRIP' || raw === 'ROUNDTRIP') return 'ROUND_TRIP';
+  if (raw === 'ONE_WAY' || raw === 'ONEWAY') return 'ONE_WAY';
+  const hasReturn = rawSegments.some(segment => ['return', 'inbound'].includes(String(segment?.journey_role || segment?.journey_direction || segment?.direction || segment?.leg || '').toLowerCase()));
+  return hasReturn ? 'ROUND_TRIP' : 'ONE_WAY';
+}
+
 export function buildCanonicalItinerary(bookingOrSegments) {
   const bookingContext = (!Array.isArray(bookingOrSegments) && bookingOrSegments && typeof bookingOrSegments === 'object') ? bookingOrSegments : {};
-  let rawSegments = extractRawSegments(bookingOrSegments).filter(s => {
+  const rawSegments = extractRawSegments(bookingOrSegments).filter(s => {
     if (!s || typeof s !== 'object') return false;
     return Boolean(s.origin_airport || s.origin_code || s.originCode || s.origin || s.departure?.airport || s.departure_airport || s.destination_airport || s.destination_code || s.destinationCode || s.destination || s.arrival?.airport || s.arrival_airport || s.flight_number || s.flightNumber || s.carrier_code || s.airline_name || s.airline);
   });
 
-  const outboundRaw = rawSegments.filter(s => !['return', 'inbound'].includes(String(s.journey_direction || s.direction || s.leg || '').toLowerCase()));
-  const returnRaw = rawSegments.filter(s => ['return', 'inbound'].includes(String(s.journey_direction || s.direction || s.leg || '').toLowerCase()));
-  const effectiveOutbound = outboundRaw.length ? outboundRaw : (returnRaw.length ? [] : rawSegments);
+  const explicitType = bookingContext.itinerary_type || bookingContext.itineraryType || rawSegments.find(Boolean)?.trip_type || rawSegments.find(Boolean)?.itinerary_type;
+  const tripType = normalizeCanonicalItineraryType(explicitType, rawSegments);
+  let journeys = [];
+  let outbound = [];
+  let returnSegments = [];
 
-  const itinerary = {
-    outbound: effectiveOutbound.map((s, i) => normalizeSegment(s, i, effectiveOutbound.length, bookingContext)),
-    return: returnRaw.map((s, i) => normalizeSegment(s, i, returnRaw.length, bookingContext))
-  };
+  if (tripType === 'MULTI_CITY') {
+    const grouped = new Map();
+    rawSegments.forEach(segment => {
+      const journeyIndex = Math.max(1, Number(segment.journey_index || segment.journeyIndex || 1));
+      if (!grouped.has(journeyIndex)) grouped.set(journeyIndex, []);
+      grouped.get(journeyIndex).push(segment);
+    });
+    journeys = [...grouped.entries()].sort(([a], [b]) => a - b).map(([journeyIndex, group]) => {
+      group.sort((a, b) => Number(a.segment_sequence || a.sequence || 0) - Number(b.segment_sequence || b.sequence || 0));
+      const segments = group.map((segment, index) => normalizeSegment(segment, index, group.length, bookingContext, journeyIndex, 'TRIP', tripType));
+      return { journeyIndex, role: 'TRIP', label: `Trip ${journeyIndex}`, segments };
+    });
+    outbound = journeys.flatMap(journey => journey.segments);
+  } else if (tripType === 'ROUND_TRIP') {
+    const isReturn = segment => ['return', 'inbound'].includes(String(segment.journey_role || segment.journey_direction || segment.direction || segment.leg || '').toLowerCase());
+    const outboundRaw = rawSegments.filter(segment => !isReturn(segment));
+    const returnRaw = rawSegments.filter(isReturn);
+    outbound = outboundRaw.map((segment, index) => normalizeSegment(segment, index, outboundRaw.length, bookingContext, 1, 'OUTBOUND', tripType));
+    returnSegments = returnRaw.map((segment, index) => normalizeSegment(segment, index, returnRaw.length, bookingContext, 2, 'RETURN', tripType));
+    if (outbound.length) journeys.push({ journeyIndex: 1, role: 'OUTBOUND', label: 'Outbound', segments: outbound });
+    if (returnSegments.length) journeys.push({ journeyIndex: 2, role: 'RETURN', label: 'Return', segments: returnSegments });
+  } else {
+    outbound = rawSegments.map((segment, index) => normalizeSegment(segment, index, rawSegments.length, bookingContext, 1, 'OUTBOUND', tripType));
+    if (outbound.length) journeys = [{ journeyIndex: 1, role: 'OUTBOUND', label: 'One Way', segments: outbound }];
+  }
+
+  const itinerary = { tripType, journeys, outbound, return: returnSegments };
   rememberPresentation(bookingContext, itinerary);
   return itinerary;
+}
+
+function hasPassengerValue(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return Boolean(normalized && !['not provided','not specified','not available','unknown','n/a','na','null','undefined','-','–','—'].includes(normalized));
 }
 
 function passengerRowsHtml(data) {
   const passengers = Array.isArray(data?.passengers) && data.passengers.length
     ? data.passengers
     : [{ first_name: String(data?.passengerName || '').split(' ')[0] || 'Passenger', last_name: String(data?.passengerName || '').split(' ').slice(1).join(' ') }];
-  return passengers.map((p, index) => {
+  const manifest = passengerManifest(passengers);
+  const renderRow = (p, index) => {
     const name = [p.title, p.first_name || p.firstName, p.middle_name || p.middleName, p.last_name || p.lastName].filter(Boolean).join(' ') || `Passenger ${index + 1}`;
     const dob = p.date_of_birth || p.dateOfBirth || '';
     const gender = p.gender || '';
     const nationality = p.nationality || '';
-    const role = p.role || p.passenger_type || p.passengerType || 'adult';
+    const roleLabel = passengerLabel(p);
     const passport = p.passport_number || p.passportNumber || '';
     const expiry = p.passport_expiry || p.passportExpiry || '';
     return `
       <div style="border:1px solid #eadfe3;border-radius:10px;padding:13px 14px;margin-top:${index ? '10px' : '0'};background:#fff;">
-        <div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">Passenger ${index + 1} · ${escapeHtml(displayRole(role))}</div>
+        <div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.6px;">Passenger ${index + 1} · ${escapeHtml(roleLabel)}</div>
         <div style="font-size:17px;color:#1f2937;font-weight:800;margin:5px 0 9px;">${escapeHtml(name)}</div>
-        <table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
-          <tr><td style="padding:4px 0;color:#667085;">Date of Birth</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(dob))}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Gender</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(displayGender(gender))}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Nationality</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(nationality || 'Not provided')}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Passport / Document</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${maskDocument(passport)}</td></tr>
-          <tr><td style="padding:4px 0;color:#667085;">Document Expiry</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(expiry))}</td></tr>
-        </table>
+        ${[dob, gender, nationality, passport, expiry].some(hasPassengerValue) ? `<table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
+          ${hasPassengerValue(dob) ? `<tr><td style="padding:4px 0;color:#667085;">Date of Birth</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(dob))}</td></tr>` : ''}
+          ${hasPassengerValue(gender) ? `<tr><td style="padding:4px 0;color:#667085;">Gender</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(displayGender(gender))}</td></tr>` : ''}
+          ${hasPassengerValue(nationality) ? `<tr><td style="padding:4px 0;color:#667085;">Nationality</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(nationality || 'Not provided')}</td></tr>` : ''}
+          ${hasPassengerValue(passport) ? `<tr><td style="padding:4px 0;color:#667085;">Passport / Document</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${maskDocument(passport)}</td></tr>` : ''}
+          ${hasPassengerValue(expiry) ? `<tr><td style="padding:4px 0;color:#667085;">Document Expiry</td><td style="padding:4px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(formatDisplayDate(expiry))}</td></tr>` : ''}
+        </table>` : ''}
       </div>`;
-  }).join('');
+  };
+  return `<div style="font-size:13px;color:#334155;margin-bottom:10px;">${escapeHtml(manifest.summary)}${manifest.occupiedSeats === null ? '' : ` · ${manifest.occupiedSeats} occupied seats`}</div>` + manifest.groups.map(group => `<div style="margin-top:12px;font-size:13px;font-weight:800;color:#1e3a5f;">${escapeHtml(group.label)} (${group.rows.length})</div>` + group.rows.map(row => renderRow(passengers[row.index], row.index)).join('')).join('');
 }
 
 function contactHtml(data) {
   const primary = data?.contacts?.[0] || {};
   const email = primary.email || data?.email || '';
   const phone = primary.phone_number || primary.phone || data?.phone || '';
+  if (!hasPassengerValue(email) && !hasPassengerValue(phone)) return '';
   return `
     <div style="margin-top:12px;border-top:1px solid #f0e8eb;padding-top:10px;">
       <table role="presentation" width="100%" style="border-collapse:collapse;font-size:13px;">
-        <tr><td style="padding:5px 0;color:#667085;">Contact Email</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;word-break:break-all;">${escapeHtml(email || 'Not provided')}</td></tr>
-        <tr><td style="padding:5px 0;color:#667085;">Contact Phone</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(phone || 'Not provided')}</td></tr>
+        ${hasPassengerValue(email) ? `<tr><td style="padding:5px 0;color:#667085;">Contact Email</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;word-break:break-all;">${escapeHtml(email || 'Not provided')}</td></tr>` : ''}
+        ${hasPassengerValue(phone) ? `<tr><td style="padding:5px 0;color:#667085;">Contact Phone</td><td style="padding:5px 0;text-align:right;color:#1f2937;font-weight:700;">${escapeHtml(phone || 'Not provided')}</td></tr>` : ''}
       </table>
     </div>`;
 }
@@ -320,27 +374,29 @@ function renderItineraryGroupHtml(label, segments) {
   const cards = segments.map((seg, index) => {
     const flight = [seg.carrierCode, seg.flightNumber].filter(Boolean).join(' ') || 'Flight number pending';
     const layover = index < segments.length - 1
-      ? calculateLayoverDuration(seg.arrivalDate, seg.arrivalTime, segments[index + 1].departureDate, segments[index + 1].departureTime)
+      ? connectionDetails(seg, segments[index + 1])
       : null;
     return `
       <div style="border:1px solid #e2e8f0;border-radius:10px;padding:13px 14px;margin-top:10px;background:#fff;">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
-          <div><div style="font-size:14px;font-weight:800;color:#1f2937;">${escapeHtml(seg.airlineName || 'Airline details pending')}</div><div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(flight)} · ${escapeHtml(seg.cabinClass || 'Economy')}</div></div>
-          <div style="font-size:12px;color:#64748b;text-align:right;">${escapeHtml(formatDisplayDate(seg.departureDate))}</div>
-        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;"><tr>
+          ${emailAirlineLogoCell(seg.carrierCode, seg.airlineName)}
+          <td style="vertical-align:middle;"><div style="font-size:14px;font-weight:800;color:#1f2937;">${escapeHtml(seg.airlineName || 'Airline details pending')}</div><div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(flight)} · ${escapeHtml(seg.cabinClass || 'Economy')}</div></td>
+          <td style="font-size:12px;color:#64748b;text-align:right;vertical-align:middle;padding-left:8px;">${escapeHtml(formatDisplayDate(seg.departureDate))}</td>
+        </tr></table>
         <table role="presentation" width="100%" style="border-collapse:collapse;margin-top:12px;">
           <tr>
             <td style="width:42%;vertical-align:top;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.originCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.departureTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.originName || '')}</div></td>
             <td style="width:16%;text-align:center;color:#9f1239;font-size:20px;font-weight:900;">→</td>
-            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div></td>
+            <td style="width:42%;vertical-align:top;text-align:right;"><div style="font-size:20px;font-weight:900;color:#173a63;">${escapeHtml(seg.destinationCode || '—')}</div><div style="font-size:13px;font-weight:700;color:#1f2937;">${escapeHtml(formatDisplayTime(seg.arrivalTime))}</div><div style="font-size:11px;color:#64748b;">${escapeHtml(seg.destinationName || '')}</div>${arrivalDateForDisplay(seg) ? `<div style="font-size:11px;color:#64748b;">${escapeHtml(formatDisplayDate(arrivalDateForDisplay(seg)))}${arrivalDayLabel(seg)?' ('+escapeHtml(arrivalDayLabel(seg))+')':''}</div>`:''}</td>
           </tr>
         </table>
+        <div style="text-align:center;color:#475569;font-size:12px;font-weight:700;margin-top:10px;">${escapeHtml(segmentDetails(seg))}</div>
         ${seg.aircraft ? `<div style="margin-top:8px;font-size:11px;color:#64748b;">Aircraft: ${escapeHtml(seg.aircraft)}</div>` : ''}
       </div>
       ${layover ? `<div style="text-align:center;color:#8a5a00;font-size:12px;font-weight:700;padding:7px 0 0;">${escapeHtml(layover)} at ${escapeHtml(seg.destinationCode || '')}</div>` : ''}`;
   }).join('');
 
-  return `<div style="margin-top:14px;"><div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.7px;">${escapeHtml(label)}</div><div style="font-size:14px;color:#173a63;font-weight:800;margin-top:3px;">${escapeHtml(first.originCode)} → ${escapeHtml(last.destinationCode)}</div>${cards}</div>`;
+  return `<div style="margin-top:14px;"><div style="font-size:12px;color:#9f1239;font-weight:800;text-transform:uppercase;letter-spacing:.7px;">${escapeHtml(label)}</div><div style="font-size:14px;color:#173a63;font-weight:800;margin-top:3px;">${escapeHtml(first.originCode)} → ${escapeHtml(last.destinationCode)}</div><div style="font-size:12px;color:#475569;margin-top:5px;">${escapeHtml(journeyDetails(segments))}</div>${cards}</div>`;
 }
 
 if (!Handlebars.helpers.bookingPassengerDetails) {
@@ -354,11 +410,17 @@ if (!Handlebars.helpers.bookingPassengerDetails) {
 if (!Handlebars.helpers.bookingItineraryDetails) {
   Handlebars.registerHelper('bookingItineraryDetails', confirmationCode => {
     const data = presentationCache.get(String(confirmationCode || '').trim());
-    const itinerary = data?.itinerary || { outbound: [], return: [] };
-    if (!itinerary.outbound.length && !itinerary.return.length) {
+    const itinerary = data?.itinerary || { tripType: 'ONE_WAY', journeys: [], outbound: [], return: [] };
+    const journeys = Array.isArray(itinerary.journeys) && itinerary.journeys.length
+      ? itinerary.journeys
+      : [
+          ...(itinerary.outbound?.length ? [{ label: itinerary.return?.length ? 'Outbound' : 'One Way', segments: itinerary.outbound }] : []),
+          ...(itinerary.return?.length ? [{ label: 'Return', segments: itinerary.return }] : [])
+        ];
+    if (!journeys.length) {
       return new Handlebars.SafeString('<div style="padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;color:#64748b;font-size:13px;">No saved flight itinerary segments were found for this booking.</div>');
     }
-    return new Handlebars.SafeString(`${renderItineraryGroupHtml('Outbound Journey', itinerary.outbound)}${renderItineraryGroupHtml('Return Journey', itinerary.return)}`);
+    return new Handlebars.SafeString(journeys.map(journey => renderItineraryGroupHtml(journey.label, journey.segments || [])).join(''));
   });
 }
 
@@ -366,22 +428,18 @@ export function calculateTripSummary(bookingOrItinerary) {
   const itinerary = buildCanonicalItinerary(bookingOrItinerary);
   const outbound = itinerary.outbound || [];
   const returnSegs = itinerary.return || [];
-  let tripType = 'One Way';
-  let isRoundTrip = false;
-  let isOpenJaw = false;
-  if (outbound.length && returnSegs.length) {
-    const firstOutboundOrigin = outbound[0].originCode;
-    const lastReturnDest = returnSegs[returnSegs.length - 1].destinationCode;
-    if (firstOutboundOrigin && lastReturnDest && firstOutboundOrigin !== lastReturnDest) {
-      tripType = 'Open Jaw';
-      isOpenJaw = true;
-    } else {
-      tripType = 'Round Trip';
-      isRoundTrip = true;
-    }
-  }
+  const journeys = itinerary.journeys || [];
+  const canonicalType = itinerary.tripType || 'ONE_WAY';
+  const tripType = canonicalType === 'MULTI_CITY' ? 'Multi-City' : (canonicalType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way');
+  const isRoundTrip = canonicalType === 'ROUND_TRIP';
+  const isOpenJaw = false;
+
   let stopsSummary = '';
-  if (isRoundTrip || isOpenJaw) {
+  if (canonicalType === 'MULTI_CITY') {
+    const flightCount = journeys.reduce((sum, journey) => sum + (journey.segments?.length || 0), 0);
+    const connections = journeys.reduce((sum, journey) => sum + Math.max(0, (journey.segments?.length || 0) - 1), 0);
+    stopsSummary = `${journeys.length} trip${journeys.length === 1 ? '' : 's'} · ${flightCount} flight${flightCount === 1 ? '' : 's'}${connections ? ` · ${connections} connection${connections === 1 ? '' : 's'}` : ''}`;
+  } else if (canonicalType === 'ROUND_TRIP') {
     const outboundStops = Math.max(0, outbound.length - 1);
     const returnStops = Math.max(0, returnSegs.length - 1);
     if (!outboundStops && !returnStops) stopsSummary = 'Nonstop both ways';
@@ -390,12 +448,19 @@ export function calculateTripSummary(bookingOrItinerary) {
     const outboundStops = Math.max(0, outbound.length - 1);
     stopsSummary = outboundStops === 0 ? 'Nonstop' : `${outbound.length} flights · ${outboundStops} connection${outboundStops > 1 ? 's' : ''}`;
   }
+
   let routeSummary = '';
-  if (outbound.length) {
-    const outAirports = [outbound[0].originCode, ...outbound.map(s => s.destinationCode)].filter(Boolean);
+  if (canonicalType === 'MULTI_CITY') {
+    routeSummary = journeys.map(journey => {
+      const segments = journey.segments || [];
+      return segments.length ? `${segments[0].originCode} → ${segments[segments.length - 1].destinationCode}` : '';
+    }).filter(Boolean).join(' · ');
+  } else if (outbound.length) {
+    const outAirports = [outbound[0].originCode, ...outbound.map(segment => segment.destinationCode)].filter(Boolean);
     routeSummary = outAirports.join(' → ');
-    if (returnSegs.length) routeSummary += ` → ${returnSegs.map(s => s.destinationCode).filter(Boolean).join(' → ')}`;
+    if (returnSegs.length) routeSummary += ` → ${returnSegs.map(segment => segment.destinationCode).filter(Boolean).join(' → ')}`;
   }
+
   let passengerCount = 1;
   if (bookingOrItinerary && typeof bookingOrItinerary === 'object') {
     if (Array.isArray(bookingOrItinerary.travellers) && bookingOrItinerary.travellers.length) passengerCount = bookingOrItinerary.travellers.length;
@@ -403,7 +468,7 @@ export function calculateTripSummary(bookingOrItinerary) {
   }
   const pnr = String(bookingOrItinerary?.airline_confirmation_number || bookingOrItinerary?.airlineConfirmationNumber || bookingOrItinerary?.airline_pnr || bookingOrItinerary?.pnr || '').trim().toUpperCase();
   const isTicketed = /^[A-Z0-9]{6}$/.test(pnr);
-  return { tripType, routeSummary, stopsSummary, bannerText: `${tripType} · ${stopsSummary}`, passengerCount, passengerText: `${passengerCount} Passenger${passengerCount > 1 ? 's' : ''}`, isTicketed, pnr: isTicketed ? pnr : null };
+  return { tripType, canonicalTripType: canonicalType, routeSummary, stopsSummary, bannerText: `${tripType} · ${stopsSummary}`, passengerCount, passengerText: `${passengerCount} Passenger${passengerCount > 1 ? 's' : ''}`, isRoundTrip, isOpenJaw, isTicketed, pnr: isTicketed ? pnr : null };
 }
 
 export function getArrivalDayShiftLabel(depDateStr, arrDateStr) {

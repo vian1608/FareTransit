@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
-import { parseGdsLine } from '../../utils/gdsItineraryHelper';
+import { segmentDetails, arrivalDateForDisplay } from '../../utils/flightScheduleDetails';
+import React, { useRef, useState } from 'react';
+import { confirmItineraryImport } from './confirmItineraryImport';
+import { parseGdsLine, resolveAirlineName } from '../../utils/gdsItineraryHelper';
+import { canonicalizeSegments, normalizeItineraryType, validateJourneyContinuity } from '../../utils/itineraryArchitecture';
+import AirlineLogo from '../AirlineLogo';
+import { itineraryDateError, rolloverYear } from '../../utils/adminBookingRules';
 import AdminItineraryHelpModal from './AdminItineraryHelpModal';
 
 export default function AdminItineraryImportModal({
@@ -17,7 +22,7 @@ export default function AdminItineraryImportModal({
   const [outboundYear, setOutboundYear] = useState(currentYear);
   const [outboundText, setOutboundText] = useState('');
 
-  const [returnYear, setReturnYear] = useState(currentYear);
+  const [returnYear, setReturnYear] = useState('auto');
   const [returnText, setReturnText] = useState('');
 
   const [multiCityJourneys, setMultiCityJourneys] = useState([
@@ -28,15 +33,27 @@ export default function AdminItineraryImportModal({
   const [parsedPreview, setParsedPreview] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importLock = useRef(false);
+  const closeWhenIdle = () => { if (!importLock.current) onClose(); };
 
   if (!isOpen) return null;
 
-  const parseTextToSegments = (text, year) => {
+  const parseTextToSegments = (text, year, precedingDate = '') => {
     if (!text || !text.trim()) return [];
     const lines = text.split('\n').filter(l => l.trim().length > 0);
     const segs = [];
     lines.forEach((line, idx) => {
-      const parsed = parseGdsLine(line, year, idx + 1);
+      const previousDate = segs[segs.length - 1]?.departureDate || precedingDate;
+      const baseYear = year === 'auto' ? (previousDate.slice(0, 4) || currentYear) : (segs[segs.length - 1]?.departureDate?.slice(0, 4) || year);
+      let parsed = parseGdsLine(line, baseYear, idx + 1);
+      if (parsed?.error) throw new Error(parsed.error);
+      const yearless = /(?:^|\s)\d{1,2}[A-Z]{3}(?=\s|$)/i.test(line);
+      const nextYear = parsed && rolloverYear(previousDate, parsed.departureDate, yearless, year === 'auto' || segs.length > 0);
+      if (nextYear) {
+        parsed = parseGdsLine(line, nextYear, idx + 1);
+        if (parsed?.error) throw new Error(parsed.error);
+      }
       if (parsed) {
         segs.push({
           id: `seg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -44,10 +61,12 @@ export default function AdminItineraryImportModal({
           flightNumber: parsed.flight_number || parsed.flightNumber || '',
           carrier_code: parsed.carrier_code || parsed.carrierCode || '',
           flight_number: parsed.flight_number || parsed.flightNumber || '',
-          originAirport: parsed.origin_airport || parsed.originAirport || '',
-          destinationAirport: parsed.destination_airport || parsed.destinationAirport || '',
-          origin_airport: parsed.origin_airport || parsed.originAirport || '',
-          destination_airport: parsed.destination_airport || parsed.destinationAirport || '',
+          originAirport: parsed.origin_airport || parsed.originAirport || parsed.departureAirport || '',
+          destinationAirport: parsed.destination_airport || parsed.destinationAirport || parsed.arrivalAirport || '',
+          departureAirport: parsed.departureAirport || parsed.origin_airport || parsed.originAirport || '',
+          arrivalAirport: parsed.arrivalAirport || parsed.destination_airport || parsed.destinationAirport || '',
+          origin_airport: parsed.origin_airport || parsed.originAirport || parsed.departureAirport || '',
+          destination_airport: parsed.destination_airport || parsed.destinationAirport || parsed.arrivalAirport || '',
           departureDate: parsed.departure_date || parsed.departureDate || '',
           departure_date: parsed.departure_date || parsed.departureDate || '',
           arrivalDate: parsed.arrival_date || parsed.arrivalDate || parsed.departure_date || '',
@@ -56,11 +75,13 @@ export default function AdminItineraryImportModal({
           departure_time: parsed.departure_time || parsed.departureTime || '',
           arrivalTime: parsed.arrival_time || parsed.arrivalTime || '',
           arrival_time: parsed.arrival_time || parsed.arrivalTime || '',
-          cabin: parsed.cabin || 'Economy'
+          cabin: parsed.cabin || 'Economy',
+          stop_count: parsed.stop_count ?? 0,
+          duration: parsed.duration || null
         });
       }
     });
-    return segs;
+    return segs; // Arrival date is determined per flight, not from the next connection's departure date.
   };
 
   const handleSelectTripType = (type) => {
@@ -100,16 +121,16 @@ export default function AdminItineraryImportModal({
           setErrorMsg('Outbound GDS lines are required for One Way import.');
           return;
         }
-        outboundSegs = parseTextToSegments(outboundText, outboundYear).map(s => ({ ...s, journey_direction: 'outbound' }));
+        outboundSegs = parseTextToSegments(outboundText, outboundYear).map((s, index) => ({ ...s, journey_direction: 'outbound', direction: 'outbound', journey_index: 1, journey_role: 'OUTBOUND', segment_sequence: index + 1 }));
         combinedSegments = outboundSegs;
       } else if (tripType === 'round-trip') {
         if (!outboundText.trim()) {
           setErrorMsg('Outbound GDS lines are required for Round Trip import.');
           return;
         }
-        outboundSegs = parseTextToSegments(outboundText, outboundYear).map(s => ({ ...s, journey_direction: 'outbound' }));
+        outboundSegs = parseTextToSegments(outboundText, outboundYear).map((s, index) => ({ ...s, journey_direction: 'outbound', direction: 'outbound', journey_index: 1, journey_role: 'OUTBOUND', segment_sequence: index + 1 }));
         if (returnText.trim()) {
-          returnSegs = parseTextToSegments(returnText, returnYear).map(s => ({ ...s, journey_direction: 'return' }));
+          returnSegs = parseTextToSegments(returnText, returnYear, outboundSegs[outboundSegs.length - 1]?.departureDate || '').map((s, index) => ({ ...s, journey_direction: 'return', direction: 'return', journey_index: 2, journey_role: 'RETURN', segment_sequence: index + 1 }));
         }
         combinedSegments = [...outboundSegs, ...returnSegs];
       } else if (tripType === 'multi-city') {
@@ -120,7 +141,9 @@ export default function AdminItineraryImportModal({
             const segs = parseTextToSegments(journey.text, journey.year).map(s => ({
               ...s,
               journey_direction: 'multi_city',
-              journey_index: idx + 1
+              direction: 'multi_city',
+              journey_index: idx + 1,
+              journey_role: 'TRIP'
             }));
             mcSegs.push(...segs);
           }
@@ -137,8 +160,22 @@ export default function AdminItineraryImportModal({
         return;
       }
 
+      const dateError = itineraryDateError(combinedSegments);
+      if (dateError) { setErrorMsg(dateError); return; }
+      const itineraryType = normalizeItineraryType(tripType);
+      combinedSegments = canonicalizeSegments(combinedSegments, itineraryType);
+      const continuity = validateJourneyContinuity(combinedSegments, itineraryType);
+      if (!continuity.valid) {
+        setErrorMsg(continuity.message);
+        return;
+      }
+      outboundSegs = combinedSegments.filter(segment => segment.journey_role === 'OUTBOUND');
+      returnSegs = combinedSegments.filter(segment => segment.journey_role === 'RETURN');
+      mcSegs = combinedSegments.filter(segment => segment.journey_role === 'TRIP');
+
       setParsedPreview({
         tripType,
+        itineraryType,
         outboundSegments: outboundSegs,
         returnSegments: returnSegs,
         multiCityJourneys: mcSegs,
@@ -150,13 +187,13 @@ export default function AdminItineraryImportModal({
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (importLock.current || !parsedPreview) return;
     if (existingItineraryHasData && !confirmReplace) {
       setConfirmReplace(true);
       return;
     }
-    onConfirmImport(parsedPreview);
-    onClose();
+    await confirmItineraryImport({lock:importLock,preview:parsedPreview,onImport:onConfirmImport,onClose,onBusy:setImporting,onError:setErrorMsg});
   };
 
   return (
@@ -167,7 +204,7 @@ export default function AdminItineraryImportModal({
         backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px'
       }}>
-        <div style={{
+        <div role="dialog" aria-modal="true" aria-label="Import Flight Itinerary from GDS" aria-busy={importing} style={{
           backgroundColor: '#ffffff', borderRadius: '12px', width: '100%', maxWidth: '720px',
           maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', padding: '24px'
         }}>
@@ -182,7 +219,7 @@ export default function AdminItineraryImportModal({
                   type="button"
                   aria-label="Itinerary import help"
                   title="Itinerary import help"
-                  onClick={() => setIsHelpOpen(true)}
+                  disabled={importing} onClick={() => setIsHelpOpen(true)}
                   style={{
                     background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '50%',
                     width: '28px', height: '28px', fontWeight: 'bold', cursor: 'pointer',
@@ -196,13 +233,14 @@ export default function AdminItineraryImportModal({
                 Paste GDS text lines (Amadeus / Sabre / Apollo) to build itinerary segments
               </div>
             </div>
-            <button onClick={onClose} style={{ border: 'none', background: 'transparent', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>
+            <button type="button" disabled={importing} onClick={closeWhenIdle} style={{ border: 'none', background: 'transparent', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>
               ✕
             </button>
           </div>
 
+        {importing && <div role="status" aria-live="polite" style={{background:'#eff6ff',border:'1px solid #bfdbfe',color:'#12345b',padding:'12px 14px',borderRadius:'6px',marginBottom:'16px'}}>Saving itinerary and refreshing the booking. Please do not submit again.</div>}
         {errorMsg && (
-          <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '16px' }}>
+          <div role="alert" style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '16px' }}>
             ⚠️ {errorMsg}
           </div>
         )}
@@ -276,8 +314,7 @@ export default function AdminItineraryImportModal({
                       onChange={(e) => setOutboundYear(e.target.value)}
                       style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}
                     >
-                      <option value="2026">2026</option>
-                      <option value="2027">2027</option>
+                      {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                     </select>
                   </div>
                 </div>
@@ -301,8 +338,7 @@ export default function AdminItineraryImportModal({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '12px', color: '#64748b' }}>Year:</span>
                       <select value={outboundYear} onChange={(e) => setOutboundYear(e.target.value)} style={{ padding: '3px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}>
-                        <option value="2026">2026</option>
-                        <option value="2027">2027</option>
+                        {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                       </select>
                     </div>
                   </div>
@@ -322,8 +358,8 @@ export default function AdminItineraryImportModal({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '12px', color: '#64748b' }}>Year:</span>
                       <select value={returnYear} onChange={(e) => setReturnYear(e.target.value)} style={{ padding: '3px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '12px' }}>
-                        <option value="2026">2026</option>
-                        <option value="2027">2027</option>
+                        <option value="auto">Auto (based on outbound)</option>
+                        {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                       </select>
                     </div>
                   </div>
@@ -349,11 +385,10 @@ export default function AdminItineraryImportModal({
                 {multiCityJourneys.map((journey, idx) => (
                   <div key={journey.id} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px', marginBottom: '12px', backgroundColor: '#f8fafc' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span style={{ fontWeight: 700, fontSize: '13px', color: '#8b1236' }}>Flight / Leg #{idx + 1}</span>
+                      <span style={{ fontWeight: 700, fontSize: '13px', color: '#8b1236' }}>Trip #{idx + 1}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <select value={journey.year} onChange={(e) => handleUpdateMultiCityJourney(journey.id, 'year', e.target.value)} style={{ padding: '2px 6px', fontSize: '12px', borderRadius: '4px' }}>
-                          <option value="2026">2026</option>
-                          <option value="2027">2027</option>
+                          {Array.from({ length: 4 }, (_, i) => String(Number(currentYear) + i - 1)).map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
                         {multiCityJourneys.length > 1 && (
                           <button onClick={() => handleRemoveMultiCityJourney(journey.id)} style={{ border: 'none', background: 'none', color: '#ef4444', fontSize: '12px', cursor: 'pointer' }}>
@@ -376,7 +411,7 @@ export default function AdminItineraryImportModal({
                   onClick={handleAddMultiCityJourney}
                   style={{ width: '100%', padding: '8px', border: '1px dashed #8b1236', borderRadius: '6px', backgroundColor: '#fff5f7', color: '#8b1236', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
                 >
-                  + Add Flight / Leg Box
+                  + Add Trip
                 </button>
               </div>
             )}
@@ -400,18 +435,20 @@ export default function AdminItineraryImportModal({
               {parsedPreview.allSegments.map((seg, idx) => (
                 <div key={idx} style={{ border: '1px solid #cbd5e1', borderRadius: '6px', padding: '10px 14px', backgroundColor: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <span style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', padding: '2px 6px', borderRadius: '4px', backgroundColor: seg.journey_direction === 'return' ? '#3b82f6' : '#8b1236', color: '#ffffff', marginRight: '8px' }}>
-                      {seg.journey_direction || 'outbound'}
+                    <span style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', padding: '2px 6px', borderRadius: '4px', backgroundColor: seg.journey_role === 'RETURN' ? '#3b82f6' : '#8b1236', color: '#ffffff', marginRight: '8px' }}>
+                      {parsedPreview.itineraryType === 'MULTI_CITY' ? `Trip ${seg.journey_index}` : (seg.journey_role === 'RETURN' ? 'Return' : (parsedPreview.itineraryType === 'ONE_WAY' ? 'One Way' : 'Outbound'))}
                     </span>
-                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{seg.carrierCode} {seg.flightNumber}</strong>
+                    <span style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: '7px' }}><AirlineLogo carrierCode={seg.carrierCode || seg.carrier_code} airlineName={resolveAirlineName(seg.carrierCode || seg.carrier_code)} size={24} /></span>
+                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{resolveAirlineName(seg.carrierCode || seg.carrier_code)} {seg.carrierCode || seg.carrier_code} {seg.flightNumber || seg.flight_number}</strong>
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: '10px' }}>Cabin: {seg.cabin || 'Economy'}</span>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginTop: '4px' }}>
-                      {seg.departureAirport} → {seg.arrivalAirport}
+                      {seg.departureAirport || seg.originAirport || seg.origin_airport} → {seg.arrivalAirport || seg.destinationAirport || seg.destination_airport}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', fontSize: '12px', color: '#475569' }}>
                     <div>Dep: {seg.departureDate} @ {seg.departureTime}</div>
-                    <div>Arr: {seg.arrivalDate || seg.departureDate} @ {seg.arrivalTime}</div>
+                    <div>Arr: {arrivalDateForDisplay({originCode:seg.origin_airport||seg.originAirport,destinationCode:seg.destination_airport||seg.destinationAirport,departureDate:seg.departureDate,departureTime:seg.departureTime,arrivalDate:seg.arrivalDate,arrivalTime:seg.arrivalTime,duration:seg.duration}) || seg.arrivalDate || seg.departureDate} @ {seg.arrivalTime}</div>
+                    <div>{segmentDetails({originCode:seg.origin_airport||seg.originAirport,destinationCode:seg.destination_airport||seg.destinationAirport,departureDate:seg.departureDate,departureTime:seg.departureTime,arrivalDate:seg.arrivalDate,arrivalTime:seg.arrivalTime,stops:seg.stop_count??seg.stops??0,duration:seg.duration})}</div>
                   </div>
                 </div>
               ))}
@@ -421,18 +458,18 @@ export default function AdminItineraryImportModal({
 
         {/* Modal Footer */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '20px' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#ffffff', color: '#475569', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
+          <button type="button" disabled={importing} onClick={closeWhenIdle} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#ffffff', color: '#475569', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
             Cancel
           </button>
 
           <div>
             {step === 'preview' ? (
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={() => setStep('input')} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
+                <button type="button" disabled={importing} onClick={() => { if (!importLock.current) { setConfirmReplace(false); setStep('input'); } }} style={{ padding: '8px 16px', border: '1px solid #cbd5e1', borderRadius: '6px', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
                   Back to Edit
                 </button>
-                <button onClick={handleConfirm} style={{ padding: '8px 18px', border: 'none', borderRadius: '6px', backgroundColor: '#8b1236', color: '#ffffff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
-                  {confirmReplace ? 'Confirm Overwrite & Import' : 'Confirm Import'}
+                <button type="button" disabled={importing} aria-busy={importing} onClick={handleConfirm} style={{ padding: '8px 18px', border: 'none', borderRadius: '6px', backgroundColor: '#8b1236', color: '#ffffff', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
+                  {importing ? 'Importing…' : confirmReplace ? 'Confirm Overwrite & Import' : 'Confirm Import'}
                 </button>
               </div>
             ) : (

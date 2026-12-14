@@ -1,3 +1,4 @@
+import { explicitDurationMinutes, durationLabel, stopCount } from '../../shared/utils/flight-schedule-details.mjs';
 import { getAirlineName, resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
 function clean(value) {
@@ -84,8 +85,8 @@ export const itineraryMapper = {
       arrival_date: arrDate,
       departure_time_str: depTimeStr,
       arrival_time_str: arrTimeStr,
-      duration: flight.duration || null,
-      stops: typeof flight.stops === 'number' ? flight.stops : 0,
+      duration: durationLabel(explicitDurationMinutes(flight.durationMinutes ?? flight.duration_minutes ?? flight.duration)) || null,
+      stops: stopCount(flight.stops ?? flight.stop_count) ?? 0,
       cabin_class: flight.class || flight.cabinClass || flight.cabin_class || 'Economy',
       fare_details: flight.price || flight.fareDetails || null,
     };
@@ -120,6 +121,7 @@ export const itineraryMapper = {
         },
         class: legRow.cabin_class,
         stops: legRow.stops,
+        duration: legRow.duration,
         price: legRow.fare_details,
         segments: legRow.fare_details?.segments || null
       };

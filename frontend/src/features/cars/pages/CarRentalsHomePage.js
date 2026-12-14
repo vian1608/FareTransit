@@ -2,6 +2,9 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import MobileServiceSwitcher from '../../../shared/components/MobileServiceSwitcher';
+import { travelImages } from '../../../shared/data/travelImages';
+import TravelImage from '../../../shared/components/TravelImage';
+import '../../../shared/styles/TravelVisualCards.css';
 import { SUPPORT_PHONE_HREF, SUPPORT_PHONE_DISPLAY } from '../../../shared/constants/supportContact';
 import './CarRentalsHomePage.css';
 import './CarRentalBrandLogos.css';
@@ -32,6 +35,15 @@ const RENTAL_BRANDS = [
     name: 'Sixt',
     logo: 'https://upload.wikimedia.org/wikipedia/commons/f/f4/Sixt_Logo_2023.svg'
   }
+];
+
+const AIRPORT_GUIDES = [
+  { code: 'DFW', city: 'Dallas–Fort Worth', slug: 'dfw' },
+  { code: 'MCO', city: 'Orlando', slug: 'mco' },
+  { code: 'MIA', city: 'Miami', slug: 'mia' },
+  { code: 'FLL', city: 'Fort Lauderdale', slug: 'fll' },
+  { code: 'LAX', city: 'Los Angeles', slug: 'lax' },
+  { code: 'JFK', city: 'New York', slug: 'jfk' }
 ];
 
 const HOW_IT_WORKS = [
@@ -151,7 +163,7 @@ function CarRentalsHomePage() {
       </Helmet>
 
       <main>
-        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title">
+        <section className="car-ppc-hero" aria-labelledby="car-rental-hero-title" style={{ '--car-hero-image': `url("${travelImages.cars.hero}")`, '--car-hero-mobile-image': `url("${travelImages.cars.mobileHero}")`, '--car-hero-fallback': `url("${travelImages.cars.fallback}")` }}>
           <div className="car-ppc-hero__overlay" aria-hidden="true" />
           <div className="container car-ppc-hero__content">
             <MobileServiceSwitcher active="cars" />
@@ -191,6 +203,7 @@ function CarRentalsHomePage() {
             <div className="car-brand-grid" aria-label="Rental brands">
               {RENTAL_BRANDS.map((brand) => (
                 <div className="car-brand-card car-brand-card--logo" key={brand.key} title={brand.name}>
+                  <div className="car-brand-logo-plate">
                   <img
                     className={`car-brand-logo car-brand-logo--${brand.key}`}
                     src={brand.logo}
@@ -198,6 +211,7 @@ function CarRentalsHomePage() {
                     loading="lazy"
                     decoding="async"
                   />
+                  </div>
                 </div>
               ))}
             </div>
@@ -206,6 +220,31 @@ function CarRentalsHomePage() {
               Brand availability varies by location and travel dates. FareTransit is not affiliated with or endorsed by
               the brands displayed unless expressly stated.
             </p>
+          </div>
+        </section>
+
+        <section className="car-how-section" aria-labelledby="airport-rental-guides-title">
+          <div className="container">
+            <span className="car-ppc-section-eyebrow">Airport car rental guides</span>
+            <h2 id="airport-rental-guides-title">Start With Your Arrival Airport</h2>
+            <p className="car-ppc-section-lead">
+              Planning an airport pickup? Review location-specific guidance for vehicle categories, one-way rentals,
+              weekly rentals, nearby trip areas and practical driving considerations before you book.
+            </p>
+            <div className="car-how-grid">
+              {AIRPORT_GUIDES.map((airport) => (
+                <Link className="car-how-card car-airport-guide-card" to={`/car-rental/airport/${airport.slug}`} key={airport.code}>
+                  <div className="ft-guide-image car-airport-image"><TravelImage src={travelImages.cars.card} fallback={travelImages.cars.fallback} /></div>
+                  <div className="car-how-card__icon"><i className="fas fa-plane-arrival" aria-hidden="true" /></div>
+                  <h3>{airport.code} Car Rental</h3>
+                  <p>{airport.city} airport rental planning and booking assistance.</p>
+                  <span className="car-airport-guide-link">View airport guide →</span>
+                </Link>
+              ))}
+            </div>
+            <div style={{ marginTop: '22px', textAlign: 'center' }}>
+              <Link className="car-ppc-button car-ppc-button--outline" to="/car-rental/airport">Browse All Airport Car Rental Guides</Link>
+            </div>
           </div>
         </section>
 
@@ -256,6 +295,7 @@ function CarRentalsHomePage() {
               Ask about the vehicle category that best fits your passengers, luggage, destination, and travel plans.
             </p>
 
+            <div className="ft-vehicle-feature"><TravelImage src={travelImages.cars.hero} fallback={travelImages.cars.fallback} /><p>Vehicle imagery is illustrative; actual models depend on supplier availability.</p></div>
             <div className="car-vehicle-grid">
               {VEHICLE_TYPES.map((vehicle) => (
                 <div className="car-vehicle-card" key={vehicle.label}>
@@ -265,37 +305,9 @@ function CarRentalsHomePage() {
               ))}
             </div>
 
-            <div className="car-vehicle-callout">
-              <div>
-                <strong>Not sure which vehicle you need?</strong>
-                <span>Tell our specialist about your trip and passenger needs.</span>
-              </div>
-              <CallButton className="car-ppc-button car-ppc-button--primary">Call a Rental Specialist</CallButton>
-            </div>
           </div>
         </section>
 
-        <section className="car-conversion-section" aria-labelledby="car-conversion-title">
-          <div className="container">
-            <div className="car-conversion-card">
-              <div className="car-conversion-card__icon"><i className="fas fa-headset" aria-hidden="true" /></div>
-              <div className="car-conversion-card__copy">
-                <span className="car-ppc-section-eyebrow">Reservation assistance</span>
-                <h2 id="car-conversion-title">Need Help Finding a Rental Car?</h2>
-                <p>Call our reservation team and tell us where and when you need the vehicle.</p>
-              </div>
-              <div className="car-conversion-card__actions">
-                <CallButton className="car-ppc-button car-ppc-button--primary">
-                  Call {SUPPORT_PHONE_DISPLAY}
-                </CallButton>
-                <Link className="car-ppc-button car-ppc-button--outline" to="/contact">
-                  <i className="fas fa-envelope" aria-hidden="true" />
-                  <span>Contact Us</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <section className="car-faq-section" aria-labelledby="car-faq-title">
           <div className="container car-faq-container">

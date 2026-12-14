@@ -8,11 +8,11 @@ const textExtensions = new Set([
   '.txt', '.xml', '.yml', '.yaml', '.toml', '.ini', '.conf', '.env',
 ]);
 
-const stalePhone = /(?:\+?1[\s.-]?)?\(?213\)?[\s.-]?965[\s.-]?9727/g;
-const currentDisplay = '+1 (888) 780-8855';
-const currentTelNumber = '+18887808855';
+const stalePhone = /(?:\+?1[\s.-]?)?(?:\(?213\)?[\s.-]?965[\s.-]?9727|\(?888\)?[\s.-]?780[\s.-]?8855)/g;
+const currentDisplay = '+1 (800) 952-3332';
+const currentTelNumber = '+18009523332';
 const currentTel = `tel:${currentTelNumber}`;
-const currentSchema = '+1-888-780-8855';
+const currentSchema = '+1-800-952-3332';
 
 // These are deliberately non-business examples/fixtures. They model passenger/PII input,
 // not FareTransit public contact information, and must not be rewritten as business data.

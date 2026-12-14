@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { passengerManifest } from '../../../shared/utils/passengerManifest';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_HREF } from '../../../shared/constants/supportContact';
@@ -9,10 +10,24 @@ function PassengerAuthorizationPage() {
   const [loading, setLoading] = useState(true);
   const [authData, setAuthData] = useState(null);
   const [error, setError] = useState(null);
+  const [errorCode, setErrorCode] = useState(null);
 
   const [checkboxAccepted, setCheckboxAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [authorizedSuccess, setAuthorizedSuccess] = useState(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const submitLock = useRef(false);
+  const checkStatus = async () => {
+    const res = await fetch(`/api/authorizations/${encodeURIComponent(token)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      const err = new Error(data.error?.message || 'Unable to verify authorization.');
+      err.code = data.error?.code;
+      throw err;
+    }
+    setAuthData(data.authorization);
+    return data.authorization;
+  };
 
   useEffect(() => {
     async function fetchAuth() {
@@ -22,11 +37,15 @@ function PassengerAuthorizationPage() {
         const data = await res.json();
 
         if (!res.ok || !data.success) {
-          throw new Error(data.error?.message || 'Failed to load authorization request.');
+          const requestError = new Error(data.error?.message || 'Failed to load authorization request.');
+          requestError.code = data.error?.code || 'AUTHORIZATION_LOAD_FAILED';
+          throw requestError;
         }
 
+        setErrorCode(null);
         setAuthData(data.authorization);
       } catch (err) {
+        setErrorCode(err.code || 'AUTHORIZATION_LOAD_FAILED');
         setError(err.message);
       } finally {
         setLoading(false);
@@ -39,7 +58,8 @@ function PassengerAuthorizationPage() {
   }, [token]);
 
   const handleAuthorize = async () => {
-    if (!checkboxAccepted || !authData) return;
+    if (!checkboxAccepted || !authData || submitLock.current) return;
+    submitLock.current = true;
 
     const rawLast4 = String(authData.cardLast4 || '').replace(/\D/g, '');
     const validLast4 = /^\d{4}$/.test(rawLast4) ? rawLast4 : null;
@@ -52,6 +72,8 @@ function PassengerAuthorizationPage() {
     try {
       setSubmitting(true);
       setError(null);
+      setErrorCode(null);
+      setSubmissionUncertain(false);
 
       const res = await fetch('/api/authorizations/accept', {
         method: 'POST',
@@ -64,13 +86,30 @@ function PassengerAuthorizationPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error?.message || 'Authorization submission failed.');
+        const requestError = new Error(data.error?.message || 'Authorization submission failed.');
+        requestError.code = data.error?.code;
+        throw requestError;
       }
 
       setAuthorizedSuccess(true);
     } catch (err) {
-      setError(err.message);
+      // A lost HTTP response does not mean that consent failed. Read the current revision before offering another submission.
+      try {
+        const latest = await checkStatus();
+        if (['ACCEPTED','AUTHORIZED'].includes(String(latest.status).toUpperCase()) && !latest.reconciliationPending) {
+          setError(null);
+          setAuthorizedSuccess(true);
+        } else {
+          setSubmissionUncertain(true);
+        }
+      } catch (verificationError) {
+        if (['AUTHORIZATION_SUPERSEDED','EXPIRED','NOT_FOUND','AUTHORIZATION_REVOKED','AUTHORIZATION_DECLINED'].includes(verificationError.code)) {
+          setErrorCode(verificationError.code);
+          setError(verificationError.message);
+        } else setSubmissionUncertain(true);
+      }
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
@@ -88,23 +127,63 @@ function PassengerAuthorizationPage() {
     );
   }
 
+  if (submissionUncertain || authData?.reconciliationPending) {
+    return <div className="auth-page-container"><div className="auth-card-shell" role="status" style={{textAlign:'center',padding:'2rem'}}>
+      <h2>Checking your authorization</h2><p>We could not confirm the final status. Your consent may already have been recorded. Please verify before submitting again.</p>
+      <button className="auth-primary-btn" type="button" disabled={submitting} onClick={async () => {
+        setSubmitting(true);
+        try {
+          const latest=await checkStatus();
+          if (latest.reconciliationPending) {
+            // Reconcile an already-recorded consent through the idempotent backend, never generate a fresh consent.
+            const res=await fetch('/api/authorizations/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,recoverOnly:true})});
+            const result=await res.json();
+            if (!res.ok || !result.success) return;
+            await checkStatus();
+            setAuthorizedSuccess(true);
+          }
+          setSubmissionUncertain(false); setError(null);
+        } catch (err) { setErrorCode(err.code); if (['AUTHORIZATION_SUPERSEDED','EXPIRED','NOT_FOUND','AUTHORIZATION_REVOKED','AUTHORIZATION_DECLINED'].includes(err.code)) {setError(err.message);setSubmissionUncertain(false);setAuthData(null);} }
+        finally {setSubmitting(false);}
+      }}>{submitting?'Checking…':'Check authorization status'}</button>
+      <Link to="/contact" className="auth-btn-secondary">Contact Support</Link>
+    </div></div>;
+  }
+
   if (error || !authData) {
+    const lifecycle = {
+      AUTHORIZATION_SUPERSEDED: { title: 'Authorization Updated', message: 'This reservation changed after this authorization request was issued. Please use the newest authorization email from FareTransit.' },
+      INVALIDATED: { title: 'Authorization Updated', message: 'This reservation changed after this authorization request was issued. Please use the newest authorization email from FareTransit.' },
+      EXPIRED: { title: 'Authorization Link Expired', message: 'This secure authorization link has expired. Contact FareTransit to receive a new authorization request.' },
+      NOT_FOUND: { title: 'Authorization Link Invalid', message: 'This authorization link is invalid or is no longer available. Contact FareTransit if you need a new request.' },
+      AUTHORIZATION_REVOKED: { title: 'Authorization Revoked', message: 'This authorization request was revoked and can no longer be used. Contact FareTransit for assistance.' },
+      AUTHORIZATION_DECLINED: { title: 'Authorization Already Declined', message: 'This authorization request has already been declined.' }
+    }[errorCode] || { title: 'Authorization Request Issue', message: error || 'We could not load this authorization request.' };
     return (
       <div className="auth-page-container">
-        <Helmet><title>Authorization Request Error | FareTransit</title></Helmet>
+        <Helmet><title>{lifecycle.title} | FareTransit</title></Helmet>
         <div className="auth-card-shell">
           <div className="auth-error-banner">
             <i className="fas fa-exclamation-triangle fa-2x" style={{ color: '#991b1b', marginBottom: '0.75rem' }}></i>
-            <h2 style={{ color: '#991b1b', margin: '0 0 0.5rem', fontSize: '1.4rem' }}>Authorization Request Issue</h2>
-            <p style={{ color: '#7f1d1d', margin: 0, fontSize: '0.98rem', lineHeight: '1.5' }}>
-              {error || 'The requested authorization link is invalid or expired.'}
-            </p>
+            <h2 style={{ color: '#991b1b', margin: '0 0 0.5rem', fontSize: '1.4rem' }}>{lifecycle.title}</h2>
+            <p style={{ color: '#7f1d1d', margin: 0, fontSize: '0.98rem', lineHeight: '1.5' }}>{lifecycle.message}</p>
           </div>
-          <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-            <Link to="/contact" className="auth-btn-secondary">
-              Contact 24/7 Support Desk
-            </Link>
-          </div>
+          <div style={{ textAlign: 'center', marginTop: '1.5rem' }}><Link to="/contact" className="auth-btn-secondary">Contact 24/7 Support Desk</Link></div>
+        </div>
+      </div>
+    );
+  }
+
+  const alreadyAccepted = ['ACCEPTED', 'AUTHORIZED'].includes(String(authData?.status || authData?.authorizationStatus || '').toUpperCase()) && authData?.canAuthorize === false;
+  if (alreadyAccepted) {
+    return (
+      <div className="auth-page-container">
+        <Helmet><title>Reservation Already Authorized | FareTransit</title></Helmet>
+        <div className="auth-card-shell" style={{ textAlign: 'center', padding: '2.5rem 2rem' }}>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#dcfce7', color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>✓</div>
+          <h2 style={{ color: '#7f0d2f', fontSize: '1.65rem', margin: '0 0 0.65rem' }}>Reservation Already Authorized</h2>
+          <p style={{ color: '#5f4a53', lineHeight: '1.6' }}>This exact reservation revision has already been authorized. No further action is required.</p>
+          <Link to={/^FT[0-9]{6}$/i.test(authData.confirmationCode) && authData.bookingId ? `/reservation/${encodeURIComponent(authData.bookingId)}` : `/my-bookings?code=${encodeURIComponent(authData.confirmationCode)}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem', marginTop: '1rem' }}>View My Booking →</Link>
         </div>
       </div>
     );
@@ -122,7 +201,7 @@ function PassengerAuthorizationPage() {
             Reservation Authorized Successfully!
           </h2>
           <p style={{ color: '#5f4a53', fontSize: '1.05rem', lineHeight: '1.6', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
-            Thank you for confirming your itinerary. Our travel specialists have received your authorization and are securing your airline tickets.
+            Thank you for confirming your itinerary. Our travel specialists have received your authorization and will review your reservation. Authorization does not mean payment or ticket issuance is complete.
           </p>
 
           <div style={{ background: '#fffaf0', border: '2px dashed #e2b84d', borderRadius: '12px', padding: '1.25rem', display: 'inline-block', minWidth: '280px', marginBottom: '1.75rem' }}>
@@ -135,7 +214,7 @@ function PassengerAuthorizationPage() {
           </div>
 
           <div>
-            <Link to={`/my-bookings?code=${authData.confirmationCode}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem' }}>
+            <Link to={/^FT[0-9]{6}$/i.test(authData.confirmationCode) && authData.bookingId ? `/reservation/${encodeURIComponent(authData.bookingId)}` : `/my-bookings?code=${encodeURIComponent(authData.confirmationCode)}`} className="auth-primary-btn" style={{ display: 'inline-block', width: 'auto', padding: '0.85rem 2rem' }}>
               View My Booking &rarr;
             </Link>
           </div>
@@ -198,12 +277,34 @@ function PassengerAuthorizationPage() {
             </div>
           </div>
 
+          {/* Frozen passenger manifest — no live-data substitution for older authorizations. */}
+          {(() => { const m = passengerManifest(authData.snapshot?.passenger?.travellers || []); return <div className="auth-section-block"><h4 className="auth-section-title">Passenger breakdown</h4><p>{m.summary}{m.total && m.occupiedSeats !== null ? ` · ${m.occupiedSeats} occupied seats` : ''}</p>{m.groups.map(g => <section key={g.key}><h5>{g.label} ({g.rows.length})</h5>{g.rows.map(p => <div className="auth-info-row" key={p.index}><span className="auth-info-label">{p.name}</span><span className="auth-info-val">{p.label}</span></div>)}</section>)}</div>; })()}
+
           {/* Itinerary */}
           <div className="auth-section-block">
             <h4 className="auth-section-title"><i className="fas fa-plane-departure"></i> Flight Itinerary</h4>
             
             {/* Outbound & Return Journey */}
             {(() => {
+              const snapshotJourneys = authData.snapshot?.itinerary?.journeys || authData.itinerarySnapshot?.canonical?.journeys || [];
+              if (snapshotJourneys.length > 0) {
+                return <>{snapshotJourneys.map((journey, journeyIdx) => {
+                  const segs = journey.segments || [];
+                  const connectionCount = Math.max(0, segs.length - 1);
+                  const label = authData.snapshot?.itinerary?.tripType === 'MULTI_CITY'
+                    ? `Trip ${journey.journeyIndex || journeyIdx + 1}`
+                    : (journey.role === 'RETURN' ? 'Return Journey' : (authData.snapshot?.itinerary?.tripType === 'ONE_WAY' ? 'One Way Journey' : 'Outbound Journey'));
+                  return <div className="auth-flight-card" style={{ marginTop: journeyIdx ? '0.85rem' : 0 }} key={`journey-${journeyIdx}`}>
+                    <div className="auth-flight-tag">{label} ({connectionCount ? `${connectionCount} Connection Stop${connectionCount > 1 ? 's' : ''}` : 'Nonstop'})</div>
+                    {segs.map((seg, idx) => <div key={`seg-${journeyIdx}-${idx}`} style={{ marginTop: idx > 0 ? '0.75rem' : 0, paddingTop: idx > 0 ? '0.75rem' : 0, borderTop: idx > 0 ? '1px dashed #cbd5e1' : 'none' }}>
+                      <div className="auth-flight-airline">Flight #{idx + 1}: {seg.airlineName || seg.carrierCode || 'Airline'} {seg.carrierCode || ''} {seg.flightNumber || ''}</div>
+                      <div className="auth-flight-route">{seg.originName || seg.originCode} ({seg.originCode}) → {seg.destinationName || seg.destinationCode} ({seg.destinationCode})</div>
+                      <div className="auth-flight-details"><span><strong>Departure:</strong> {seg.departureDate} {seg.departureTime}</span><span><strong>Cabin:</strong> {seg.cabinClass || 'Economy'}</span></div>
+                    </div>)}
+                  </div>;
+                })}</>;
+              }
+
               const outboundList = authData.itinerarySnapshot?.outboundSegments || authData.itinerarySnapshot?.canonical?.outbound || (outbound?.carrier_name || outbound?.airline || outbound?.airlineName || outbound?.carrierCode ? [outbound] : []);
               const returnList = authData.itinerarySnapshot?.returnSegments || authData.itinerarySnapshot?.canonical?.return || (returnFlight?.carrier_name || returnFlight?.airline || returnFlight?.airlineName || returnFlight?.carrierCode ? [returnFlight] : []);
 

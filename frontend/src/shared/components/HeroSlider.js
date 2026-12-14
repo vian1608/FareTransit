@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import TravelImage from './TravelImage';
 import MobileServiceSwitcher from './MobileServiceSwitcher';
 import './HeroSlider.css';
 import './HeroSliderMobileOverrides.css';
 
 const ROTATE_MS = 5000;
 
-function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag }) {
+function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, showControls = true }) {
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const count = slides ? slides.length : 0;
@@ -22,7 +23,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
   const goPrev = useCallback(() => goTo(current - 1), [current, goTo]);
 
   useEffect(() => {
-    if (count <= 1 || isPaused) return undefined;
+    if (count <= 1 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % count);
     }, ROTATE_MS);
@@ -44,12 +45,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
   const isHotelSection = serviceNavActive === 'hotels';
   const isCarSection = serviceNavActive === 'cars';
   const defaultEyebrow = isHotelSection
-    ? 'FareTransit — Hotel Booking Assistance'
+    ? 'FareTransit - Hotel Booking Assistance'
     : isCarSection
-      ? 'FareTransit — Car Rental Search'
+      ? 'FareTransit - Car Rental Search'
       : variant === 'rail'
-        ? 'FareTransit — Rail Travel Support'
-        : 'FareTransit — Flight Booking Assistance';
+        ? 'FareTransit - Rail Travel Support'
+        : 'FareTransit - Flight Booking Assistance';
 
   const defaultChips = isHotelSection ? [
     { icon: 'fas fa-user-shield', label: 'Human Hotel Assistance' },
@@ -95,13 +96,12 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
                 aria-hidden={!isCurrent}
               >
                 {bgSrc && (
-                  <img
+                  <TravelImage
                     src={bgSrc}
+                    fallback={item.fallbackImage}
+                    priority={isCurrent}
                     alt={item.alt || ''}
                     className="hero-slider__slide-img"
-                    loading={isCurrent ? 'eager' : 'lazy'}
-                    fetchPriority={isCurrent ? 'high' : 'auto'}
-                    decoding="async"
                   />
                 )}
                 <div className="hero-slider__slide-bg hero-slider__slide-bg--overlay" />
@@ -139,37 +139,39 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag })
               </div>
             </div>
 
-            <div className="hero-slider__controls">
-              <button
-                type="button"
-                className="hero-slider__arrow"
-                onClick={goPrev}
-                aria-label="Previous slide"
-              >
-                <i className="fas fa-chevron-left" aria-hidden="true" />
-              </button>
-              <div className="hero-slider__dots" role="tablist" aria-label="Hero slides">
-                {slides.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === current}
-                    aria-label={`Slide ${index + 1} of ${count}`}
-                    className={`hero-slider__dot ${index === current ? 'hero-slider__dot--active' : ''}`}
-                    onClick={() => goTo(index)}
-                  />
-                ))}
+            {showControls && (
+              <div className="hero-slider__controls">
+                <button
+                  type="button"
+                  className="hero-slider__arrow"
+                  onClick={goPrev}
+                  aria-label="Previous slide"
+                >
+                  <i className="fas fa-chevron-left" aria-hidden="true" />
+                </button>
+                <div className="hero-slider__dots" role="tablist" aria-label="Hero slides">
+                  {slides.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === current}
+                      aria-label={`Slide ${index + 1} of ${count}`}
+                      className={`hero-slider__dot ${index === current ? 'hero-slider__dot--active' : ''}`}
+                      onClick={() => goTo(index)}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="hero-slider__arrow"
+                  onClick={goNext}
+                  aria-label="Next slide"
+                >
+                  <i className="fas fa-chevron-right" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                className="hero-slider__arrow"
-                onClick={goNext}
-                aria-label="Next slide"
-              >
-                <i className="fas fa-chevron-right" aria-hidden="true" />
-              </button>
-            </div>
+            )}
           </div>
         </div>
       </section>

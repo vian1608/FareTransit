@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
 import AdminEmailPreviewModal from '../../../shared/components/admin/AdminEmailPreviewModal';
 import AdminGdsImportModalV2 from './AdminGdsImportModalV2';
+import AirlineReservationEditor from './AirlineReservationEditor';
+import AirlineLogo from '../../../shared/components/AirlineLogo';
+import { MAJOR_AIRLINES, getAirlineName, getAirlineLogoUrl } from '../../../shared/utils/airlineCatalog';
+import { canonicalizeSegments, inferLegacyItineraryType, itineraryTypeLabel, normalizeItineraryType, validateJourneyContinuity } from '../../../shared/utils/itineraryArchitecture';
 import './AdminBookingManagementPanel.css';
 
 const text = value => (value === null || value === undefined ? '' : String(value));
@@ -12,6 +16,24 @@ const num = (value, fallback = 0) => {
 };
 const normalizeStatus = value => text(value || 'PENDING').toUpperCase();
 const unwrapBooking = response => response?.booking || response?.data?.booking || response?.data || response || null;
+const inferAirlineCodeFromName = value => {
+  const target = text(value).trim().toLowerCase();
+  if (!target) return '';
+  return Object.entries(MAJOR_AIRLINES).find(([, name]) => text(name).toLowerCase() === target)?.[0] || '';
+};
+const normalizeMerchantType = (value, merchantName = '', merchantCode = '') => {
+  const explicit = text(value).trim().toUpperCase();
+  if (['AIRLINE', 'FARETRANSIT', 'OTHER'].includes(explicit)) return explicit;
+  if (text(merchantName).trim().toLowerCase() === 'faretransit llc') return 'FARETRANSIT';
+  if (text(merchantCode).trim() || inferAirlineCodeFromName(merchantName)) return 'AIRLINE';
+  return 'OTHER';
+};
+const merchantKey = (type, code = '', name = '') => {
+  const normalizedType = normalizeMerchantType(type, name, code);
+  if (normalizedType === 'AIRLINE') return `AIRLINE:${text(code || inferAirlineCodeFromName(name)).trim().toUpperCase()}`;
+  if (normalizedType === 'FARETRANSIT') return 'FARETRANSIT:';
+  return `OTHER:${text(name).trim().toLowerCase()}`;
+};
 const emailWasSent = value => ['SENT', 'ACCEPTED', 'DELIVERED', 'MANUALLY_SENT'].includes(normalizeStatus(value));
 
 const withTimeout = (promise, ms, label) => {
@@ -51,12 +73,16 @@ const extractSegments = booking => {
 
 const normalizeSegment = (segment = {}, index = 0) => {
   const rawDirection = text(segment.journey_direction || segment.direction || segment.leg || 'outbound').toLowerCase();
-  const direction = ['return', 'inbound'].includes(rawDirection) ? 'return' : 'outbound';
+  const direction = ['return', 'inbound'].includes(rawDirection) ? 'return' : (['multi_city', 'multi-city', 'trip'].includes(rawDirection) ? 'multi_city' : 'outbound');
+  const journeyIndex = Number(segment.journey_index || segment.journeyIndex || (direction === 'return' ? 2 : 1));
+  const journeyRole = text(segment.journey_role || segment.journeyRole || (direction === 'return' ? 'RETURN' : (direction === 'multi_city' ? 'TRIP' : 'OUTBOUND'))).toUpperCase();
   return {
     ...segment,
     _key: segment.id || segment._key || `segment-${Date.now()}-${index}`,
     journey_direction: direction,
     direction,
+    journey_index: journeyIndex,
+    journey_role: journeyRole,
     carrier_name: segment.carrier_name || segment.airline_name || segment.airlineName || segment.airline || '',
     carrier_code: text(segment.carrier_code || segment.marketing_carrier_code || segment.airlineCode).toUpperCase(),
     flight_number: text(segment.flight_number || segment.flightNumber),
@@ -107,18 +133,84 @@ function SectionMessage({ state }) {
   return <div className={`abm-message abm-message--${state.type || 'info'}`}>{state.message}</div>;
 }
 
+function PaymentMerchantSelect({ split, options, onSelect, onManualChange }) {
+  const [open, setOpen] = useState(false);
+  const inferredType = normalizeMerchantType(split.merchantType, split.merchantName, split.merchantCode);
+  const inferredCode = text(split.merchantCode || inferAirlineCodeFromName(split.merchantName)).trim().toUpperCase();
+  let selected = options.find(option => option.key === merchantKey(inferredType, inferredCode, split.merchantName));
+  if (!selected && split.merchantName) selected = options.find(option => option.name.toLowerCase() === text(split.merchantName).trim().toLowerCase());
+  const airlines = options.filter(option => option.type === 'AIRLINE' && !option.stale);
+  const staleAirlines = options.filter(option => option.type === 'AIRLINE' && option.stale);
+  const fareTransit = options.find(option => option.type === 'FARETRANSIT');
+  const others = options.filter(option => option.type === 'OTHER' && option.name.toLowerCase() !== text(split.merchantName).trim().toLowerCase());
+
+  const choose = option => {
+    onSelect(option);
+    setOpen(false);
+  };
+
+  const renderOption = option => (
+    <button className="abm-merchant-option" type="button" key={option.key} onClick={() => choose(option)}>
+      <span className="abm-merchant-option__mark">
+        {option.type === 'AIRLINE'
+          ? <AirlineLogo carrierCode={option.code} airlineName={option.name} src={option.logoUrl} size={22} />
+          : <span className="abm-ft-mark">FT</span>}
+      </span>
+      <span className="abm-merchant-option__copy"><strong>{option.name}</strong>{option.code && <small>{option.code}</small>}</span>
+      {option.stale && <em>Review</em>}
+    </button>
+  );
+
+  return (
+    <div className="abm-merchant-field" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <span className="abm-field-label">Merchant</span>
+      <div className="abm-merchant-combobox">
+        <input
+          value={split.merchantName || ''}
+          placeholder="Select or type merchant"
+          autoComplete="off"
+          aria-label="Merchant name"
+          aria-expanded={open}
+          onFocus={() => setOpen(true)}
+          onChange={event => {
+            onManualChange(event.target.value);
+            setOpen(true);
+          }}
+        />
+        <button className="abm-merchant-toggle" type="button" aria-label="Show merchant suggestions" aria-expanded={open} onClick={() => setOpen(value => !value)}>⌄</button>
+        {open && (
+          <div className="abm-merchant-menu" role="listbox" aria-label="Merchant suggestions">
+            {airlines.length > 0 && <><div className="abm-merchant-menu__heading">Airlines in this itinerary</div>{airlines.map(renderOption)}</>}
+            {staleAirlines.length > 0 && <><div className="abm-merchant-menu__heading">Saved airline — review</div>{staleAirlines.map(renderOption)}</>}
+            {fareTransit && <><div className="abm-merchant-menu__heading">FareTransit</div>{renderOption(fareTransit)}</>}
+            {others.length > 0 && <><div className="abm-merchant-menu__heading">Saved merchants</div>{others.map(renderOption)}</>}
+          </div>
+        )}
+      </div>
+      <small className="abm-merchant-manual-hint">Choose a suggestion above or type any merchant name manually.</small>
+      {selected?.type === 'AIRLINE' && <div className="abm-merchant-preview"><AirlineLogo carrierCode={selected.code} airlineName={selected.name} src={selected.logoUrl} size={24} /><span>{selected.name} <b>{selected.code}</b></span>{selected.stale && <em>Review</em>}</div>}
+      {selected?.type === 'FARETRANSIT' && <div className="abm-merchant-preview"><span className="abm-ft-mark">FT</span><span>FareTransit LLC</span></div>}
+    </div>
+  );
+}
+
 export default function AdminBookingManagementPanel() {
   const { code } = useParams();
   const [booking, setBooking] = useState(null);
+  const [savedReservations,setSavedReservations]=useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState({});
+  const saveLock = useRef(null);
   const [messages, setMessages] = useState({});
   const [gdsOpen, setGdsOpen] = useState(false);
   const [previewModal, setPreviewModal] = useState({ open: false, type: 'booking_request' });
 
   const [statusForm, setStatusForm] = useState({ status: 'PENDING', notes: '' });
   const [segments, setSegments] = useState([]);
+  const [itineraryType, setItineraryType] = useState('ONE_WAY');
   const [pricingForm, setPricingForm] = useState({ supplierFare: '0.00', taxes: '0.00', customerTotal: '0.00', currency: 'USD', reason: '' });
   const [authForm, setAuthForm] = useState({ authorizedAmount: '0.00', currency: 'USD' });
   const [paymentForm, setPaymentForm] = useState({ paymentStatus: 'PENDING', referenceId: '' });
@@ -138,8 +230,11 @@ export default function AdminBookingManagementPanel() {
   const hydrate = useCallback(next => {
     if (!next) return;
     setBooking(next);
+    setSavedReservations(false);
     setStatusForm({ status: normalizeStatus(next.status || next.bookingStatus), notes: next.internal_notes || next.internalNotes || '' });
-    setSegments(extractSegments(next).map(normalizeSegment));
+    const loadedSegments = extractSegments(next).map(normalizeSegment);
+    setSegments(loadedSegments);
+    setItineraryType(inferLegacyItineraryType(next, loadedSegments));
 
     const customerTotal = num(next.pricing?.customerTotal ?? next.customer_price ?? next.total_amount, 0);
     const supplierFare = num(next.pricing?.supplierCost ?? next.pricing?.supplierFare ?? next.supplier_fare ?? next.supplier_price ?? next.original_api_price, customerTotal);
@@ -150,12 +245,18 @@ export default function AdminBookingManagementPanel() {
     setAuthForm({ authorizedAmount: authorized.toFixed(2), currency: next.currency || 'USD' });
     setPaymentForm({
       paymentStatus: normalizeStatus(next.payment_status || next.payment?.status || 'PENDING'),
-      referenceId: next.transaction_reference || next.transactionReference || next.payment_reference_id || next.payment?.referenceId || ''
+      referenceId: next.transaction_reference || next.transactionReference || next.payment_reference_id || next.payment?.transactionReference || next.payment?.referenceId || next.provider_payment_id || ''
     });
     setPaymentSplits((next.payment_splits || next.paymentSplits || []).map((split, index) => ({
       _key: split.id || `split-${Date.now()}-${index}`,
       merchantName: split.merchant_name || split.merchantName || '',
-      amount: text(split.amount)
+      merchantType: normalizeMerchantType(split.merchant_type || split.merchantType, split.merchant_name || split.merchantName, split.merchant_code || split.merchantCode),
+      merchantCode: text(split.merchant_code || split.merchantCode || inferAirlineCodeFromName(split.merchant_name || split.merchantName)).toUpperCase(),
+      logoUrl: split.logo_url || split.logoUrl || '',
+      stale: Boolean(split.stale),
+      currency: split.currency || next.currency || 'USD',
+      amount: text(split.amount),
+      transactionReference: text(split.transaction_reference ?? split.transactionReference ?? '')
     })));
 
     const bd = next.billingDetails || next.cardReference || next.paymentMethod || {};
@@ -205,23 +306,47 @@ export default function AdminBookingManagementPanel() {
   }, [code, hydrate]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!code || !booking?.id) return undefined;
+    const awaiting = ['AWAITING_PASSENGER','AWAITING_AUTHORIZATION','PENDING','SENT'].includes(normalizeStatus(booking.authorization_status || booking.authorization?.status));
+    if (!awaiting) return undefined;
+    let stopped=false, inFlight=false;
+    const poll=async () => {
+      if (stopped || inFlight || document.hidden || saveLock.current) return;
+      inFlight=true;
+      try {
+        const next=unwrapBooking(await withTimeout(adminAPI.getBookingById(code),15000,'Authorization status'));
+        if (!stopped && next?.id === booking.id && !saveLock.current) {
+          setBooking(previous => previous?.id === next.id ? {...previous,authorization_status:next.authorization_status,authorization:next.authorization,authorized_at:next.authorized_at,booking_revision:next.booking_revision} : previous);
+        }
+      } catch { /* keep the last verified status */ }
+      finally { inFlight=false; }
+    };
+    const timer=window.setInterval(poll,5000);
+    return () => {stopped=true;window.clearInterval(timer);};
+  }, [code,booking?.id,booking?.authorization_status,booking?.authorization?.status]);
 
   const saveAndRefresh = async (section, factory, successMessage) => {
-    if (!booking?.id || busy[section]) return null;
+    if (!booking?.id || saveLock.current) return null;
+    saveLock.current = section;
     setBusyFlag(section, true);
     setMessage(section, 'info', 'Saving…');
     try {
-      const response = await withTimeout(Promise.resolve().then(factory), 25000, successMessage || 'Save');
+      const response = await withTimeout(Promise.resolve().then(factory), 40000, 'Booking save');
       if (response?.success === false) throw new Error(response?.error?.message || 'The server rejected the update.');
       const responseBooking = unwrapBooking(response);
-      if (responseBooking?.id) hydrate(responseBooking);
-      else await load();
+      // Always reload the complete booking after a mutation. Compact mutation payloads
+      // must never wipe relationship data such as persisted payment splits.
+      const freshBooking = await load();
+      if (!freshBooking?.id && responseBooking?.id) hydrate(responseBooking);
       setMessage(section, 'success', response?.message || successMessage || 'Saved successfully.');
       return response;
     } catch (error) {
-      setMessage(section, 'error', getApiErrorMessage(error, 'Unable to save changes.'));
+      const uncertain = ['ECONNABORTED','ETIMEDOUT','ERR_CANCELED'].includes(error?.code) || /timed out/i.test(error?.message || '') || (!error?.response && !!error?.request);
+      setMessage(section, 'error', uncertain ? 'Save result is not confirmed. Refresh and verify the saved details before retrying; the server may already have committed the update.' : getApiErrorMessage(error, 'Unable to save changes.'));
       return null;
     } finally {
+      saveLock.current = null;
       setBusyFlag(section, false);
     }
   };
@@ -231,22 +356,16 @@ export default function AdminBookingManagementPanel() {
     internalNotes: statusForm.notes
   }), 'Status & notes saved.');
 
-  const canonicalSegments = input => input.map((segment, index) => {
-    const direction = segment.journey_direction === 'return' ? 'return' : 'outbound';
-    const sequence = input.slice(0, index + 1).filter(item => (item.journey_direction === 'return' ? 'return' : 'outbound') === direction).length;
-    return {
-      ...segment,
-      journey_direction: direction,
-      direction,
-      segment_sequence: sequence,
-      origin_airport: text(segment.origin_airport).toUpperCase(),
-      destination_airport: text(segment.destination_airport).toUpperCase(),
-      carrier_code: text(segment.carrier_code).toUpperCase()
-    };
-  });
+  const canonicalSegments = (input, requestedType = itineraryType) => canonicalizeSegments(input, requestedType).map(segment => ({
+    ...segment,
+    origin_airport: text(segment.origin_airport).toUpperCase(),
+    destination_airport: text(segment.destination_airport).toUpperCase(),
+    carrier_code: text(segment.carrier_code).toUpperCase()
+  }));
 
-  const persistItinerary = async sourceSegments => {
-    const finalSegments = canonicalSegments(sourceSegments);
+  const persistItinerary = async (sourceSegments, requestedType = itineraryType) => {
+    const type = normalizeItineraryType(requestedType);
+    const finalSegments = canonicalSegments(sourceSegments, type);
     if (!finalSegments.length) {
       setMessage('itinerary', 'error', 'Add or import at least one flight before saving.');
       return null;
@@ -255,17 +374,27 @@ export default function AdminBookingManagementPanel() {
       setMessage('itinerary', 'error', 'Every flight needs valid 3-letter origin and destination airport codes.');
       return null;
     }
+    const continuity = validateJourneyContinuity(finalSegments, type);
+    if (!continuity.valid) {
+      setMessage('itinerary', 'error', continuity.message);
+      return null;
+    }
+    setItineraryType(type);
     return saveAndRefresh('itinerary', () => adminAPI.patchItinerary(booking.id, {
       segments: finalSegments,
+      itineraryType: type,
+      tripType: type,
       expectedVersion: booking.updated_at || booking.version
     }), 'Itinerary saved.');
   };
 
-  const applyImportedItinerary = async ({ segments: importedSegments }) => {
-    const normalized = (importedSegments || []).map(normalizeSegment);
+  const applyImportedItinerary = async ({ segments: importedSegments, itineraryType: importedType, tripType }) => {
+    const type = normalizeItineraryType(importedType || tripType);
+    const normalized = canonicalSegments((importedSegments || []).map(normalizeSegment), type).map(normalizeSegment);
     setSegments(normalized);
-    const result = await persistItinerary(normalized);
-    if (!result) throw new Error('The imported itinerary could not be saved.');
+    setItineraryType(type);
+    const result = await persistItinerary(normalized, type);
+    if (!result) throw new Error('The imported itinerary could not be confirmed. Review the booking before retrying; the server may already have saved it.');
     return result;
   };
 
@@ -303,13 +432,65 @@ export default function AdminBookingManagementPanel() {
     }), 'Authorization settings saved.');
   };
 
+  const paymentMerchantOptions = useMemo(() => {
+    const options = new Map();
+    const serverOptions = booking?.availablePaymentMerchants || booking?.available_payment_merchants || [];
+    serverOptions.forEach(option => {
+      const type = normalizeMerchantType(option.merchantType || option.merchant_type || option.type, option.merchantName || option.merchant_name || option.name, option.merchantCode || option.merchant_code || option.code);
+      const code = text(option.merchantCode || option.merchant_code || option.code).trim().toUpperCase();
+      const name = text(option.merchantName || option.merchant_name || option.name || (code ? getAirlineName(code) : '')).trim();
+      if (!name) return;
+      const key = merchantKey(type, code, name);
+      options.set(key, { key, type, code, name, logoUrl: option.logoUrl || option.logo_url || (type === 'AIRLINE' ? getAirlineLogoUrl(code) : ''), stale: Boolean(option.stale) });
+    });
+    segments.forEach(segment => {
+      const code = text(segment.carrier_code || segment.marketing_carrier_code || segment.airlineCode).trim().toUpperCase();
+      if (!code) return;
+      const name = text(segment.carrier_name || segment.airline_name || segment.airlineName || getAirlineName(code)).trim() || getAirlineName(code);
+      const key = `AIRLINE:${code}`;
+      options.set(key, { key, type: 'AIRLINE', code, name, logoUrl: getAirlineLogoUrl(code), stale: false });
+    });
+    options.set('FARETRANSIT:', { key: 'FARETRANSIT:', type: 'FARETRANSIT', code: '', name: 'FareTransit LLC', logoUrl: '', stale: false });
+    paymentSplits.forEach(split => {
+      const name = text(split.merchantName).trim();
+      if (!name) return;
+      let type = normalizeMerchantType(split.merchantType, name, split.merchantCode);
+      let code = text(split.merchantCode || inferAirlineCodeFromName(name)).trim().toUpperCase();
+      const nameMatch = [...options.values()].find(option => option.type === 'AIRLINE' && option.name.toLowerCase() === name.toLowerCase());
+      if (nameMatch) { type = 'AIRLINE'; code = nameMatch.code; }
+      const key = merchantKey(type, code, name);
+      if (!options.has(key)) options.set(key, { key, type, code, name, logoUrl: type === 'AIRLINE' ? getAirlineLogoUrl(code) : '', stale: type === 'AIRLINE' });
+    });
+    return [...options.values()];
+  }, [booking, segments, paymentSplits]);
+
+  const resolvePaymentMerchant = split => {
+    const type = normalizeMerchantType(split.merchantType, split.merchantName, split.merchantCode);
+    const code = text(split.merchantCode || inferAirlineCodeFromName(split.merchantName)).trim().toUpperCase();
+    return paymentMerchantOptions.find(option => option.key === merchantKey(type, code, split.merchantName))
+      || paymentMerchantOptions.find(option => option.name.toLowerCase() === text(split.merchantName).trim().toLowerCase())
+      || null;
+  };
+
+  const stalePaymentSplits = paymentSplits.filter(split => resolvePaymentMerchant(split)?.stale || split.stale);
+
   const savePayment = () => {
     if (!paymentSplits.length) {
       setMessage('payment', 'error', 'Add at least one payment split.');
       return;
     }
-    const splits = paymentSplits.map(split => ({ merchantName: split.merchantName.trim(), amount: num(split.amount, NaN) }));
-    if (splits.some(split => !split.merchantName || !Number.isFinite(split.amount) || split.amount <= 0)) {
+    const splits = paymentSplits.map(split => {
+      const merchant = resolvePaymentMerchant(split);
+      return {
+        merchantName: text(merchant?.name || split.merchantName).trim(),
+        merchantType: merchant?.type || normalizeMerchantType(split.merchantType, split.merchantName, split.merchantCode),
+        merchantCode: text(merchant?.code || split.merchantCode || inferAirlineCodeFromName(split.merchantName)).trim().toUpperCase() || null,
+        currency: pricingForm.currency || 'USD',
+        amount: num(split.amount, NaN),
+        transactionReference: String(split.transactionReference || '').trim() || null
+      };
+    });
+    if (splits.some(split => !split.merchantName || !split.merchantType || !Number.isFinite(split.amount) || split.amount <= 0)) {
       setMessage('payment', 'error', 'Every split needs a merchant name and amount greater than zero.');
       return;
     }
@@ -319,14 +500,10 @@ export default function AdminBookingManagementPanel() {
       setMessage('payment', 'error', `Payment splits total ${money(splitTotal)} but booking total is ${money(bookingTotal)}.`);
       return;
     }
-    if (paymentForm.paymentStatus === 'PAID' && !paymentForm.referenceId.trim()) {
-      setMessage('payment', 'error', 'Transaction/reference ID is required before marking payment PAID.');
-      return;
-    }
+
     saveAndRefresh('payment', () => adminAPI.patchPaymentAuthorization(booking.id, {
       splits,
       paymentState: paymentForm.paymentStatus,
-      referenceId: paymentForm.referenceId.trim() || null,
       paidAmount: paymentForm.paymentStatus === 'PAID' ? bookingTotal : null,
       bookingVersion: booking.updated_at,
       reason: 'Admin booking detail payment update'
@@ -389,6 +566,40 @@ export default function AdminBookingManagementPanel() {
       : type === 'authorization'
         ? (resend ? 'resend_authorization' : 'send_authorization')
         : (resend ? 'resend_final_ticket_email' : 'send_final_ticket_email');
+
+    if (type === 'authorization') {
+      const savedSplits = booking.payment_splits || booking.paymentSplits || [];
+      const bookingTotal = num(booking.customer_price ?? booking.total_amount ?? pricingForm.customerTotal, 0);
+      const splitTotal = savedSplits.reduce((sum, split) => sum + Math.round(num(split.amount, 0) * 100), 0) / 100;
+
+      if (!savedSplits.length) {
+        const message = `Authorization email needs a saved payment breakdown totaling ${money(bookingTotal, booking.currency || pricingForm.currency)}. Add the merchant split(s) below and click Save Payment first.`;
+        setMessage('emails', 'error', message);
+        setMessage('payment', 'error', message);
+        window.requestAnimationFrame(() => {
+          const section = document.getElementById('payment-splits-section');
+          if (section) {
+            section.open = true;
+            section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+        return;
+      }
+
+      if (Math.abs(splitTotal - bookingTotal) > 0.001) {
+        const message = `Saved payment splits total ${money(splitTotal, booking.currency || pricingForm.currency)}, but the booking total is ${money(bookingTotal, booking.currency || pricingForm.currency)}. Correct the split amounts and click Save Payment before sending.`;
+        setMessage('emails', 'error', message);
+        setMessage('payment', 'error', message);
+        window.requestAnimationFrame(() => {
+          const section = document.getElementById('payment-splits-section');
+          if (section) {
+            section.open = true;
+            section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+        return;
+      }
+    }
 
     if (type === 'final_ticket') {
       const pnr = text(booking.airline_confirmation_number || booking.airlineConfirmationNumber || booking.airline_pnr || booking.pnr).trim().toUpperCase();
@@ -454,7 +665,7 @@ export default function AdminBookingManagementPanel() {
 
   const updateSegment = (index, field, value) => setSegments(current => current.map((segment, idx) => idx === index ? { ...segment, [field]: value } : segment));
   const removeSegment = index => setSegments(current => current.filter((_, idx) => idx !== index));
-  const addSegment = () => setSegments(current => [...current, normalizeSegment({ journey_direction: 'outbound', cabin: 'Economy' }, current.length)]);
+  const addSegment = () => setSegments(current => [...current, normalizeSegment({ journey_direction: itineraryType === 'MULTI_CITY' ? 'multi_city' : 'outbound', journey_index: 1, journey_role: itineraryType === 'MULTI_CITY' ? 'TRIP' : 'OUTBOUND', cabin: 'Economy' }, current.length)]);
 
   if (loading) return <section className="abm-panel abm-loading">Loading booking management controls…</section>;
   if (loadError) return <section className="abm-panel"><div className="abm-message abm-message--error">{loadError}</div><button className="abm-button" type="button" onClick={load}>Retry</button></section>;
@@ -481,7 +692,7 @@ export default function AdminBookingManagementPanel() {
           <label><span>Internal notes</span><textarea value={statusForm.notes} onChange={event => setStatusForm(current => ({ ...current, notes: event.target.value }))} /></label>
           <SectionMessage state={messages.status} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveStatus} disabled={busy.status}>{busy.status ? 'Saving…' : 'Save Status & Notes'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveStatus} disabled={Object.values(busy).some(Boolean)}>{busy.status ? 'Saving…' : 'Save Status & Notes'}</button></div>
       </details>
 
       <details className="abm-section" open>
@@ -489,17 +700,24 @@ export default function AdminBookingManagementPanel() {
         <div className="abm-toolbar">
           <button className="abm-button" type="button" onClick={() => setGdsOpen(true)}>Import GDS / JSON</button>
           <button className="abm-button abm-button--secondary" type="button" onClick={addSegment}>+ Add Flight Manually</button>
+          <span className="abm-note">Trip type: <strong>{itineraryTypeLabel(itineraryType)}</strong></span>
           <button className="abm-button abm-button--danger" type="button" onClick={() => {
             if (!window.confirm('Clear every saved flight segment from this booking?')) return;
             saveAndRefresh('itinerary', () => adminAPI.patchItinerary(booking.id, { clear: true }), 'Itinerary cleared.').then(result => { if (result) setSegments([]); });
-          }} disabled={busy.itinerary || !segments.length}>Clear Itinerary</button>
+          }} disabled={Object.values(busy).some(Boolean) || !segments.length}>Clear Itinerary</button>
         </div>
         <div className="abm-body">
           {!segments.length ? <div className="abm-empty">No itinerary saved. Import GDS/JSON or add a flight manually.</div> : segments.map((segment, index) => (
             <details className="abm-flight" open={index === 0} key={segment._key || index}>
               <summary><strong>Flight {index + 1}: {segment.origin_airport || '---'} → {segment.destination_airport || '---'}</strong><span>{segment.carrier_code} {segment.flight_number}</span></summary>
               <div className="abm-grid abm-grid--4">
-                <label><span>Direction</span><select value={segment.journey_direction || 'outbound'} onChange={event => updateSegment(index, 'journey_direction', event.target.value)}><option value="outbound">Outbound</option><option value="return">Return</option></select></label>
+                {itineraryType === 'MULTI_CITY' ? (
+                  <label><span>Trip #</span><input type="number" min="1" value={segment.journey_index || 1} onChange={event => updateSegment(index, 'journey_index', Math.max(1, Number(event.target.value) || 1))} /></label>
+                ) : itineraryType === 'ROUND_TRIP' ? (
+                  <label><span>Journey</span><select value={segment.journey_direction || 'outbound'} onChange={event => updateSegment(index, 'journey_direction', event.target.value)}><option value="outbound">Outbound</option><option value="return">Return</option></select></label>
+                ) : (
+                  <label><span>Journey</span><input value="One Way" disabled /></label>
+                )}
                 <label><span>Airline</span><input value={segment.carrier_name || ''} onChange={event => updateSegment(index, 'carrier_name', event.target.value)} /></label>
                 <label><span>Carrier code</span><input maxLength={3} value={segment.carrier_code || ''} onChange={event => updateSegment(index, 'carrier_code', event.target.value.toUpperCase())} /></label>
                 <label><span>Flight #</span><input value={segment.flight_number || ''} onChange={event => updateSegment(index, 'flight_number', event.target.value)} /></label>
@@ -516,7 +734,7 @@ export default function AdminBookingManagementPanel() {
           ))}
           <SectionMessage state={messages.itinerary} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={() => persistItinerary(segments)} disabled={busy.itinerary || !segments.length}>{busy.itinerary ? 'Saving & verifying…' : 'Save Itinerary'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={() => persistItinerary(segments, itineraryType)} disabled={Object.values(busy).some(Boolean) || !segments.length}>{busy.itinerary ? 'Saving & verifying…' : 'Save Itinerary'}</button></div>
       </details>
 
       <div className="abm-two-column">
@@ -530,7 +748,7 @@ export default function AdminBookingManagementPanel() {
             <label className="abm-span-2"><span>Reason for pricing revision *</span><input value={pricingForm.reason} onChange={event => setPricingForm(current => ({ ...current, reason: event.target.value }))} placeholder="Required audit reason" /></label>
             <SectionMessage state={messages.pricing} />
           </div>
-          <div className="abm-footer"><button className="abm-button" type="button" onClick={savePricing} disabled={busy.pricing}>{busy.pricing ? 'Saving…' : 'Save Pricing'}</button></div>
+          <div className="abm-footer"><button className="abm-button" type="button" onClick={savePricing} disabled={Object.values(busy).some(Boolean)}>{busy.pricing ? 'Saving…' : 'Save Pricing'}</button></div>
         </details>
 
         <details className="abm-section" open>
@@ -540,23 +758,27 @@ export default function AdminBookingManagementPanel() {
             <label><span>Currency</span><input maxLength={3} value={authForm.currency} onChange={event => setAuthForm(current => ({ ...current, currency: event.target.value.toUpperCase() }))} /></label>
             <SectionMessage state={messages.authorization} />
           </div>
-          <div className="abm-footer"><button className="abm-button" type="button" onClick={saveAuthorization} disabled={busy.authorization}>{busy.authorization ? 'Saving…' : 'Save Authorization Settings'}</button></div>
+          <div className="abm-footer"><button className="abm-button" type="button" onClick={saveAuthorization} disabled={Object.values(busy).some(Boolean)}>{busy.authorization ? 'Saving…' : 'Save Authorization Settings'}</button></div>
         </details>
       </div>
 
-      <details className="abm-section" open>
-        <summary><strong>5. Payment & Splits</strong><span>Payment state, transaction reference and merchant split amounts</span></summary>
-        <div className="abm-toolbar"><button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits(current => [...current, { _key: `split-${Date.now()}`, merchantName: 'FareTransit LLC', amount: '0.00' }])}>+ Add Payment Split</button></div>
+      <details id="payment-splits-section" className="abm-section" open>
+        <summary><strong>5. Payment & Splits</strong><span>Payment status, merchant amounts and optional per-split references</span></summary>
+        <div className="abm-toolbar">
+          <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits(current => [...current, { _key: `split-${Date.now()}`, merchantName: '', merchantType: '', merchantCode: '', amount: '0.00' }])}>+ Add Payment Split</button>
+          {!paymentSplits.length && num(pricingForm.customerTotal, 0) > 0 && <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits([{ _key: `split-${Date.now()}`, merchantName: 'FareTransit LLC', merchantType: 'FARETRANSIT', merchantCode: '', amount: num(pricingForm.customerTotal, 0).toFixed(2) }])}>Use Customer Total as One Split</button>}
+        </div>
         <div className="abm-body">
           <div className="abm-grid abm-grid--2">
             <label><span>Payment status</span><select value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
-            <label><span>Transaction / reference ID</span><input value={paymentForm.referenceId} onChange={event => setPaymentForm(current => ({ ...current, referenceId: event.target.value }))} /></label>
+            {paymentForm.referenceId && <div className="abm-note">Existing booking-level reference: {paymentForm.referenceId} (retained for historical records)</div>}
           </div>
-          {paymentSplits.map((split, index) => <div className="abm-split-row" key={split._key || index}><label><span>Merchant</span><input value={split.merchantName} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: event.target.value } : item))} /></label><label><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label><button className="abm-button abm-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>)}
-          <div className="abm-note">Split total: {money(paymentSplits.reduce((sum, split) => sum + num(split.amount, 0), 0))} · Booking total: {money(pricingForm.customerTotal)}</div>
+          {paymentSplits.map((split, index) => <div className="abm-split-row" key={split._key || index}><PaymentMerchantSelect split={split} options={paymentMerchantOptions} onSelect={merchant => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: merchant?.name || '', merchantType: merchant?.type || '', merchantCode: merchant?.code || '', logoUrl: merchant?.logoUrl || '', stale: Boolean(merchant?.stale) } : item))} onManualChange={merchantName => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName, merchantType: merchantName.trim() ? 'OTHER' : '', merchantCode: '', logoUrl: '', stale: false } : item))} /><label><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label><label className="abm-split-reference"><span>Transaction / reference ID (optional)</span><input type="text" maxLength={100} autoComplete="off" placeholder="Enter transaction reference" value={split.transactionReference || ''} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, transactionReference: event.target.value } : item))} /></label><button className="abm-button abm-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>)}
+          <div className="abm-note">Split total: {money(paymentSplits.reduce((sum, split) => sum + num(split.amount, 0), 0), pricingForm.currency)} · Booking total: {money(pricingForm.customerTotal, pricingForm.currency)}</div>
+          {stalePaymentSplits.length > 0 && <div className="abm-message abm-message--warning">⚠ The itinerary airlines changed after these payment splits were saved. Review {stalePaymentSplits.map(split => split.merchantName).filter(Boolean).join(', ')} before sending authorization. Existing splits were kept unchanged.</div>}
           <SectionMessage state={messages.payment} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={busy.payment}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={Object.values(busy).some(Boolean)}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
       </details>
 
       <details className="abm-section">
@@ -577,12 +799,13 @@ export default function AdminBookingManagementPanel() {
           <label><span>Country</span><input value={billingForm.country} onChange={event => setBillingForm(current => ({ ...current, country: event.target.value }))} /></label>
           <SectionMessage state={messages.billing} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveBilling} disabled={busy.billing}>{busy.billing ? 'Saving & verifying…' : 'Save Billing Details'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveBilling} disabled={Object.values(busy).some(Boolean)}>{busy.billing ? 'Saving & verifying…' : 'Save Billing Details'}</button></div>
       </details>
 
       <details className="abm-section" open>
         <summary><strong>7. Airline Ticket / PNR</strong><span>Carrier confirmation and ticket details</span></summary>
-        <div className="abm-body abm-grid abm-grid--4">
+        <AirlineReservationEditor key={booking.id} booking={booking} autoOpen={new Set(extractSegments(booking).map(normalizeSegment).map(s=>s.carrier_code).filter(Boolean)).size>1} onGrouped={setSavedReservations} />
+        {!savedReservations&&new Set(extractSegments(booking).map(normalizeSegment).map(s=>s.carrier_code).filter(Boolean)).size<=1&&<><div className="abm-body abm-grid abm-grid--4">
           <label><span>Airline name</span><input value={ticketForm.airlineName} onChange={event => setTicketForm(current => ({ ...current, airlineName: event.target.value }))} /></label>
           <label><span>Airline code</span><input maxLength={3} value={ticketForm.airlineCode} onChange={event => setTicketForm(current => ({ ...current, airlineCode: event.target.value.toUpperCase() }))} /></label>
           <label><span>PNR (6 chars)</span><input maxLength={6} value={ticketForm.airlineConfirmationNumber} onChange={event => setTicketForm(current => ({ ...current, airlineConfirmationNumber: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) }))} /></label>
@@ -592,7 +815,7 @@ export default function AdminBookingManagementPanel() {
           <label className="abm-span-2"><span>Ticket notes</span><textarea value={ticketForm.ticketNotes} onChange={event => setTicketForm(current => ({ ...current, ticketNotes: event.target.value }))} /></label>
           <SectionMessage state={messages.ticket} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={busy.ticket}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={saveTicket} disabled={Object.values(busy).some(Boolean)}>{busy.ticket ? 'Saving…' : 'Save Ticket Details'}</button></div></>}
       </details>
 
       <details className="abm-section" open>
@@ -606,7 +829,20 @@ export default function AdminBookingManagementPanel() {
             ].map(([type, title]) => {
               const info = emailInfo[type];
               const key = `email-${type}`;
-              return <div className="abm-email-card" key={type}><div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${normalizeStatus(info.status).toLowerCase()}`}>{normalizeStatus(info.status)}</span></div><small>{info.recipient || booking.email || 'No recipient'}</small><small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>{info.error && <small className="abm-inline-error">{info.error}</small>}<div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({ open: true, type })}>Preview</button><button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key] ? 'Sending…' : (emailWasSent(info.status) ? 'Resend' : 'Send')}</button></div></div>;
+              const consentStatus=normalizeStatus(booking.authorization_status || booking.authorization?.status || 'NOT_CREATED');
+              const isAuthorized=type==='authorization' && consentStatus==='AUTHORIZED';
+              const shownStatus=type==='authorization' ? consentStatus : normalizeStatus(info.status);
+              const acceptedAt=booking.authorization?.authorizedAt || booking.authorized_at;
+              return <div className="abm-email-card" key={type}>
+                <div><strong>{title}</strong><span className={`abm-email-status abm-email-status--${shownStatus.toLowerCase()}`}>{shownStatus.replaceAll('_',' ')}</span></div>
+                {type==='authorization' && <small>Email: {normalizeStatus(info.status)}</small>}
+                <small>{info.recipient || booking.email || 'No recipient'}</small>
+                <small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>
+                {isAuthorized && <small>{acceptedAt ? `Authorized: ${new Date(acceptedAt).toLocaleString()}` : 'Consent recorded'} · Revision {booking.booking_revision || booking.authorization?.revision || 1}</small>}
+                {info.error && <small className="abm-inline-error">{info.error}</small>}
+                <div><button className="abm-button abm-button--secondary" type="button" onClick={() => setPreviewModal({open:true,type})}>Preview</button>
+                {isAuthorized ? <button className="abm-button" type="button" disabled={busy.pdf} onClick={downloadAuthorizationPdf}>View Evidence</button> : <button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{busy[key]?'Sending…':(emailWasSent(info.status)?'Resend':'Send')}</button>}</div>
+              </div>;
             })}
           </div>
           <div className="abm-toolbar"><button className="abm-button abm-button--secondary" type="button" onClick={downloadAuthorizationPdf} disabled={busy.pdf}>{busy.pdf ? 'Generating PDF…' : 'Download Authorization Evidence PDF'}</button></div>

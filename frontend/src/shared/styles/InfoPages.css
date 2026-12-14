@@ -836,3 +836,266 @@
     transition: none !important;
   }
 }
+
+
+/* Shared informational/contact surfaces must follow the active public theme.
+   The previous white card and burgundy hero declarations were independent of
+   the theme switch. Preserve the responsive layout and existing actions. */
+html[data-ft-theme] .info-page {
+  --info-burgundy: var(--ft-accent);
+  --info-burgundy-deep: var(--ft-accent-2);
+  --info-gold: var(--ft-accent);
+  --info-teal: var(--ft-accent-2);
+  --info-navy: var(--ft-ink);
+  --info-copy: var(--ft-ink-2);
+  --info-muted: var(--ft-ink-3);
+  --info-border: var(--ft-border-strong);
+  --info-surface: var(--ft-surface-1);
+  --info-background: var(--ft-bg);
+  background: var(--info-background);
+  color: var(--info-copy);
+}
+html[data-ft-theme] .info-page .info-hero {
+  background: var(--ft-bg);
+  color: var(--ft-ink);
+  border-bottom: 1px solid var(--ft-border);
+}
+html[data-ft-theme] .info-page .info-hero::after {
+  border-color: var(--ft-border);
+  box-shadow: none;
+}
+html[data-ft-theme] .info-page .info-hero__glow--one {
+  background: color-mix(in srgb, var(--ft-accent) 7%, transparent);
+}
+html[data-ft-theme] .info-page .info-hero__glow--two {
+  background: color-mix(in srgb, var(--ft-accent-2) 7%, transparent);
+}
+html[data-ft-theme] .info-page .info-hero h1 {
+  font: 750 clamp(28px, 4vw, 42px)/1.1 var(--ft-display);
+  letter-spacing: -.025em;
+  background: var(--ft-hero-grad);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+html[data-ft-theme] .info-page :is(.info-breadcrumbs,.info-breadcrumbs a,.info-hero__copy > p) {
+  color: var(--ft-ink-2);
+}
+html[data-ft-theme] .info-page :is(.info-breadcrumbs i,.info-eyebrow,.info-breadcrumbs a:hover) {
+  color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page :is(.info-hero__icon,.contact-method-card .contact-method-card__icon,.info-section__number,.info-support__icon) {
+  background: var(--ft-surface-3);
+  border: 1px solid var(--ft-border);
+  color: var(--ft-accent);
+  box-shadow: none;
+}
+html[data-ft-theme] .info-page :is(.info-toc__card,.info-section,.info-card,.contact-method-card,.contact-business-card,.info-support__card) {
+  background: var(--ft-surface-1);
+  border: 1px solid var(--ft-border-strong);
+  box-shadow: var(--ft-shadow);
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page .contact-method-card:hover {
+  border-color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page :is(.contact-business-detail,.contact-payment-card,.info-updated-pill) {
+  background: var(--ft-surface-3);
+  color: var(--ft-ink-2);
+  border: 1px solid var(--ft-border);
+}
+html[data-ft-theme] .info-page :is(.contact-payment-card h3,.info-support__copy h2,.info-updated-pill strong) {
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page :is(.contact-payment-card p,.info-support__copy p,.info-toc a) {
+  color: var(--ft-ink-2);
+}
+html[data-ft-theme] .info-page .contact-payment-card > i {
+  color: var(--ft-accent-2);
+}
+html[data-ft-theme] .info-page .info-support__card::after {
+  background: color-mix(in srgb, var(--ft-accent) 5%, transparent);
+}
+html[data-ft-theme] .info-page :is(.info-toc a:hover,.info-toc a:focus-visible) {
+  background: var(--ft-surface-3);
+  color: var(--ft-accent);
+}
+html[data-ft-theme] .info-page .info-button--primary {
+  background: var(--ft-cta);
+  color: var(--ft-accent-ink);
+  border: 1px solid transparent;
+  box-shadow: var(--ft-cta-shadow);
+}
+html[data-ft-theme] .info-page .info-button--secondary {
+  background: var(--ft-button-bg);
+  color: var(--ft-ink);
+  border: 1px solid var(--ft-button-border);
+}
+html[data-ft-theme] .info-page .info-button--secondary:hover {
+  background: var(--ft-button-hover);
+}
+html[data-ft-theme] .info-page .info-button i {
+  color: inherit;
+  margin: 0;
+  font-size: 1em;
+}
+html[data-ft-theme] .info-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),textarea,select) {
+  background: var(--ft-surface-2);
+  border: 1px solid var(--ft-border-strong);
+  color: var(--ft-ink);
+}
+html[data-ft-theme] .info-page :is(input,textarea)::placeholder {
+  color: var(--ft-placeholder);
+}
+@media (max-width: 980px) {
+  html[data-ft-theme] .info-page .info-toc a {
+    background: var(--ft-surface-2);
+    border-color: var(--ft-border);
+  }
+}
+
+
+/* Contact layout: continuous canvas, compact equal-height contact methods
+   and a balanced business-details/payment composition. */
+@layer ft-contact-layout {
+  html[data-ft-theme] .info-page:has(.contact-modern) .info-hero {
+    background: var(--ft-bg) !important;
+    border-bottom: 0 !important;
+  }
+  /* Explicit contact-only spacing overrides global container padding resets. */
+  html[data-ft-theme] .info-page--contact .info-hero__inner {
+    padding-top: 28px !important;
+    padding-bottom: 40px !important;
+  }
+  html[data-ft-theme] .info-page--contact .info-layout {
+    margin-top: 0 !important;
+    padding-top: 32px !important;
+  }
+  html[data-ft-theme] .info-page--contact .contact-modern {
+    padding-top: 0 !important;
+    gap: 24px;
+  }
+  html[data-ft-theme] .contact-modern__heading {
+    align-items: center;
+    gap: 24px;
+  }
+  html[data-ft-theme] .contact-modern__heading h2 {
+    color: var(--ft-ink) !important;
+    font: 750 clamp(23px,3vw,30px)/1.2 var(--ft-display);
+  }
+  html[data-ft-theme] .contact-modern__heading p {
+    color: var(--ft-ink-2) !important;
+    line-height: 1.55;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card {
+    min-height: 0;
+    padding: 18px;
+    border-radius: var(--ft-radius-lg) !important;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card > a {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--ft-accent) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card__label {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-method-card__icon {
+    background: var(--ft-surface-3) !important;
+    color: var(--ft-accent) !important;
+    border-radius: var(--ft-radius-sm) !important;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card {
+    grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
+    padding: 18px;
+    gap: 16px;
+    align-items: stretch;
+    border-radius: var(--ft-radius-lg) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-card h2 {
+    margin: 4px 0 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-list {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+    gap: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-detail {
+    min-width: 0;
+    padding: 14px;
+    border-radius: var(--ft-radius) !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-ft-theme] .contact-modern .contact-business-detail span {
+    color: var(--ft-ink-2) !important;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card {
+    justify-content: flex-start;
+    padding: 16px;
+    border-radius: var(--ft-radius) !important;
+    min-width: 0;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card > i {
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card p {
+    margin-bottom: 12px;
+  }
+  html[data-ft-theme] .contact-modern .contact-payment-card a {
+    margin-top: auto;
+    max-width: 100%;
+  }
+  @media (max-width: 980px) {
+    html[data-ft-theme] .contact-modern .contact-business-card {grid-template-columns: minmax(0,1fr);}
+  }
+  @media (max-width: 700px) {
+    /* Contact-only mobile spacing. Keep the header and hero actions clear
+       of surrounding content, without affecting legal pages or desktop. */
+    html[data-ft-theme] .info-page--contact .info-hero__inner {
+      padding-top: 24px !important;
+      padding-bottom: 32px !important;
+      padding-inline: 20px !important;
+    }
+    html[data-ft-theme] .info-page--contact .info-breadcrumbs {
+      margin-bottom: 24px;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__icon {
+      margin-bottom: 16px;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px !important;
+      margin-top: 24px !important;
+      margin-bottom: 0;
+    }
+    html[data-ft-theme] .info-page--contact .info-hero__actions .info-button {
+      min-height: 52px !important;
+      padding: 14px 16px !important;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    html[data-ft-theme] .info-page--contact .contact-payment-card .info-button {
+      margin-top: 8px;
+      min-height: 48px;
+    }
+    html[data-ft-theme] .info-page--contact .info-layout {padding-top: 24px !important;}
+    html[data-ft-theme] .info-page--contact .contact-modern {gap: 20px;}
+    html[data-ft-theme] .contact-modern .contact-business-list {grid-template-columns: minmax(0,1fr);}
+    html[data-ft-theme] .contact-modern .contact-business-card {padding: 14px;}
+  }
+}

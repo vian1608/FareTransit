@@ -28,7 +28,7 @@ mustContain(sitemap, '<loc>https://www.faretransit.com/flights/delta</loc>', 'XM
 mustContain(prerender, "path: '/flights/delta'", 'Static prerender registration');
 mustContain(prerender, "page.deltaCallLanding", 'Static prerender call landing');
 
-mustContain(contact, "SUPPORT_PHONE_TEL = '+18887808855'", 'Business telephone');
+mustContain(contact, "SUPPORT_PHONE_TEL = '+18009523332'", 'Business telephone');
 mustContain(page, "href={SUPPORT_PHONE_HREF}", 'Campaign telephone link');
 mustContain(page, 'Looking to Book a', 'Hero H1');
 mustContain(page, 'is not affiliated with or endorsed by Delta Air Lines', 'Business disclosure');

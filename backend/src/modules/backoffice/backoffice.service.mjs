@@ -1,3 +1,4 @@
+import { employeeWorkspaceEnabled, employeeOnboardingEnabled, isPilotRole } from './employee-workspace.policy.mjs';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import env from '../../config/env.mjs';
@@ -30,7 +31,7 @@ const demoProfileShape = staff => ({
 
 export const backofficeStaffService = {
   legacyOwnerProfile(email) {
-    return { id: null, name: 'Owner', email, role: 'owner', roleName: 'Owner / Super Admin', team: null, status: 'active', permissions: ['*'], permissionScopes: { '*': 'ALL' }, legacyOwner: true };
+    return { id: null, name: 'Owner', email, role: 'owner', roleName: 'Owner / Super Admin', team: null, status: 'active', permissions: ['*'], permissionScopes: { '*': 'ALL' }, legacyOwner: true, employeeWorkspaceEnabled: employeeWorkspaceEnabled() };
   },
   async login(email, password) {
     const staff = await backofficeRepository.findStaffByEmail(email);
@@ -38,8 +39,9 @@ export const backofficeStaffService = {
       const err = new Error('Invalid email or password.'); err.statusCode = 401; err.code = 'INVALID_CREDENTIALS'; throw err;
     }
     const grants = await backofficeRepository.permissionsForRole(staff.role_id);
+    if (staff.role?.key !== 'owner' && (!employeeOnboardingEnabled() || !isPilotRole(staff.role?.key) || !grants.some(g=>g.key==='employee.workspace'))) { const err = new Error('Employee workspace has not been enabled for this account.'); err.statusCode=403; err.code='EMPLOYEE_PILOT_DISABLED'; throw err; }
     const profile = profileShape(staff, grants);
-    const token = jwt.sign({ staffUserId: staff.id, email: staff.email, role: 'staff' }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+    const token = jwt.sign({ staffUserId: staff.id, email: staff.email, role: 'staff', employeeSessionVersion:staff.employee_session_version }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
     await backofficeRepository.touchLastLogin(staff.id);
     return { token, admin: profile };
   },
@@ -66,7 +68,12 @@ export const backofficeStaffService = {
       if (String(staff.email || '').toLowerCase() !== MERCHANT_DEMO_EMAIL || staff.role?.key !== 'merchant_test') return null;
       return demoProfileShape(staff);
     }
-    return profileShape(staff, await backofficeRepository.permissionsForRole(staff.role_id));
+    // Keep the existing named owner account on its original full owner workflow.
+    if (staff.role?.key === 'owner') return { ...profileShape(staff, await backofficeRepository.permissionsForRole(staff.role_id)), employeeWorkspaceEnabled: employeeWorkspaceEnabled() };
+    if (!employeeOnboardingEnabled() || !isPilotRole(staff.role?.key) || !Number.isInteger(tokenUser.employeeSessionVersion) || tokenUser.employeeSessionVersion!==staff.employee_session_version) return null;
+    const grants = await backofficeRepository.permissionsForRole(staff.role_id);
+    if (!grants.some(g=>g.key==='employee.workspace')) return null;
+    return { ...profileShape(staff, grants), employeePilot: true, employeeWorkspaceEnabled: true };
   },
   hasPermission(profile, permission) { return Boolean(profile && (profile.permissions?.includes('*') || profile.permissions?.includes(permission))); },
   scopeFor(profile, permission) { if (!profile) return null; if (profile.permissions?.includes('*')) return 'ALL'; return profile.permissionScopes?.[permission] || null; },
