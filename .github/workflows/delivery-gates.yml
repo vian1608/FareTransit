@@ -49,7 +49,7 @@ jobs:
 
   quality:
     name: Full application regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NODE_ENV: test
