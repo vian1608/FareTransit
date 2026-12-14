@@ -900,40 +900,6 @@ function Home() {
       {/* CONSOLIDATED TABBED CAROUSEL SECTION */}
       <HowFareTransitHelps />
 
-      {/* WHO WE HELP SECTION (Desktop view) */}
-      <section className="who-we-help-section">
-        <div className="container">
-          <div className="flight-info-section-heading">
-            <h2>Who We Help</h2>
-            <p>
-              Designed for travelers and families looking for clear guidance and personal service.
-            </p>
-          </div>
-          <div className="who-we-help-grid">
-            <div className="who-we-help-card">
-              <div className="who-icon-wrapper"><i className="fas fa-user-check"></i></div>
-              <h3>Personal Assistance</h3>
-              <p>Travelers who prefer personal booking assistance over automated forms.</p>
-            </div>
-            <div className="who-we-help-card">
-              <div className="who-icon-wrapper"><i className="fas fa-users"></i></div>
-              <h3>Family Booking</h3>
-              <p>Families arranging flights for parents, relatives or friends.</p>
-            </div>
-            <div className="who-we-help-card">
-              <div className="who-icon-wrapper"><i className="fas fa-route"></i></div>
-              <h3>Complex Routes</h3>
-              <p>Passengers comparing complex routes or multiple connecting flights.</p>
-            </div>
-            <div className="who-we-help-card">
-              <div className="who-icon-wrapper"><i className="fas fa-suitcase-rolling"></i></div>
-              <h3>Fare & Baggage Rules</h3>
-              <p>Travelers who want help understanding baggage allowances and fare conditions.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* POPULAR FLIGHT OPTIONS */}
       <section className="flights-section">
         <div className="container route-slider-section">
@@ -941,96 +907,8 @@ function Home() {
         </div>
       </section>
 
-      {/* WHY CHOOSE THE FINAL SEAT (Desktop view) */}
-      <section className="why-choose-section">
-        <div className="container">
-          <div className="flight-info-section-heading">
-            <h2>Why Choose FareTransit</h2>
-            <p>
-              Dedicated to delivering clarity, confidence, and personal assistance for every traveler.
-            </p>
-          </div>
-          <div className="why-choose-grid">
-            <div className="why-card">
-              <div className="why-icon"><i className="fas fa-headset"></i></div>
-              <h3>Personal Travel Assistance</h3>
-              <p>Get help comparing flights, routes, baggage rules and travel options.</p>
-            </div>
-            <div className="why-card">
-              <div className="why-icon"><i className="fas fa-heart"></i></div>
-              <h3>Support For Family Bookings</h3>
-              <p>Book flights for parents, relatives and travelers who need extra assistance.</p>
-            </div>
-            <div className="why-card">
-              <div className="why-icon"><i className="fas fa-balance-scale"></i></div>
-              <h3>More Than Just The Cheapest Fare</h3>
-              <p>We help you understand connections, travel time, baggage and total journey quality.</p>
-            </div>
-            <div className="why-card">
-              <div className="why-icon"><i className="fas fa-check-circle"></i></div>
-              <h3>Simple Reservation Experience</h3>
-              <p>Clear information and human support from search to confirmation.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* PERSONAL BOOKING ASSISTANCE */}
       <SeamlessAdvisorySection variant="flight" />
-
-      {/* WE HELP YOU COMPARE MORE THAN PRICE (Desktop view) */}
-      <section className="compare-more-section">
-        <div className="container">
-          <div className="flight-info-section-heading">
-            <h2>We Help You Compare More Than Price</h2>
-            <p>
-              We focus on total journey quality and manageable travel details.
-            </p>
-          </div>
-          <div className="compare-more-grid">
-            <div className="compare-card">
-              <i className="fas fa-plane-arrival compare-icon"></i>
-              <h4>Number of Stops</h4>
-              <p>Help identifying more manageable options with minimal connections.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-clock compare-icon"></i>
-              <h4>Connection Duration</h4>
-              <p>Sufficient layover times for comfortable airport transfers.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-exchange-alt compare-icon"></i>
-              <h4>Airport Changes</h4>
-              <p>Clear warnings for terminal or airport transfers between legs.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-stopwatch compare-icon"></i>
-              <h4>Total Journey Time</h4>
-              <p>Balancing duration, comfort, and schedule convenience.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-luggage-cart compare-icon"></i>
-              <h4>Baggage Allowance</h4>
-              <p>Guidance on included baggage rules and carry-on limits.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-shield-alt compare-icon"></i>
-              <h4>Refund & Change Rules</h4>
-              <p>Clear explanations of ticket flexibility and cancellation terms.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-sun compare-icon"></i>
-              <h4>Departure & Arrival Times</h4>
-              <p>Convenient daytime schedules when available for easier travel.</p>
-            </div>
-            <div className="compare-card">
-              <i className="fas fa-wheelchair compare-icon"></i>
-              <h4>Mobility Assistance</h4>
-              <p>Help requesting airport assistance and special handling when needed.</p>
-            </div>
-          </div>
-        </div>
-      </section>
 
     </div>
   );
