@@ -69,10 +69,11 @@ export const adminEmailManualController = {
       const adminIdentity = req.user?.email || req.staff?.email || 'admin';
 
       if(verified){
-        const {data,error}=await supabase.from('bookings').update(config.bookingFields(timestamp,recipient)).eq('id',booking.id).eq('booking_revision',verified.revision).eq('authorization_token',req.body.authorizationToken).eq('authorization_status',verified.bookingAuthorizationStatus).is('deleted_at',null).select('id').maybeSingle();
-        if(error||!data)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Booking authorization changed. Review before marking sent.'}});
-      }else await bookingRepository.updateBookingStatus(booking.id,config.bookingFields(timestamp, recipient));
-
+        const {data,error}=await supabase.rpc('ft_mark_manual_authorization_sent',{p_booking:booking.id,p_token:req.body.authorizationToken,p_recipient:recipient,p_actor:adminIdentity});
+        if(error||!data?.success)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Unable to record the current authorization email. Review before retrying.'}});
+        return res.json({success:true,message:'Email marked as manually sent successfully.',status:'MANUALLY_SENT',emailType:requestedType,manual_sent_at:data.sentAt,manual_sent_by:adminIdentity});
+      }
+      await bookingRepository.updateBookingStatus(booking.id,config.bookingFields(timestamp, recipient));
       const { error: deliveryError } = await supabase.from('email_deliveries').insert({
         booking_id: booking.id,
         confirmation_code: booking.confirmation_code || booking.confirmationCode || null,

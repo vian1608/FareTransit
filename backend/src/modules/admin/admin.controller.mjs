@@ -67,7 +67,7 @@ export const adminController = {
             const preview=await emailRendererService.renderAuthorizationEmail(booking,{previewOnly:true});
             if(preview.missingFields?.length)return res.status(422).json({success:false,error:{code:'AUTHORIZATION_DETAILS_REQUIRED',message:'Complete: '+preview.missingFields.join(', ')}});
             if(!await manualAuthorizationEligible(booking.id))return res.status(409).json({success:false,error:{code:'AUTHORIZATION_NOT_AVAILABLE',message:'This booking is not eligible for a new authorization request.'}});
-            const issued=await passengerAuthorizationService.createAuthorizationToken(booking.id);
+            const issued=await passengerAuthorizationService.createAuthorizationToken(booking.id,{}, {manualAtomic:true});
             const verified=await readManualAuthorization(booking.id,issued?.token);
             if(!verified||verified.accepted)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'The current secure authorization link could not be verified.'}});
             rendered=await emailRendererService.renderAuthorizationEmail(booking,{previewOnly:false,token:issued.token,expiresAt:verified.expiresAt,snapshot:verified.snapshot,splits:verified.snapshot.paymentAuthorization.splits});

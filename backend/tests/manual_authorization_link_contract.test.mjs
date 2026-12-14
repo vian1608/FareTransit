@@ -19,3 +19,15 @@ test('preview contains no fake authorization URL and preparation is an explicit 
  const routes=readFileSync(new URL('../src/modules/admin/admin.routes.mjs',import.meta.url),'utf8');
  assert.match(routes,/prepare-authorization-email', adminWriteRateLimiter/);
 });
+
+test('manual issuance and sent audit use booking-first atomic service-only RPCs',()=>{
+ const migration=readFileSync(new URL('../migrations/165_atomic_manual_authorization_email.sql',import.meta.url),'utf8');
+ assert.match(migration,/ft_prepare_manual_authorization\(p_record jsonb\)/);
+ assert.match(migration,/where id=candidate.booking_id for update/);
+ assert.match(migration,/where id=p_booking for update/);
+ assert.match(migration,/on conflict\(booking_id,email_type\) do update/);
+ assert.match(migration,/AUTHORIZATION_EMAIL_MANUALLY_SENT/);
+ assert.match(migration,/grant execute on function public.ft_mark_manual_authorization_sent\(uuid,text,text,text\) to service_role/);
+ const controller=readFileSync(new URL('../src/modules/admin/admin.email-manual.controller.mjs',import.meta.url),'utf8');
+ assert.match(controller,/rpc\('ft_mark_manual_authorization_sent'/);
+});
