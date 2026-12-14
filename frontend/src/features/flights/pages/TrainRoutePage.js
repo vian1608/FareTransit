@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import RoutePlanningContent from '../components/RoutePlanningContent';
+import routeSeoInsights from '../../../shared/data/routeSeoInsights.json';
 import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
 import { inquiryAPI } from '../../../shared/api/api';
@@ -210,6 +212,7 @@ const TrainRoute = ({ title, metaTitle, metaDescription, originCity, destination
           </div>
         </div>
       </section>
+      <RoutePlanningContent mode="train" originCity={oCity} destinationCity={dCity} originCode={oCode} destinationCode={dCode} insights={routeSeoInsights[location.pathname.replace(/\/+$/, '')] || []} />
     </div>
   );
 };

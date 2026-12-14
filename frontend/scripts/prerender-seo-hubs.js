@@ -17,6 +17,10 @@ const airportPages = airportRows.map((airport) => ({
   airportCode: airport.airportCode,
 }));
 
+const editorialMetadata = require('../src/shared/data/seoPages.json');
+const editorialContent = require('../src/shared/data/seoContent.json');
+const editorialPages = editorialMetadata.map(meta => ({ ...meta, h1: editorialContent[meta.path].heroTitle, lead: editorialContent[meta.path].heroText, editorial: editorialContent[meta.path] }));
+
 const pages = [
   {
     path: '/',
@@ -31,6 +35,14 @@ const pages = [
     description: 'Compare flight options, routes, connections and travel times, with FareTransit specialists available to help with reservations, changes and cancellations.',
     h1: 'Flight Booking Assistance With Real Human Support',
     lead: 'Compare flight schedules, connections, cabin choices and reservation details before you continue.',
+  },
+  {
+    path: '/flights/delta',
+    title: 'Delta Flight Booking Assistance | Fare Transit',
+    description: 'Explore available Delta flight options with Fare Transit. Contact our independent travel reservation team to discuss new flight bookings and fares.',
+    h1: 'Looking to Book a Delta Flight?',
+    lead: "Explore available Delta flight options and fares with Fare Transit's independent reservation assistance. Speak with our team about your next trip.",
+    deltaCallLanding: true,
   },
   {
     path: '/hotels',
@@ -63,6 +75,7 @@ const pages = [
     lead: 'Start with your arrival airport and compare practical pickup, vehicle, one-way and weekly rental considerations before you book.',
   },
   ...airportPages,
+  ...editorialPages,
 ];
 
 function escapeHtml(value) {
@@ -77,7 +90,7 @@ function replaceOrInsertMeta(html, attribute, key, value) {
   const safe = escapeHtml(value);
   const re = new RegExp(`<meta[^>]*${attribute}=["']${key}["'][^>]*>`, 'i');
   const tag = `<meta ${attribute}="${key}" content="${safe}" />`;
-  return re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n</head>`);
+  return re.test(html) ? html.replace(re, () => tag) : html.replace('</head>', () => `  ${tag}\n</head>`);
 }
 
 function setCanonical(html, canonicalUrl) {
@@ -92,6 +105,22 @@ function setRootShell(html, page) {
     throw new Error('Could not find the CRA root element while generating prerender output.');
   }
 
+  if (page.editorial) {
+    const c = page.editorial;
+    const links = items => (items || []).map(link => `<a href="${escapeHtml(link.to)}">${escapeHtml(link.label)}</a>`).join(' ');
+    const sections = c.sections.map(section => `<section><h2>${escapeHtml(section.heading)}</h2>${(section.paragraphs || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}${section.bullets?.length ? `<ul>${section.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}${links(section.links)}</section>`).join('');
+    const cta = c.cta ? `<section><h2>${escapeHtml(c.cta.title)}</h2><p>${escapeHtml(c.cta.text)}</p>${links([c.cta])}</section>` : '';
+    const shell = `<div id="root"><main data-seo-editorial-prerender="true" style="max-width:1000px;margin:auto;padding:3rem 6%;font-family:system-ui,sans-serif;line-height:1.7"><a href="/">FareTransit</a><h1>${escapeHtml(page.h1)}</h1><p>${escapeHtml(page.lead)}</p>${sections}<nav aria-label="Related travel information">${links(c.relatedLinks)}</nav>${cta}<p><a href="/editorial-policy">Editorial policy</a></p></main></div>`;
+    return html.replace(rootRe, () => shell);
+  }
+
+  if (page.deltaCallLanding) {
+    // Render meaningful, transparent call-landing content for non-JS crawlers and
+    // users before CRA mounts. The React route owns the hydrated experience.
+    const shell = `<div id="root"><main data-delta-landing-prerender="true" style="min-height:100vh;background:#0a2038;color:#fff;font-family:Inter,Arial,sans-serif"><header style="padding:20px max(5%,16px);border-bottom:1px solid #2c4861"><a href="/" style="font-size:21px;font-weight:800;text-decoration:none;color:#fff">Fare Transit</a></header><section style="max-width:1100px;margin:auto;padding:64px max(5%,16px) 52px"><p style="font-size:12px;letter-spacing:.1em;color:#a1ddfa;font-weight:800">INDEPENDENT FLIGHT BOOKING ASSISTANCE</p><h1 style="max-width:850px;font-size:clamp(2.5rem,6vw,4.7rem);line-height:1.08;margin:17px 0;color:#fff">${escapeHtml(page.h1)}</h1><p style="max-width:750px;font-size:1.1rem;line-height:1.7;color:#d7e7f5">${escapeHtml(page.lead)}</p><a href="${SUPPORT_PHONE_HREF}" style="display:inline-block;max-width:100%;box-sizing:border-box;margin-top:20px;padding:19px 26px;border-radius:11px;background:#85d4fb;color:#07243b;text-decoration:none;font-weight:800">Call to Check Flight Options · ${SUPPORT_PHONE_DISPLAY}</a><p style="max-width:780px;margin-top:27px;padding:15px;border:1px solid #6b93ae;border-radius:9px;font-size:14px;line-height:1.6">Fare Transit is an independent travel reservation service and is not affiliated with or endorsed by Delta Air Lines. The listed number is Fare Transit, not Delta customer service.</p></section><section style="background:#f1f7fb;padding:35px max(5%,16px);color:#163451"><div style="max-width:1000px;margin:auto"><h2>New reservations and available flight options</h2><p>Ask about domestic and international Delta itineraries, one-way or round-trip travel, and possible connecting flights. Schedules, pricing and airline availability vary.</p><h2>How booking assistance works</h2><p>Call with your travel details, discuss available flight choices and booking conditions, and review total charges and any applicable service fees before confirming.</p><p>Existing reservations, baggage, refunds and flight-status requests belong with <a href="https://www.delta.com/us/en/need-help/overview">Delta Air Lines' official Help Center</a>.</p><nav style="display:flex;flex-wrap:wrap;gap:18px"><a href="/contact">Contact</a><a href="/terms">Terms</a><a href="/privacy-policy">Privacy</a><a href="/refund-policy">Refunds</a></nav></div></section></main></div>`;
+    return html.replace(rootRe, shell);
+  }
+
   if (page.paidCallLanding) {
     const shell = `<div id="root"><main data-paid-call-prerender="true" style="min-height:100vh;background:linear-gradient(135deg,#fff 0%,#fff6f8 65%,#fbe7ed 100%);color:#1f1720;font-family:Inter,Arial,sans-serif"><header style="background:#fff;border-bottom:1px solid #eadde2"><div style="max-width:1120px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px"><strong style="font-size:20px">FareTransit</strong><a href="${SUPPORT_PHONE_HREF}" style="color:#8b1538;font-weight:800;text-decoration:none">${SUPPORT_PHONE_DISPLAY}</a></div></header><section style="max-width:1120px;margin:0 auto;padding:54px 20px 64px"><p style="font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:#8b1538;font-size:12px;margin:0 0 12px">Car Rental Booking Assistance</p><h1 style="max-width:780px;font-size:clamp(2.4rem,7vw,4.1rem);line-height:1.02;letter-spacing:-.045em;margin:0">${escapeHtml(page.h1)}</h1><p style="max-width:720px;font-size:1.12rem;line-height:1.65;color:#655c62;margin:20px 0 0">${escapeHtml(page.lead)}</p><p style="max-width:720px;margin:18px 0 0;padding:11px 13px;border:1px solid #edd6a2;background:#fff9e9;border-radius:10px;color:#6d5012"><strong>Need a car today?</strong> Call to check current availability.</p><a href="${SUPPORT_PHONE_HREF}" style="display:flex;align-items:center;justify-content:center;max-width:490px;min-height:76px;margin-top:24px;padding:14px 20px;border-radius:16px;background:#8b1538;color:#fff;text-decoration:none;font-size:1.2rem;font-weight:800">Call ${SUPPORT_PHONE_DISPLAY}</a><p style="font-size:13px;color:#655c62;margin:10px 0 0">Call Now to Check Rental Options</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 18px;max-width:780px;margin-top:26px;color:#41383e;font-weight:650"><span>✓ Airport &amp; city rentals</span><span>✓ One-way &amp; weekly rentals</span><span>✓ Economy, SUV &amp; premium options</span><span>✓ Human booking assistance</span></div><p style="max-width:720px;color:#746a70;font-size:12px;line-height:1.55;margin-top:24px">FareTransit is an independent travel reservation assistance service.</p></section></main></div>`;
     return html.replace(rootRe, shell);
@@ -104,9 +133,62 @@ function setRootShell(html, page) {
   return html.replace(rootRe, shell);
 }
 
+// Use the same breadcrumb hierarchy as SeoRouteGuard for editorial routes.
+function editorialStructuredData(page, canonicalUrl) {
+  const parentPath = page.path.slice(0, page.path.lastIndexOf('/'));
+  const parentPage = editorialMetadata.find(item => item.path === parentPath);
+  const parentName = parentPath === '/flights' ? 'Flights' : parentPage?.pageName;
+  const items = [{ name: 'Home', item: ORIGIN + '/' }];
+  if (parentName) items.push({ name: parentName, item: ORIGIN + parentPath });
+  items.push({ name: page.pageName, item: canonicalUrl });
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': page.type === 'Article' ? 'WebPage' : (page.type || 'WebPage'),
+      '@id': canonicalUrl + '#webpage',
+      url: canonicalUrl,
+      name: page.pageName,
+      description: page.description,
+      isPartOf: { '@id': ORIGIN + '/#website' },
+      about: { '@id': ORIGIN + '/#organization' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, ...item })),
+    },
+  ];
+}
+
+function addEditorialStructuredData(html, page, canonicalUrl) {
+  // Mark these scripts as Helmet-managed so SPA navigation replaces rather than
+  // retaining the previous page's metadata. Escape '<' to prevent script termination.
+  const scripts = editorialStructuredData(page, canonicalUrl)
+    .map(data => '<script type="application/ld+json" data-rh="true" data-seo-editorial-schema="true">' +
+      JSON.stringify(data).replace(/</g, '\\u003c') + '</script>').join('\n');
+  return html.replace('</head>', () => scripts + '\n</head>');
+}
+
+function verifyEditorialOutput(html, page, canonicalUrl) {
+  const assert = require('node:assert/strict');
+  assert.equal((html.match(/<link[^>]*rel=["']canonical["'][^>]*>/gi) || []).length, 1, page.path + ': canonical count');
+  const canonical = html.match(/<link[^>]*rel=["']canonical["'][^>]*>/i)?.[0] || '';
+  assert.ok(canonical.includes('href="' + canonicalUrl + '"') && canonical.includes('data-rh="true"'), page.path + ': canonical URL or ownership');
+  for (const name of ['robots', 'googlebot']) {
+    const tags = [...html.matchAll(new RegExp('<meta[^>]*name=["\\\']' + name + '["\\\'][^>]*>', 'gi'))].map(match => match[0]);
+    assert.equal(tags.length, 1, page.path + ': ' + name + ' count');
+    assert.ok(tags[0].includes('content="index, follow,') && tags[0].includes('data-rh="true"'), page.path + ': ' + name + ' directives or ownership');
+  }
+  assert.ok(html.includes('<h1>' + escapeHtml(page.h1) + '</h1>'), page.path + ': missing heading');
+  assert.ok(html.includes('data-seo-editorial-prerender="true"'), page.path + ': missing prerender');
+  const schemas = [...html.matchAll(/<script[^>]*data-seo-editorial-schema="true"[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1]));
+  assert.deepEqual(schemas, editorialStructuredData(page, canonicalUrl), page.path + ': structured data');
+}
+
 function renderPage(template, page) {
   const canonicalUrl = page.path === '/' ? `${ORIGIN}/` : `${ORIGIN}${page.path}`;
-  let html = template.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`);
+  let html = template.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(page.title)}</title>`);
   html = replaceOrInsertMeta(html, 'name', 'description', page.description);
   html = replaceOrInsertMeta(html, 'property', 'og:title', page.title);
   html = replaceOrInsertMeta(html, 'property', 'og:description', page.description);
@@ -131,6 +213,19 @@ function renderPage(template, page) {
   );
   html = setCanonical(html, canonicalUrl);
   html = setRootShell(html, page);
+  if (page.editorial) {
+    // CRA's template is not server-rendered by Helmet. Mark the route-specific
+    // tags as managed so navigation to another route cannot keep stale canonicals
+    // or duplicate index/noindex directives.
+    html = html.replace(/<meta\b[^>]*>/gi, tag => {
+      if (!/(?:name=["'](?:description|robots|googlebot|twitter:title|twitter:description)["']|property=["']og:(?:title|description|url)["'])/i.test(tag)) return tag;
+      return /\bdata-rh=/.test(tag) ? tag : tag.replace(/<meta/i, '<meta data-rh="true"');
+    });
+    html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, tag =>
+      /\bdata-rh=/.test(tag) ? tag : tag.replace(/<link/i, '<link data-rh="true"'));
+    html = addEditorialStructuredData(html, page, canonicalUrl);
+    verifyEditorialOutput(html, page, canonicalUrl);
+  }
   return html;
 }
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Header from '../shared/components/Header';
 import Footer from '../shared/components/Footer';
@@ -7,6 +7,7 @@ import ScrollToTop from '../shared/components/ScrollToTop';
 import SeoRouteGuard from '../shared/components/SeoRouteGuard';
 import TravelHomePage from '../shared/pages/TravelHomePage';
 import Home from '../features/flights/pages/Home';
+import DeltaBookingLandingPage from '../features/flights/pages/DeltaBookingLandingPage';
 import SearchResults from '../features/flights/pages/SearchResultsPage';
 import SignIn from '../features/customers/pages/SignInPage';
 import SignUp from '../features/customers/pages/SignUpPage';
@@ -57,6 +58,9 @@ import CarRentalConfirmationPage from '../features/cars/pages/CarRentalConfirmat
 import HotelSearchPage from '../features/hotels/pages/HotelSearchPage';
 import HotelDestinationPage from '../features/hotels/pages/HotelDestinationPage';
 
+import editorialPages from '../shared/data/seoPages.json';
+const SeoContentPage = lazy(() => import('../shared/pages/SeoContentPage'));
+
 function LegacyAirlineRedirect() {
   const { airlineSlug } = useParams();
   return <Navigate to={`/book/${airlineSlug}`} replace />;
@@ -99,6 +103,7 @@ function App() {
               <Routes>
                 <Route path="/" element={<TravelHomePage />} />
                 <Route path="/flights" element={<Home />} />
+                <Route path="/flights/delta" element={<DeltaBookingLandingPage />} />
 
                 {/* Hotel search is URL-authoritative; all booking requests return through CRM. */}
                 <Route path="/hotels" element={<HotelSearchPage />} />
@@ -253,6 +258,7 @@ function App() {
                 <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
                 <Route path="/refundpolicy" element={<Navigate to="/refund-policy" replace />} />
 
+                {editorialPages.map(({ path }) => <Route key={path} path={path} element={<Suspense fallback={<div style={{ minHeight: 320 }} aria-hidden="true" />}><SeoContentPage /></Suspense>} />)}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </PageTransition>
