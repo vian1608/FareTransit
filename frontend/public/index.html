@@ -24,7 +24,8 @@
 
   <!-- Start the first homepage hero image before React and external styles load. -->
   <script>
-    if (window.location.pathname === '/' || window.location.pathname === '%PUBLIC_URL%/') {
+    if (window.location.pathname === '/' || window.location.pathname === '%PUBLIC_URL%/' ||
+        window.location.pathname === '%PUBLIC_URL%/flights' || window.location.pathname === '%PUBLIC_URL%/flights/') {
       var heroPreload = document.createElement('link');
       heroPreload.rel = 'preload';
       heroPreload.as = 'image';

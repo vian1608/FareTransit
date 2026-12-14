@@ -100,6 +100,7 @@ function HeroSlider({ slides, variant = 'flights', serviceNavActive, offerTag, s
                     src={bgSrc}
                     fallback={item.fallbackImage}
                     priority={isCurrent}
+                    decoding={serviceNavActive === 'flights' && index === 0 ? 'auto' : 'async'}
                     alt={item.alt || ''}
                     className="hero-slider__slide-img"
                   />

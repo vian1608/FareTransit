@@ -52,7 +52,7 @@ function PageTransition({ children }) {
       {!isAdmin && <FlightSearchProgressOverlay />}
       {!isAdmin && pathname !== '/search' && <CustomerRouteLoadingOverlay />}
       {!isAdmin && !hasContextualBack && <CustomerBackButton />}
-      <div className={`tfs-route-stage${pathname === '/' ? ' tfs-route-stage--home' : ''}`} key={location.key || `${pathname}${location.search}`}>
+      <div className={`tfs-route-stage${pathname === '/' ? ' tfs-route-stage--home' : /^\/flights\/?$/.test(pathname) ? ' tfs-route-stage--flight-home' : ''}`} key={location.key || `${pathname}${location.search}`}>
         {children}
       </div>
     </div>
