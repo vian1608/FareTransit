@@ -22,7 +22,7 @@ export const adminController = {
   createBooking: async (req, res, next) => {
     try {
       const payload = normalizeAdminBookingPayload(req.body);
-      const result = await bookingService.create(payload);
+      const result = await bookingService.create(payload, {adminCreate:true});
 
       const booking = result?.booking || result;
 

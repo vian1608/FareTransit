@@ -24,7 +24,7 @@ export function calculateAge(dobString, departureDateString = '') {
 }
 
 export const travellerService = {
-  validateTravellers: (travellers, departureDate = '') => {
+  validateTravellers: (travellers, departureDate = '', {adminCreate=false}={}) => {
     const list = Array.isArray(travellers) ? travellers : [];
     if (list.length === 0) {
       throw travellerValidationError('At least one traveler is required for booking.');
@@ -34,7 +34,7 @@ export const travellerService = {
       const traveler = list[i];
       const name = `${traveler.firstName || ''} ${traveler.lastName || ''}`.trim() || `Passenger #${i + 1}`;
 
-      if (!traveler.title || !String(traveler.title).trim()) {
+      if (!adminCreate && (!traveler.title || !String(traveler.title).trim())) {
         throw travellerValidationError(`Title is required for ${name}.`);
       }
       if (!traveler.firstName || !traveler.firstName.trim()) {
@@ -43,7 +43,7 @@ export const travellerService = {
       if (!traveler.lastName || !traveler.lastName.trim()) {
         throw travellerValidationError(`Last name is required for ${name}.`);
       }
-      if (!traveler.gender || !String(traveler.gender).trim()) {
+      if (!adminCreate && (!traveler.gender || !String(traveler.gender).trim())) {
         throw travellerValidationError(`Gender is required for ${name}.`);
       }
 

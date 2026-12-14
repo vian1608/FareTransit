@@ -4,7 +4,9 @@ export function eligiblePrimaryPassenger(p, today = new Date().toISOString().sli
   const dob = p.date_of_birth ?? p.dateOfBirth;
   if (!dob) return true; // Legacy adult records may not yet have a DOB.
   const date = String(dob).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || date<'1900-01-01') return false;
+  const parsed=new Date(date+'T00:00:00Z');
+  if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)return false;
   const age = Number(today.slice(0,4)) - Number(date.slice(0,4)) - Number(today.slice(5) < date.slice(5));
   return age >= 18;
 }
