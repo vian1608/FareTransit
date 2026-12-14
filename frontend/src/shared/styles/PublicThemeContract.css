@@ -677,3 +677,24 @@ html[data-ft-theme="dark"] :is(.header .nav-toggle,.footer-section__toggle) {col
 /* Keep explicit on-image hero text readable. Don't recolor the photographs. */
 html[data-ft-theme="dark"] :is(.hero-slider,.car-ppc-hero) :is(h1,h2,p) {color:#f5f7fa !important;-webkit-text-fill-color:#f5f7fa !important;}
 }
+
+/* Legacy public landing routes: paired colors, scoped to their own templates. */
+@layer ft-public-dark-contract {
+html[data-ft-theme="dark"] :is(.route-inquiry-page,.route-inquiry-page :is(.flight-route-hero,.train-route-hero),.airline-route-page,.seo-destination-page,.amtrak-page) {
+ background:var(--ft-bg) !important;color:var(--ft-ink) !important;
+}
+html[data-ft-theme="dark"] :is(.route-inquiry-info,.route-inquiry-card,.airline-route-page :is(.airline-card,.route-card,.faq-container),.seo-destination-page :is(.seo-destination-card,.seo-destination-checklist li,.seo-destination-links a),.amtrak-page :is(.inquiry-left-panel,.amtrak-inquiry-card,.amtrak-card,.amtrak-disclaimer)) {
+ background:var(--ft-surface-1) !important;color:var(--ft-ink) !important;border-color:var(--ft-border-strong) !important;box-shadow:var(--ft-shadow) !important;
+}
+html[data-ft-theme="dark"] :is(.route-inquiry-page,.airline-route-page,.seo-destination-page,.amtrak-page) :is(h1,h2,h3,h4,label) {color:var(--ft-ink) !important;-webkit-text-fill-color:var(--ft-ink) !important;}
+html[data-ft-theme="dark"] :is(.route-inquiry-page,.airline-route-page,.seo-destination-page,.amtrak-page) :is(p,li,small,.form-subtitle,.benefits-list-items li,.amtrak-steps):not(.form-message):not([class*="inquiry-form__message"]) {color:var(--ft-ink-2) !important;-webkit-text-fill-color:var(--ft-ink-2) !important;}
+html[data-ft-theme="dark"] :is(.route-inquiry-page .route-inquiry-consent,.amtrak-page .amtrak-sms-box,.seo-destination-page .seo-destination-section--white,.amtrak-page .amtrak-section--muted) {background:var(--ft-surface-2) !important;color:var(--ft-ink-2) !important;border-color:var(--ft-border) !important;}
+html[data-ft-theme="dark"] .route-inquiry-page .route-inquiry-consent label {color:var(--ft-ink-2) !important;-webkit-text-fill-color:var(--ft-ink-2) !important;}
+html[data-ft-theme="dark"] :is(.route-inquiry-page :is(.route-inquiry-call,.flight-route-submit-btn,.train-route-submit-btn),.airline-route-page :is(.call-btn,.submit-btn),.amtrak-page .amtrak-btn--cta) {
+ background:var(--ft-cta) !important;color:var(--ft-accent-ink) !important;-webkit-text-fill-color:var(--ft-accent-ink) !important;border-color:transparent !important;box-shadow:var(--ft-cta-shadow) !important;
+}
+html[data-ft-theme="dark"] :is(.route-inquiry-page .route-inquiry-call,.airline-route-page .call-btn,.amtrak-page .amtrak-btn--cta) :is(i,svg) {color:var(--ft-accent-ink) !important;-webkit-text-fill-color:var(--ft-accent-ink) !important;}
+html[data-ft-theme="dark"] :is(.route-inquiry-page,.airline-route-page) .form-message.success,html[data-ft-theme="dark"] .amtrak-page .inquiry-form__message--success {background:#10261a !important;color:#86efac !important;border-color:#28533b !important;-webkit-text-fill-color:#86efac !important;}
+html[data-ft-theme="dark"] :is(.route-inquiry-page,.airline-route-page) .form-message.error,html[data-ft-theme="dark"] .amtrak-page .inquiry-form__message--error {background:#32191e !important;color:#ffb4b9 !important;border-color:#75404a !important;-webkit-text-fill-color:#ffb4b9 !important;}
+html[data-ft-theme="dark"] :is(.seo-destination-page .seo-destination-hero,.amtrak-page .amtrak-hero) {background:var(--ft-surface-2) !important;color:var(--ft-ink) !important;}
+}
