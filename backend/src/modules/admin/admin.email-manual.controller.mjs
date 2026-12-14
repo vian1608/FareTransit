@@ -1,3 +1,4 @@
+import {readManualAuthorization} from '../authorizations/manual-authorization-link.mjs';
 import {sharedFinalTicketEnabled,sharedFinalTicketConflict} from '../independent-tickets/ticket.linked-authorization.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -56,17 +57,23 @@ export const adminEmailManualController = {
         });
       }
 
+      let verified=null;
+      if(requestedType==='authorization'){
+        verified=await readManualAuthorization(booking.id,req.body?.authorizationToken,{allowAccepted:true});
+        if(!verified||String(req.body?.recipient||'').trim().toLowerCase()!==verified.recipient)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Prepare the current authorization email and confirm its original recipient.'}});
+      }
       const timestamp = new Date().toISOString();
       const recipient = String(
-        req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
+        verified?.recipient || req.body?.recipient || booking.email || booking.contacts?.[0]?.email || ''
       ).trim().toLowerCase() || null;
       const adminIdentity = req.user?.email || req.staff?.email || 'admin';
 
-      await bookingRepository.updateBookingStatus(
-        booking.id,
-        config.bookingFields(timestamp, recipient)
-      );
-
+      if(verified){
+        const {data,error}=await supabase.rpc('ft_mark_manual_authorization_sent',{p_booking:booking.id,p_token:req.body.authorizationToken,p_recipient:recipient,p_actor:adminIdentity});
+        if(error||!data?.success)return res.status(409).json({success:false,error:{code:'AUTHORIZATION_LINK_INVALID',message:'Unable to record the current authorization email. Review before retrying.'}});
+        return res.json({success:true,message:'Email marked as manually sent successfully.',status:'MANUALLY_SENT',emailType:requestedType,manual_sent_at:data.sentAt,manual_sent_by:adminIdentity});
+      }
+      await bookingRepository.updateBookingStatus(booking.id,config.bookingFields(timestamp, recipient));
       const { error: deliveryError } = await supabase.from('email_deliveries').insert({
         booking_id: booking.id,
         confirmation_code: booking.confirmation_code || booking.confirmationCode || null,

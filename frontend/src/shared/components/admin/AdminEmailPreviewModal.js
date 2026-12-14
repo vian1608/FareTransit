@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { adminAPI } from '../../api/api';
 
 export default function AdminEmailPreviewModal({
@@ -15,9 +15,26 @@ export default function AdminEmailPreviewModal({
   const [copyNotice, setCopyNotice] = useState('');
   const [confirmManualModal, setConfirmManualModal] = useState(false);
   const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [preparing,setPreparing]=useState(false);
+  const [clock,setClock]=useState(Date.now());
+  const request=useRef(0);
+  const authorizationReady=emailType!=='authorization'||Boolean(previewData&&!previewData.previewOnly&&/^https:\/\/www\.faretransit\.com\/authorize\/fta_[A-Za-z0-9_-]{32}$/.test(previewData.authorizationUrl||'')&&new Date(previewData.authorizationExpiresAt).getTime()>Math.max(clock,Date.now())&&!previewData.missingFields?.length);
+  useEffect(()=>{if(!isOpen)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[isOpen]);
+  const prepareAuthorization=async()=>{
+    const id=++request.current;
+    setPreparing(true);setErrorMsg('');setConfirmManualModal(false);setPreviewData(null);
+    try{
+      const result=await adminAPI.prepareAuthorizationEmail(bookingId);
+      if(request.current!==id)return;
+      if(!result?.success||!result.preview?.authorizationUrl)throw Error('No verified link returned.');
+      setPreviewData(result.preview);
+    }catch(e){if(request.current===id)setErrorMsg(e.response?.data?.error?.message||e.message);}
+    finally{if(request.current===id)setPreparing(false);}
+  };
 
   const fetchPreview = useCallback(async () => {
-    setLoading(true);
+    const id=++request.current;
+    setLoading(true);setPreparing(false);setPreviewData(null);setConfirmManualModal(false);
     setErrorMsg('');
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 30000);
@@ -25,7 +42,7 @@ export default function AdminEmailPreviewModal({
     try {
       const res = await adminAPI.getEmailPreview(bookingId, emailType, { signal: controller.signal });
       window.clearTimeout(timeoutId);
-
+      if(request.current!==id)return;
       if (res?.success) {
         setPreviewData(res.preview || res);
       } else {
@@ -34,6 +51,7 @@ export default function AdminEmailPreviewModal({
       }
     } catch (err) {
       window.clearTimeout(timeoutId);
+      if(request.current!==id)return;
       if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED' || err?.code === 'ECONNABORTED') {
         setErrorMsg('EMAIL_PREVIEW_TIMEOUT: The email preview took too long to generate.');
       } else {
@@ -45,7 +63,7 @@ export default function AdminEmailPreviewModal({
         }
       }
     } finally {
-      setLoading(false);
+      if(request.current===id)setLoading(false);
     }
   }, [bookingId, emailType]);
 
@@ -58,6 +76,7 @@ export default function AdminEmailPreviewModal({
       setCopyNotice('');
       setConfirmManualModal(false);
     }
+    return()=>{request.current++;};
   }, [isOpen, bookingId, emailType, fetchPreview]);
 
   if (!isOpen) return null;
@@ -78,7 +97,7 @@ export default function AdminEmailPreviewModal({
   };
 
   const handleCopyText = async () => {
-    if (!previewData?.text) return;
+    if (!previewData?.text || !authorizationReady) return;
     try {
       await navigator.clipboard.writeText(previewData.text);
       showNotice('Plain text email copied to clipboard!');
@@ -88,7 +107,7 @@ export default function AdminEmailPreviewModal({
   };
 
   const handleCopyFormattedEmail = async () => {
-    if (!previewData?.html) return;
+    if (!previewData?.html || !authorizationReady) return;
     try {
       if (navigator.clipboard && window.ClipboardItem) {
         const typeHtml = 'text/html';
@@ -112,7 +131,7 @@ export default function AdminEmailPreviewModal({
   };
 
   const handleOpenEmailApp = () => {
-    if (!previewData) return;
+    if (!previewData || !authorizationReady) return;
     const recipient = previewData.recipient || '';
     const subject = encodeURIComponent(previewData.subject || '');
     const bodyText = previewData.text || '';
@@ -127,9 +146,10 @@ export default function AdminEmailPreviewModal({
   };
 
   const handleMarkManuallySentConfirm = async () => {
+    if(!authorizationReady)return;
     setManualSubmitting(true);
     try {
-      const res = await adminAPI.markEmailManuallySent(bookingId, emailType);
+      const res = await adminAPI.markEmailManuallySent(bookingId, emailType,emailType==='authorization'?{authorizationToken:previewData.authorizationUrl.split('/').pop(),recipient:previewData.recipient}:{});
       if (res?.success) {
         showNotice('Email marked as manually sent!');
         setConfirmManualModal(false);
@@ -141,7 +161,7 @@ export default function AdminEmailPreviewModal({
         setErrorMsg(res?.error?.message || 'Failed to mark as manually sent.');
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Error updating status.');
+      setErrorMsg(err.response?.data?.error?.message || err.message || 'Error updating status.');
     } finally {
       setManualSubmitting(false);
     }
@@ -251,13 +271,13 @@ export default function AdminEmailPreviewModal({
               {/* Authorization preview is intentionally read-only until Send creates the secure token. */}
               {emailType === 'authorization' && previewData.previewOnly && !previewData.authorizationUrl && (
                 <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#1e40af' }}>
-                  <div style={{ fontWeight: 800, marginBottom: '4px' }}>🔐 Secure link generated on send</div>
-                  <div>This preview does not create or persist a passenger authorization token. The one-time secure authorization link is generated when you click Send.</div>
+                  <div style={{ fontWeight: 800, marginBottom: '4px' }}>🔐 Prepare secure authorization link</div>
+                  <div>This preview is read-only. Generate a verified link before copying or sending manually.</div>
                 </div>
               )}
 
               {/* Authorization Special Links */}
-              {emailType === 'authorization' && previewData.authorizationUrl && (
+              {emailType === 'authorization' && authorizationReady && previewData.authorizationUrl && (
                 <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#1e40af' }}>
                   <div style={{ fontWeight: 800, marginBottom: '4px' }}>🔐 Secure Passenger Authorization URL:</div>
                   <div style={{ fontFamily: 'monospace', fontSize: '12px', wordBreak: 'break-all', backgroundColor: '#ffffff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #93c5fd', marginBottom: '8px' }}>
@@ -267,6 +287,7 @@ export default function AdminEmailPreviewModal({
                     <span style={{ fontSize: '11px', color: '#3b82f6' }}>Expires: {new Date(previewData.authorizationExpiresAt || Date.now()).toLocaleString()}</span>
                     <button
                       onClick={() => {
+                        if(!authorizationReady)return;
                         navigator.clipboard.writeText(previewData.authorizationUrl);
                         showNotice('Authorization link copied!');
                       }}
@@ -305,6 +326,7 @@ export default function AdminEmailPreviewModal({
                 <div style={{ border: '1px solid #cbd5e1', borderRadius: '8px', height: '360px', overflow: 'hidden', backgroundColor: '#f8fafc' }}>
                   <iframe
                     title="Email Preview"
+                    sandbox=""
                     srcDoc={previewData.html}
                     style={{ width: '100%', height: '100%', border: 'none' }}
                   />
@@ -333,7 +355,7 @@ export default function AdminEmailPreviewModal({
               </button>
               <button
                 onClick={handleMarkManuallySentConfirm}
-                disabled={manualSubmitting}
+                disabled={manualSubmitting||!authorizationReady}
                 style={{ padding: '6px 14px', border: 'none', borderRadius: '4px', background: '#d48806', color: '#ffffff', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
               >
                 {manualSubmitting ? 'Updating...' : 'Yes, Mark as Manually Sent'}
@@ -344,10 +366,11 @@ export default function AdminEmailPreviewModal({
 
         {/* Footer Toolbar */}
         {(() => {
-          const previewUnavailable = loading || !previewData;
+          const previewUnavailable = loading || preparing || !previewData || !authorizationReady;
           return (
             <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc' }}>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {emailType==='authorization'&&!authorizationReady&&<button type="button" disabled={loading||preparing||manualSubmitting||Boolean(previewData?.missingFields?.length)} onClick={prepareAuthorization}>{preparing?'Preparing…':'Generate Secure Authorization Link'}</button>}
                 <button
                   type="button"
                   disabled={previewUnavailable}

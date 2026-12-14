@@ -54,7 +54,7 @@ export const passengerAuthorizationService = {
   /**
    * Create single-use 24-hour authorization token and snapshot
    */
-  createAuthorizationToken: async (bookingInput, vaultData = {}) => {
+  createAuthorizationToken: async (bookingInput, vaultData = {}, options = {}) => {
     const snapshot = await authorizationSnapshotService.build(bookingInput);
     const bookingId = snapshot.bookingId;
     const revision = Number(snapshot.bookingRevision || 1);
@@ -79,7 +79,7 @@ export const passengerAuthorizationService = {
       row.request_snapshot_hash === snapshotHash &&
       new Date(row.expires_at || row.authorization_expires_at || 0).getTime() > Date.now() + 60000
     );
-    if (reusable) {
+    if (reusable && !options.manualAtomic) {
       await bookingRepository.updateStatus(bookingId, {
         authorization_token: reusable.token,
         authorization_expires_at: reusable.expires_at || reusable.authorization_expires_at,
@@ -96,7 +96,7 @@ export const passengerAuthorizationService = {
     }
 
     const stalePending = rows.filter(row => String(row.status || '').toLowerCase() === 'pending');
-    if (stalePending.length) {
+    if (stalePending.length && !options.manualAtomic) {
       await supabase.from('passenger_authorizations').update({
         status: 'superseded',
         authorization_status: 'SUPERSEDED',
@@ -155,6 +155,11 @@ export const passengerAuthorizationService = {
       updated_at: now.toISOString()
     };
 
+    if(options.manualAtomic){
+      const {data:issued,error:issueError}=await supabase.rpc('ft_prepare_manual_authorization',{p_record:authRecord});
+      if(issueError||!issued?.token)throw Error('AUTHORIZATION_PERSISTENCE_FAILED');
+      return {...issued,token:issued.token,snapshot:issued.request_snapshot,expiresAt:issued.expires_at||issued.authorization_expires_at,authorizationUrl:`https://www.faretransit.com/authorize/${issued.token}`};
+    }
     const { data, error } = await supabase.from('passenger_authorizations').insert(authRecord).select().single();
     if (error) {
       if (process.env.NODE_ENV === 'test') memoryAuthStore.set(token, authRecord);
