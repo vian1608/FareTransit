@@ -35,7 +35,7 @@ test('frontend and backend calendar rules stay identical', () => {
 });
 
 test('admin request normalizes the original incorrect adult role before service wrappers', () => {
-  const payload = { actionType: 'create_without_payment', flight: { tripType: 'round_trip', outbound: [out], return: [back] }, passengers: [{ firstName: 'Primary', lastName: 'Test', role: 'adult', dateOfBirth: '1980-01-01' }, { firstName: 'Test', role: 'adult', dateOfBirth: '2018-06-15' }] };
+  const payload = { actionType: 'create_without_payment', flight: { tripType: 'round_trip', outbound: [out], return: [back] }, passengers: [{ firstName: 'Primary', lastName: 'Test', role: 'adult', dateOfBirth: '1980-01-01' }, { firstName: 'Test', lastName: 'Child', role: 'adult', dateOfBirth: '2018-06-15' }] };
   assert.equal(normalizeAdminBookingPayload(payload).passengers[1].role, 'child');
   assert.throws(() => normalizeAdminBookingPayload({ ...payload, flight: { ...payload.flight, return: [{...back, departure_date: '2026-01-02'}] } }), /travel year/);
 });
