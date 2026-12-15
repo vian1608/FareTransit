@@ -15,6 +15,7 @@ import bookingRepository from '../../modules/bookings/booking.repository.mjs';
 import { resolvePrimaryPassengerName } from '../../modules/bookings/primary-passenger.mjs';
 import passengerAuthorizationService from '../../modules/authorizations/passenger-authorization.service.mjs';
 import authorizationSnapshotService from '../../modules/authorizations/authorization-snapshot.service.mjs';
+import { sendTrackedBookingEmail } from '../../modules/admin/booking-email-open.service.mjs';
 import { resolveAirlineName, getCarrierLogoUrl, buildCanonicalItinerary, getArrivalDayShiftLabel, calculateLayoverDuration } from '../../shared/utils/airline-lookup.mjs';
 
 export function validateHtmlOutput(html, templateName, bookingRef) {
@@ -810,12 +811,10 @@ Support: ${env.supportPhoneDisplay} | support@faretransit.com
     `.trim();
 
     const subject = `Booking Request Received — ${confirmationCode}`;
-    const result = await sendViaResend({
-      recipients: [customerEmail],
-      subject,
-      textBody,
-      htmlBody: html,
-      replyTo: 'support@faretransit.com'
+    const result = await sendTrackedBookingEmail({
+      bookingId, emailType: 'booking_request', recipient: customerEmail,
+      subject, textBody, htmlBody: html, replyTo: 'support@faretransit.com',
+      send: sendViaResend
     });
 
     const emailId = result?.messageId || result?.id || null;
@@ -894,7 +893,11 @@ export const sendPassengerAuthorizationEmail = async (bookingIdInput) => {
       <div style="padding:24px;color:#334155;"><h2 style="color:#8b1236;margin-top:0;font-size:18px;">Action Required: Authorize Reservation</h2><p>Dear <strong>${passengerFirstName}</strong>,</p><p>Please review and confirm the reservation details below for <strong>${confirmationCode}</strong>. Total authorized charge: <strong>$${amount} ${currency}</strong>.</p>${renderPassengerManifestHtml(snapshot.passenger?.travellers || [])}<div style="margin:20px 0;">${itineraryHtml}</div>${splitsHtml}<div style="text-align:center;margin:28px 0;"><a href="${authUrl}" style="background:#8b1236;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:800;font-size:15px;display:inline-block;">Review &amp; Authorize Booking →</a></div><p style="font-size:12px;color:#64748b;line-height:1.4;text-align:center;">This secure link is tied to booking revision ${snapshot.bookingRevision}. Any material booking change automatically invalidates it.</p></div>
       <div style="background:#fbf8f9;padding:16px;text-align:center;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">FareTransit LLC • support@faretransit.com • ${env.supportPhoneDisplay}</div></div>`;
 
-    const result = await sendViaResend({ recipients: [customerEmail], subject, textBody, htmlBody, replyTo: 'support@faretransit.com' });
+    const result = await sendTrackedBookingEmail({
+      bookingId, emailType: 'authorization', recipient: customerEmail,
+      subject, textBody, htmlBody, replyTo: 'support@faretransit.com',
+      send: sendViaResend
+    });
     const emailId = result?.messageId || result?.id || null;
     if (!emailId) throw new Error(env.resendApiKey ? 'EMAIL_PROVIDER_ID_MISSING' : 'EMAIL_PROVIDER_NOT_CONFIGURED');
 
@@ -1314,12 +1317,10 @@ Thank you for choosing FareTransit! Have a wonderful trip.
 
     let emailMessageId = null;
     if (env.resendApiKey?.trim()) {
-      const result = await sendViaResend({
-        recipients: [customerEmail],
-        subject,
-        textBody,
-        htmlBody,
-        replyTo: 'support@faretransit.com'
+      const result = await sendTrackedBookingEmail({
+        bookingId: booking.id, emailType: 'final_ticket', recipient: customerEmail,
+        subject, textBody, htmlBody, replyTo: 'support@faretransit.com',
+        send: sendViaResend
       });
       emailMessageId = result?.messageId || result?.id || null;
     }
