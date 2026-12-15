@@ -541,6 +541,19 @@
   background: #dcfce7;
 }
 
+.abm-email-open {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.abm-email-open--detected {
+  color: #6d28d9 !important;
+}
+.abm-email-open--pending {
+  color: #64748b !important;
+}
+
 .abm-inline-error {
   color: #b42335 !important;
 }
