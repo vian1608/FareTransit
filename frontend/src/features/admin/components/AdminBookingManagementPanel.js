@@ -877,7 +877,14 @@ export default function AdminBookingManagementPanel() {
               ['authorization', 'Authorization'],
               ['final_ticket', 'Final Ticket']
             ].map(([type, title]) => {
-              const info = emailInfo[type];
+              const linkedTicket = type === 'final_ticket' && sharedFinalTicket && emailTracking.final_ticket?.source === 'independent' ? emailTracking.final_ticket : null;
+              const info = linkedTicket ? {
+                ...emailInfo[type],
+                status: linkedTicket.status,
+                recipient: linkedTicket.recipient || emailInfo[type].recipient,
+                providerId: linkedTicket.providerId,
+                sentAt: linkedTicket.sentAt
+              } : emailInfo[type];
               const key = `email-${type}`;
               const consentStatus=normalizeStatus(booking.authorization_status || booking.authorization?.status || 'NOT_CREATED');
               const isAuthorized=type==='authorization' && consentStatus==='AUTHORIZED';
@@ -894,7 +901,7 @@ export default function AdminBookingManagementPanel() {
                   const tracked = emailTracking[type];
                   const matches = tracked && tracked.providerId && (!info.providerId || tracked.providerId === info.providerId);
                   if (!trackingAvailable) return <small className="abm-email-open">Open tracking unavailable</small>;
-                  if (!matches) return <small className="abm-email-open">Open tracking unavailable for this email</small>;
+                  if (!matches || tracked.trackingEnabled === false) return <small className="abm-email-open">Open tracking unavailable for this email</small>;
                   if (tracked.firstOpenAt) return <small className="abm-email-open abm-email-open--detected">✉ Open detected: {new Date(tracked.firstOpenAt).toLocaleString()} · {tracked.openCount} detection{tracked.openCount === 1 ? '' : 's'}</small>;
                   return <small className="abm-email-open abm-email-open--pending">◯ No open detected yet · images may be blocked</small>;
                 })()}
