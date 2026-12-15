@@ -209,6 +209,12 @@ export default function AdminBookingManagementPanel() {
   const [messages, setMessages] = useState({});
   const [gdsOpen, setGdsOpen] = useState(false);
   const [previewModal, setPreviewModal] = useState({ open: false, type: 'booking_request' });
+  const [emailTracking, setEmailTracking] = useState({});
+  const [trackingAvailable, setTrackingAvailable] = useState(true);
+  const [emailOpenNotification, setEmailOpenNotification] = useState('');
+  const [desktopOpenAlerts, setDesktopOpenAlerts] = useState(false);
+  const previousEmailTracking = useRef({});
+  const previousTrackedBookingId = useRef(null);
 
   const [statusForm, setStatusForm] = useState({ status: 'PENDING', notes: '' });
   const [segments, setSegments] = useState([]);
@@ -308,6 +314,45 @@ export default function AdminBookingManagementPanel() {
   }, [code, hydrate]);
 
   useEffect(() => { load(); }, [load]);
+
+  const refreshEmailTracking = useCallback(async (notify = false) => {
+    if (!booking?.id) return;
+    try {
+      const response = await withTimeout(adminAPI.getBookingEmailOpenStatus(booking.id), 15000, 'Email open tracking');
+      if (response?.success === false) throw new Error('Tracking unavailable');
+      const next = response?.data || {};
+      const old = previousEmailTracking.current;
+      if (notify && previousTrackedBookingId.current === booking.id) {
+        const labels = { booking_request: 'Booking Confirmation', authorization: 'Authorization', final_ticket: 'Final Ticket' };
+        const opened = Object.entries(labels).filter(([type]) =>
+          next[type]?.id && old[type]?.id === next[type].id && next[type]?.firstOpenAt && !old[type]?.firstOpenAt
+        ).map(([type, label]) => label);
+        if (opened.length) {
+          const message = opened.join(' and ') + ' email open detected. An image request is not proof of reading.';
+          setEmailOpenNotification(message);
+          if (desktopOpenAlerts && typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted') {
+            try { new window.Notification('FareTransit email open detected', { body: message }); } catch {}
+          }
+        }
+      }
+      previousTrackedBookingId.current = booking.id;
+      previousEmailTracking.current = next;
+      setEmailTracking(next);
+      setTrackingAvailable(true);
+    } catch { setTrackingAvailable(false); }
+  }, [booking?.id, desktopOpenAlerts]);
+
+  useEffect(() => {
+    if (!booking?.id) return undefined;
+    previousTrackedBookingId.current = null;
+    previousEmailTracking.current = {};
+    setEmailTracking({});
+    refreshEmailTracking(false);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshEmailTracking(true);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [booking?.id, refreshEmailTracking]);
   useEffect(() => {
     if (!code || !booking?.id) return undefined;
     const awaiting = ['AWAITING_PASSENGER','AWAITING_AUTHORIZATION','PENDING','SENT'].includes(normalizeStatus(booking.authorization_status || booking.authorization?.status));
@@ -625,6 +670,7 @@ export default function AdminBookingManagementPanel() {
       if (response?.success === false) throw new Error(response?.error?.message || 'Email dispatch failed.');
       setMessage('emails', 'success', response?.message || 'Email sent successfully.');
       await load();
+      await refreshEmailTracking(false);
     } catch (error) {
       setMessage('emails', 'error', getApiErrorMessage(error, 'Email dispatch failed.'));
     } finally {
@@ -824,6 +870,7 @@ export default function AdminBookingManagementPanel() {
       <details className="abm-section" open>
         <summary><strong>8. Email & Authorization Actions</strong><span>Send/resend booking, authorization and final ticket messages</span></summary>
         <div className="abm-body">
+          {emailOpenNotification && <div className="abm-message abm-message--success" role="status" style={{ marginBottom: 12 }}>{emailOpenNotification} <button className="abm-button abm-button--secondary" type="button" onClick={() => setEmailOpenNotification('')}>Dismiss</button></div>}
           <div className="abm-email-grid">
             {[
               ['booking_request', 'Booking Confirmation'],
@@ -843,12 +890,28 @@ export default function AdminBookingManagementPanel() {
                 <small>{info.sentAt ? `Last sent: ${new Date(info.sentAt).toLocaleString()}` : 'Not sent yet'}</small>
                 {isAuthorized && <small>{acceptedAt ? `Authorized: ${new Date(acceptedAt).toLocaleString()}` : 'Consent recorded'} · Revision {booking.booking_revision || booking.authorization?.revision || 1}</small>}
                 {info.error && <small className="abm-inline-error">{info.error}</small>}
+                {emailWasSent(info.status) && (() => {
+                  const tracked = emailTracking[type];
+                  const matches = tracked && tracked.providerId && (!info.providerId || tracked.providerId === info.providerId);
+                  if (!trackingAvailable) return <small className="abm-email-open">Open tracking unavailable</small>;
+                  if (!matches) return <small className="abm-email-open">Open tracking unavailable for this email</small>;
+                  if (tracked.firstOpenAt) return <small className="abm-email-open abm-email-open--detected">✉ Open detected: {new Date(tracked.firstOpenAt).toLocaleString()} · {tracked.openCount} detection{tracked.openCount === 1 ? '' : 's'}</small>;
+                  return <small className="abm-email-open abm-email-open--pending">◯ No open detected yet · images may be blocked</small>;
+                })()}
                 <div><button className="abm-button abm-button--secondary" type="button" onClick={() => type==='final_ticket'&&sharedFinalTicket?navigate(`/admin/customer-service/e-ticket?booking=${encodeURIComponent(booking.id)}&preview=1`):setPreviewModal({open:true,type})}>Preview</button>
                 {isAuthorized ? <button className="abm-button" type="button" disabled={busy.pdf} onClick={downloadAuthorizationPdf}>View Evidence</button> : <button className="abm-button" type="button" onClick={() => sendEmail(type)} disabled={busy[key]}>{type==='final_ticket'&&sharedFinalTicket?'Review & Send':busy[key]?'Sending…':(emailWasSent(info.status)?'Resend':'Send')}</button>}</div>
               </div>;
             })}
           </div>
-          <div className="abm-toolbar"><button className="abm-button abm-button--secondary" type="button" onClick={downloadAuthorizationPdf} disabled={busy.pdf}>{busy.pdf ? 'Generating PDF…' : 'Download Authorization Evidence PDF'}</button></div>
+          <div className="abm-toolbar">
+            <button className="abm-button abm-button--secondary" type="button" onClick={() => refreshEmailTracking(true)}>Refresh Email Opens</button>
+            <button className="abm-button abm-button--secondary" type="button" disabled={desktopOpenAlerts} onClick={async () => {
+              if (!('Notification' in window)) { setMessage('emails','info','Desktop notifications are not supported by this browser. In-page notifications remain available.'); return; }
+              const granted = await window.Notification.requestPermission();
+              setDesktopOpenAlerts(granted === 'granted');
+              setMessage('emails', granted === 'granted' ? 'success' : 'info', granted === 'granted' ? 'Desktop alerts enabled while this page is open.' : 'Desktop alerts were not enabled; email open statuses remain visible here.');
+            }}>{desktopOpenAlerts ? 'Desktop Alerts On' : 'Enable Desktop Alerts'}</button>
+            <button className="abm-button abm-button--secondary" type="button" onClick={downloadAuthorizationPdf} disabled={busy.pdf}>{busy.pdf ? 'Generating PDF…' : 'Download Authorization Evidence PDF'}</button></div>
           <SectionMessage state={messages.emails} />
         </div>
       </details>
