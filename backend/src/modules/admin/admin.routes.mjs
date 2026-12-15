@@ -9,6 +9,7 @@ import adminPassengerController from './admin.passenger.controller.mjs';
 import adminBookingMutationController from './admin.booking-mutation.controller.mjs';
 import adminEmailManualController from './admin.email-manual.controller.mjs';
 import {listServiceEmails,serviceEmailDetail,refreshServiceEmail} from './admin.service-email-history.mjs';
+import {getBookingEmailOpenStatus} from './admin.booking-email-open.controller.mjs';
 import announcementRoutes from './admin.announcements.mjs';
 import {previewManualEmail,sendManualEmail} from './admin.manual-email.mjs';
 import {sendFeedbackEmail,previewFeedbackEmail} from './admin.feedback-email.mjs';
@@ -91,6 +92,7 @@ router.post('/bookings', adminWriteRateLimiter, authenticate, authorize(['admin'
 router.post('/bookings/:id/email-preview', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminController.emailPreview);
 router.post('/bookings/:id/prepare-authorization-email', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, (req,res,next)=>{req.prepareManualAuthorization=true;req.body={type:'authorization'};return adminController.emailPreview(req,res,next);});
 router.post('/bookings/:id/email-manual-sent', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, guardLegacyTicketing, adminEmailManualController.markEmailManuallySent);
+router.get('/bookings/:id/email-open-status', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, getBookingEmailOpenStatus);
 router.get('/bookings/:id/service-requests', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.getOperationalDetails);
 router.patch('/bookings/:id/service-requests', adminWriteRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminAssistanceController.updateAssistance);
 router.get('/bookings/:id', adminReadRateLimiter, authenticate, authorize(['admin']), rejectManagedTrash, adminController.getBookingDetail);
