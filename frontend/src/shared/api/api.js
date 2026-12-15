@@ -367,6 +367,10 @@ export const adminAPI = {
     const response = await api.patch(`/admin/bookings/${bookingId}/airline-details`, data, { timeout: ADMIN_TIMEOUTS.save, ...options });
     return response.data;
   },
+  getBookingEmailOpenStatus: async (bookingId, options = {}) => {
+    const response = await api.get(`/admin/bookings/${bookingId}/email-open-status`, { timeout: ADMIN_TIMEOUTS.read, ...options });
+    return response.data;
+  },
   getBookingEmailStatus: async (bookingId, options = {}) => {
     const response = await api.get(`/admin/bookings/${bookingId}`, { timeout: ADMIN_TIMEOUTS.read, ...options });
     return response.data;
