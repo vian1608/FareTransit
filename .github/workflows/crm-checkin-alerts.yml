@@ -10,6 +10,7 @@ on:
       - 'frontend/src/features/backoffice/CheckinNotificationBell.*'
       - 'frontend/src/features/backoffice/BackOfficeShell.js'
       - 'backend/tests/crm_checkin_alerts.test.mjs'
+      - 'backend/tests/crm_checkin_integration_contract.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -21,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - name: Test timezone-safe flight schedules
-        run: node --test backend/tests/crm_checkin_alerts.test.mjs backend/tests/travel_reminder_scheduler.test.mjs
+        run: node --test backend/tests/crm_checkin_alerts.test.mjs backend/tests/crm_checkin_integration_contract.test.mjs backend/tests/travel_reminder_scheduler.test.mjs
       - name: Syntax-check backend integration
         run: |
           node --check backend/src/modules/backoffice/checkin-alerts.routes.mjs
