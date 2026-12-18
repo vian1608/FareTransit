@@ -25,7 +25,7 @@ test('provider acceptance is required and no real email is sent in tests',async 
  });
  const db=memoryEmailDb();const deliver=createServiceEmailDelivery({getDb:async()=>db});
  const invalid=res();await sendFeedbackEmail({body:{email:'bad'}},invalid,deliver);assert.equal(invalid.statusCode,400);assert.equal(mock.mock.callCount(),0);
- const result=res();await sendFeedbackEmail({body:{email:'guest@example.com'}},result,deliver);assert.equal(result.body.success,true);assert.equal(mock.mock.callCount(),1);
+ const result=res();await sendFeedbackEmail({body:{email:'guest@example.com'}},result,deliver);assert.equal(result.body.success,true,JSON.stringify(result.body));assert.equal(mock.mock.callCount(),1);
  assert.equal(db.rows[0].status,'accepted');assert.equal(db.rows[0].recipient,'guest@example.com');assert.equal(db.rows[0].html,feedbackHtml);assert.doesNotMatch(db.rows[0].html,/customer-service-email-open\//);
  const duplicate=res();await sendFeedbackEmail({body:{email:'guest@example.com'}},duplicate,deliver);assert.equal(duplicate.body.success,true);assert.equal(mock.mock.callCount(),1);
  mock.mock.mockImplementation(async()=>({ok:true,json:async()=>({})}));

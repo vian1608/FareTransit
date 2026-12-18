@@ -2,6 +2,7 @@ import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
 import {normalizeSource,planMilestones,daysLeft,departureIdentity,currentTemplate,validEmail,STAGES,isCurrentBookingSource,isTicketedReminderEligible} from './reminder.scheduler.mjs';
 import {renderReminder} from './reminder.templates.mjs';
+import {normalizeEmailAttachments} from '../admin/admin.email-attachments.mjs';
 const check=({data,error})=>{if(error)throw Error('Travel reminder storage operation failed: '+(error.code||'database'));return data;};
 const H=3600000;
 const CURRENT='ft_current_booking_reminder_journeys',ATTEMPTS='ft_current_booking_reminder_attempts',SCHEDULE='ft_current_booking_reminder_schedule';
@@ -163,7 +164,7 @@ async function currentTicketedBooking(j){
  if(!j||j.source_type!=='booking')return null;
  return check(await supabase.from('bookings').select('id,status,deleted_at,email').eq('id',j.source_id).maybeSingle());
 }
-async function submitAttempt(attempt){
+async function submitAttempt(attempt,attachments=[]){
  // Recheck configuration, suppression, the current journey and live booking
  // just before provider submission. Never send on a stale CRM snapshot.
  const [live,config]=await Promise.all([journey(attempt.journey_id),settings()]);
@@ -177,7 +178,7 @@ async function submitAttempt(attempt){
  // ID is also used as the provider idempotency key; provider acceptance is not delivery.
  let outcome;
  try{
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.resendApiKey,'Content-Type':'application/json','Idempotency-Key':'ft-reminder-'+attempt.id},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[attempt.recipient_email],reply_to:'support@faretransit.com',tags:[{name:'category',value:'travel-reminder'},{name:'ft_delivery',value:attempt.id}],subject:attempt.subject,html:attempt.html,text:attempt.plain_text})});
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.resendApiKey,'Content-Type':'application/json','Idempotency-Key':'ft-reminder-'+attempt.id},body:JSON.stringify({from:env.resendFrom||'FareTransit <support@faretransit.com>',to:[attempt.recipient_email],reply_to:'support@faretransit.com',tags:[{name:'category',value:'travel-reminder'},{name:'ft_delivery',value:attempt.id}],subject:attempt.subject,html:attempt.html,text:attempt.plain_text,...(attachments.length?{attachments}:{})})});
   const data=await response.json().catch(()=>({}));
   outcome=response.ok&&data.id?{status:'accepted',provider_message_id:data.id,accepted_at:new Date().toISOString(),last_error:null}:response.status>=400&&response.status<500?{status:'failed',last_error:'Provider rejected request (HTTP '+response.status+')'}:{status:'uncertain',last_error:'Provider outcome requires reconciliation'};
  }catch{outcome={status:'uncertain',last_error:'Provider outcome requires reconciliation'};}
@@ -190,7 +191,7 @@ export async function preview(id,stage){
  const chosen=stage==='general'||STAGES.includes(stage)?stage:currentTemplate(j);
  return {...renderReminder(j,chosen),stage:chosen,recipient:j.customer_email};
 }
-async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,reminder=null,resendOf=null){
+async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,reminder=null,resendOf=null,attachmentInfo=null){
  const email=String(recipient||j.customer_email||'').trim().toLowerCase();
  // Restrict to the verified primary contact. Alternate addresses need a separate
  // recipient authorization workflow; a text field is not proof of authorization.
@@ -198,10 +199,10 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
  const [live,config]=await Promise.all([journey(j.id),settings()]);
  if(!isTicketedReminderEligible(live,await currentTicketedBooking(live),config,email,trigger))throw Error('Journey is not eligible');
  const content=renderReminder(live,stage);
- const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf}).select('*').single();
+ const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf,...(attachmentInfo?{attachment_manifest:attachmentInfo.metadata,attachment_fingerprint:attachmentInfo.fingerprint}:{})}).select('*').single();
  if(r.error?.code==='23505'){
-  const existing=check(await supabase.from('travel_reminder_attempts').select('id,status,journey_id').eq('request_id',requestId).single());
-  if(existing.journey_id!==j.id)throw Error('Request ID already used');
+  const existing=check(await supabase.from('travel_reminder_attempts').select('id,status,journey_id,attachment_fingerprint').eq('request_id',requestId).single());
+  if(existing.journey_id!==j.id||((existing.attachment_fingerprint||'none')!==(attachmentInfo?.fingerprint||'none')))throw Error('Request ID already used with different attachments or journey');
   return {duplicate:true,id:existing.id,status:existing.status};
  }
  return check(r);
@@ -218,10 +219,11 @@ export async function manualSend(id,body,actor){
   original=check(await supabase.from('travel_reminder_attempts').select('id,status,journey_id').eq('id',body.resendOf).eq('journey_id',id).maybeSingle());
   if(!original||original.status==='processing'||original.status==='uncertain')throw Error('Reconcile previous delivery before resending');
  }
+ const attachments=normalizeEmailAttachments(body.attachments);
  const stage=STAGES.includes(body.stage)||body.stage==='general'?body.stage:currentTemplate(j);
- const a=await insertAttempt(j,stage,'manual:'+body.requestId,'manual',actor,body.reason,body.recipient,null,original?.id);
+ const a=await insertAttempt(j,stage,'manual:'+body.requestId,'manual',actor,body.reason,body.recipient,null,original?.id,attachments);
  if(a.duplicate)return a;
- return submitAttempt(a);
+ return submitAttempt(a,attachments.attachments);
 }
 export async function runWorker({max=5,now=Date.now()}={}){
  const scan=await syncJourneys(now);
