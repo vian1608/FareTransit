@@ -29,7 +29,7 @@ export function normalizeEmailAttachments(value) {
   const ext=item.filename.split('.').pop().toLowerCase();
   const type=types.get(ext);
   if(!type || item.content.length>Math.ceil(MAX_ATTACHMENT_BYTES/3)*4+4 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(item.content)) throw new Error('Unsupported or invalid attachment.');
+    !(item.content.length%4===0 && /^[A-Za-z0-9+/]*={0,2}$/.test(item.content))) throw new Error('Unsupported or invalid attachment.');
   const buf=Buffer.from(item.content,'base64');
   if(!buf.length||buf.length>MAX_ATTACHMENT_BYTES||buf.toString('base64')!==item.content||!validContents(ext,buf))throw new Error('Attachment content does not match an allowed file format.');
   total+=buf.length;if(total>MAX_TOTAL_BYTES)throw new Error('Combined attachments exceed 6 MB.');
