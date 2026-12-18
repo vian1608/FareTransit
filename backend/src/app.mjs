@@ -10,6 +10,7 @@ import { autoWriteNoStore } from './middleware/cache-control.middleware.mjs';
 
 import {mountTicketActivity} from './modules/independent-tickets/ticket.activity.routes.mjs';
 import {mountTravelReminderCron} from './modules/travel-reminders/reminder.routes.mjs';
+import {mountCheckinCron} from './modules/backoffice/checkin-alerts.routes.mjs';
 
 const app = express();
 
@@ -31,6 +32,7 @@ mountTicketActivity(app);
 
 app.use(express.json({ limit: '10mb' }));
 mountTravelReminderCron(app);
+mountCheckinCron(app);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Mount central routing registry at both /api and / to support Vercel serverless function rewrites
