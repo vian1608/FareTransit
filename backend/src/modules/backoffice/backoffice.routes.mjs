@@ -16,11 +16,13 @@ import { carsBackofficeRouter } from './cars-backoffice.routes.mjs';
 import { financeSuppliersRouter } from './finance-suppliers.routes.mjs';
 import { adminReportingRouter } from './admin-reporting.routes.mjs';
 import { securePaymentAdminRouter } from './secure-payment-admin.routes.mjs';
+import checkinAlertsRouter from './checkin-alerts.routes.mjs';
 
 const router = express.Router();
 router.use(authenticate, loadBackOfficeProfile);
 router.get('/me', (req,res)=>res.json({success:true,data:{...req.staff,bookingTrashEnabled:bookingTrashEnabled(),canManageBookingTrash:canManageBookingTrash(req.staff)}}));
 router.use('/', bookingTrashRouter);
+router.use('/checkin-notifications',checkinAlertsRouter);
 router.use('/employee-workspace', employeeWorkspaceRouter);
 
 // Canonical multi-service operations must be registered before the historical
