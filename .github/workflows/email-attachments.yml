@@ -19,4 +19,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
+      - run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
       - run: node --test backend/tests/email_attachments.test.mjs backend/tests/manual_email.test.mjs backend/tests/refund_email.test.mjs backend/tests/feedback_email.test.mjs backend/tests/announcement_template.test.mjs
