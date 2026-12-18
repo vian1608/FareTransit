@@ -101,7 +101,10 @@ begin
  else
   bid:=case when tg_op='DELETE' then old.booking_id else new.booking_id end;
  end if;
- if tg_op='DELETE' and tg_table_name='bookings' then return old; end if;
+ if not exists(select 1 from public.bookings where id=bid) then
+  if tg_op='DELETE' then return old; end if;
+  return new;
+ end if;
  insert into public.crm_checkin_dirty_bookings(booking_id,touched_at)
  values(bid,clock_timestamp())
  on conflict(booking_id) do update set touched_at=excluded.touched_at;
