@@ -55,5 +55,5 @@ export async function sendRefundEmail(req,res,deliver=deliverServiceEmail){
  let d;try{d=normalizeRefundEmail(req.body);}catch(e){return fail(400,e.message);}
  let files;try{files=normalizeEmailAttachments(req.body?.attachments);}catch(e){return fail(400,e.message);}
  const marketing=req.body?.marketing===true;
- return deliver(req,res,{kind:'refund',key:refundKey(d,undefined,marketing)+':'+files.fingerprint.slice(0,16),recipient:d.email,template:refundTemplate(d,{marketing}),details:{passengerName:d.passengerName,cardholderName:d.cardholderName,cardBrand:d.cardBrand,last4:d.last4,amount:usd(d.cents),amount_cents:d.cents,currency:'USD',refundProcessed:true,marketing},tag:'refund-processed-confirmation'});
+ return deliver(req,res,{kind:'refund',key:refundKey(d,undefined,marketing)+(files.attachments.length?':'+files.fingerprint.slice(0,16):''),recipient:d.email,template:refundTemplate(d,{marketing}),details:{passengerName:d.passengerName,cardholderName:d.cardholderName,cardBrand:d.cardBrand,last4:d.last4,amount:usd(d.cents),amount_cents:d.cents,currency:'USD',refundProcessed:true,marketing},tag:'refund-processed-confirmation'});
 }
