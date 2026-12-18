@@ -82,7 +82,8 @@ create table public.crm_checkin_worker_runs (
 do $$ declare t text; begin
  foreach t in array array[
   'crm_checkin_dirty_bookings','crm_checkin_schedules','crm_checkin_notifications',
-  'crm_checkin_notification_user_state','crm_checkin_worker_runs'
+  'crm_checkin_notification_user_state','crm_checkin_worker_runs',
+  'crm_checkin_airline_policies'
  ] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from public,anon,authenticated',t);
