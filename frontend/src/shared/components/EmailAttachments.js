@@ -29,7 +29,7 @@ export default function EmailAttachments({value=[],onChange,disabled=false}){
  };
  return <div style={{margin:'16px 0'}}>
   <strong>Attachments</strong><p style={{fontSize:12,opacity:.75,margin:'4px 0 8px'}}>Up to 5 files, 3 MB each, 3 MB combined. PDF, JPG, PNG, TXT or CSV.</p>
-  <label style={{display:'block',border:'1px dashed #9ca3af',borderRadius:10,padding:16,textAlign:'center',cursor:disabled?'not-allowed':'pointer'}}>
+  <label style={{display:'block',border:'1px dashed #9ca3af',borderRadius:10,padding:16,textAlign:'center',cursor:disabled?'not-allowed':'pointer'}} onDragOver={e=>{if(!disabled&&!reading)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(!disabled&&!reading)add(e.dataTransfer.files);}}>
    {reading?'Reading files…':'Choose files to attach'}
    <input aria-label="Choose email attachments" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.txt,.csv" disabled={disabled||reading} style={{display:'block',margin:'8px auto 0',maxWidth:'100%'}} onChange={e=>{add(e.target.files);e.target.value='';}}/>
   </label>
