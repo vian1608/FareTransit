@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {deliverServiceEmail,serviceOpenNotice} from './admin.service-email-history.mjs';
+import {normalizeEmailAttachments} from './admin.email-attachments.mjs';
 import {supportPhone,supportPhoneUri} from '../independent-tickets/ticket.support.mjs';
 import { reviewUrl } from '../independent-tickets/ticket.customer-footer.mjs';
 
