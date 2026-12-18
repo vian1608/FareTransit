@@ -97,7 +97,8 @@ begin
  insert into public.crm_checkin_dirty_bookings(booking_id,touched_at)
  values(bid,clock_timestamp())
  on conflict(booking_id) do update set touched_at=excluded.touched_at;
- return case when tg_op='DELETE' then old else new end;
+ if tg_op='DELETE' then return old; end if;
+ return new;
 end $$;
 create trigger ft_checkin_booking_dirty after insert or update of
  status,deleted_at,passenger_name,confirmation_code,airline_name,airline_code,
@@ -278,6 +279,34 @@ begin
  return true;
 end $$;
 
+
+create function public.ft_crm_checkin_bulk_state(
+ p_user_key text,p_action text,p_scope text,p_staff_id uuid,p_team_id uuid)
+returns integer language plpgsql security invoker set search_path=public as $
+declare affected integer;
+begin
+ if p_action not in ('read','dismiss') then raise exception 'Invalid action'; end if;
+ insert into public.crm_checkin_notification_user_state(notification_id,user_key,read_at,dismissed_at)
+ select n.id,p_user_key,case when p_action='read' then now() else null end,
+    case when p_action='dismiss' then now() else null end
+ from public.crm_checkin_notifications n
+ join public.crm_checkin_schedules s on s.id=n.schedule_id
+ join public.bookings b on b.id=s.booking_id
+ where n.status='active' and s.status='scheduled' and b.status='TICKETED'
+  and b.deleted_at is null
+  and ((p_scope='ALL') or
+   (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
+   (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+ on conflict(notification_id,user_key) do update set
+  read_at=case when p_action='read' then now()
+   else public.crm_checkin_notification_user_state.read_at end,
+  dismissed_at=case when p_action='dismiss' then now()
+   else public.crm_checkin_notification_user_state.dismissed_at end,
+  updated_at=now();
+ get diagnostics affected=row_count;
+ return affected;
+end $;
+
 -- Enqueue a single-use cron tick; do not store reusable HTTP credentials.
 create function public.ft_enqueue_crm_checkin_tick()
 returns bigint language plpgsql security invoker set search_path=public,extensions as $$
@@ -323,6 +352,7 @@ do $$ declare f text; begin
   'ft_emit_due_crm_checkin_notifications(integer)',
   'ft_crm_checkin_feed(text,text,uuid,uuid,integer,integer)',
   'ft_crm_checkin_set_state(uuid,text,text,text,uuid,uuid)',
+  'ft_crm_checkin_bulk_state(text,text,text,uuid,uuid)',
   'ft_enqueue_crm_checkin_tick()','ft_claim_crm_checkin_tick(text)'
  ] loop
   execute 'revoke execute on function public.'||f||' from public,anon,authenticated';
