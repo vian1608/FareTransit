@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {normalizeEmailAttachments} from './admin.email-attachments.mjs';
 import {deliverServiceEmail,serviceOpenNotice} from './admin.service-email-history.mjs';
 import {normalizeFeedbackEmail} from './admin.feedback-email.mjs';
 import {supportPhone,supportPhoneUri} from '../independent-tickets/ticket.support.mjs';
@@ -52,6 +53,7 @@ export async function sendRefundEmail(req,res,deliver=deliverServiceEmail){
  res.set('Cache-Control','no-store');
  if(req.body?.refundProcessed!==true)return fail(400,'Confirm that the refund has actually been processed before sending this email.');
  let d;try{d=normalizeRefundEmail(req.body);}catch(e){return fail(400,e.message);}
+ let files;try{files=normalizeEmailAttachments(req.body?.attachments);}catch(e){return fail(400,e.message);}
  const marketing=req.body?.marketing===true;
- return deliver(req,res,{kind:'refund',key:refundKey(d,undefined,marketing),recipient:d.email,template:refundTemplate(d,{marketing}),details:{passengerName:d.passengerName,cardholderName:d.cardholderName,cardBrand:d.cardBrand,last4:d.last4,amount:usd(d.cents),amount_cents:d.cents,currency:'USD',refundProcessed:true,marketing},tag:'refund-processed-confirmation'});
+ return deliver(req,res,{kind:'refund',key:refundKey(d,undefined,marketing)+':'+files.fingerprint.slice(0,16),recipient:d.email,template:refundTemplate(d,{marketing}),details:{passengerName:d.passengerName,cardholderName:d.cardholderName,cardBrand:d.cardBrand,last4:d.last4,amount:usd(d.cents),amount_cents:d.cents,currency:'USD',refundProcessed:true,marketing},tag:'refund-processed-confirmation'});
 }
