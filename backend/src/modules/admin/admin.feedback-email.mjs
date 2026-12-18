@@ -21,5 +21,5 @@ export async function sendFeedbackEmail(req,res,deliver=deliverServiceEmail){
  const email=normalizeFeedbackEmail(req.body?.email);
  if(!email)return res.status(400).json({success:false,error:{code:'FEEDBACK_EMAIL_ERROR',message:'Enter one valid passenger email address.'}});
  let files;try{files=normalizeEmailAttachments(req.body?.attachments);}catch(e){return res.status(400).json({success:false,error:{code:'FEEDBACK_EMAIL_ERROR',message:e.message}});}
- return deliver(req,res,{kind:'feedback',key:feedbackKey(email)+':'+files.fingerprint.slice(0,16),recipient:email,template:{subject:feedbackSubject,html:feedbackHtml,text:feedbackText},details:{},tag:'reservation-feedback'});
+ return deliver(req,res,{kind:'feedback',key:feedbackKey(email)+(files.attachments.length?':'+files.fingerprint.slice(0,16):''),recipient:email,template:{subject:feedbackSubject,html:feedbackHtml,text:feedbackText},details:{},tag:'reservation-feedback'});
 }
