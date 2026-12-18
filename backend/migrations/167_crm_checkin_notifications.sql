@@ -209,6 +209,7 @@ begin
   where s.status='scheduled' and s.departure_at>now()
    and s.checkin_opens_at<=now()
    and b.deleted_at is null and b.status='TICKETED'
+   and not exists(select 1 from public.crm_checkin_dirty_bookings q where q.booking_id=b.id)
   order by s.checkin_opens_at,s.id
   limit least(greatest(p_limit,1),2000)
  ),upserted as (
@@ -243,8 +244,8 @@ returns jsonb language sql stable security invoker set search_path=public as $$
    and b.status='TICKETED' and b.deleted_at is null
    and u.dismissed_at is null
    and ((p_scope='ALL') or
-        (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-        (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+        (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+        (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  )
  select jsonb_build_object(
   'unreadCount',(select count(*) from visible where read_at is null),
@@ -267,8 +268,8 @@ begin
   where n.id=p_id and n.status='active' and s.status='scheduled'
    and b.status='TICKETED' and b.deleted_at is null
    and ((p_scope='ALL') or
-      (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-      (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+      (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+      (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  ) then return false; end if;
  insert into public.crm_checkin_notification_user_state(notification_id,user_key,read_at,dismissed_at)
  values(p_id,p_user_key,case when p_action='read' then now() else null end,
@@ -299,8 +300,8 @@ begin
  where n.status='active' and s.status='scheduled' and b.status='TICKETED'
   and b.deleted_at is null
   and ((p_scope='ALL') or
-   (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-   (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+   (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+   (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  on conflict(notification_id,user_key) do update set
   read_at=case when p_action='read' then now()
    else public.crm_checkin_notification_user_state.read_at end,
@@ -563,8 +564,8 @@ returns jsonb language sql stable security invoker set search_path=public as $$
    and b.status='TICKETED' and b.deleted_at is null
    and u.dismissed_at is null
    and ((p_scope='ALL') or
-        (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-        (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+        (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+        (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  )
  select jsonb_build_object(
   'unreadCount',(select count(*) from visible where read_at is null),
@@ -587,8 +588,8 @@ begin
   where n.id=p_id and n.status='active' and s.status='scheduled'
    and b.status='TICKETED' and b.deleted_at is null
    and ((p_scope='ALL') or
-      (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-      (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+      (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+      (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  ) then return false; end if;
  insert into public.crm_checkin_notification_user_state(notification_id,user_key,read_at,dismissed_at)
  values(p_id,p_user_key,case when p_action='read' then now() else null end,
@@ -619,8 +620,8 @@ begin
  where n.status='active' and s.status='scheduled' and b.status='TICKETED'
   and b.deleted_at is null
   and ((p_scope='ALL') or
-   (p_scope='TEAM' and p_team_id is not null and s.team_id=p_team_id) or
-   (p_scope='OWN' and p_staff_id is not null and s.assigned_agent_id=p_staff_id))
+   (p_scope='TEAM' and p_team_id is not null and b.team_id=p_team_id) or
+   (p_scope='OWN' and p_staff_id is not null and b.assigned_agent_id=p_staff_id))
  on conflict(notification_id,user_key) do update set
   read_at=case when p_action='read' then now()
    else public.crm_checkin_notification_user_state.read_at end,
