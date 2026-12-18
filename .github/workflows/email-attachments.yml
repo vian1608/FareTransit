@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'backend/src/modules/admin/**'
+      - 'backend/src/modules/travel-reminders/**'
+      - 'backend/migrations/166_customer_email_attachments.sql'
       - 'backend/tests/email_attachments.test.mjs'
       - 'backend/tests/email_attachment_delivery.test.mjs'
       - 'frontend/src/features/**'
@@ -21,4 +23,4 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
-      - run: node --test backend/tests/email_attachments.test.mjs backend/tests/email_attachment_delivery.test.mjs backend/tests/manual_email.test.mjs backend/tests/refund_email.test.mjs backend/tests/feedback_email.test.mjs backend/tests/announcement_template.test.mjs
+      - run: node --test backend/tests/email_attachments.test.mjs backend/tests/email_attachment_delivery.test.mjs backend/tests/manual_email.test.mjs backend/tests/refund_email.test.mjs backend/tests/feedback_email.test.mjs backend/tests/announcement_template.test.mjs backend/tests/travel_reminder_scheduler.test.mjs
