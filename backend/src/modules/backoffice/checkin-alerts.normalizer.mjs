@@ -29,6 +29,7 @@ export function normalizeCheckinSegments({
    clean(a.raw.departure_date).localeCompare(clean(b.raw.departure_date))||
    clean(a.raw.departure_time||a.raw.departure_time_str).localeCompare(clean(b.raw.departure_time||b.raw.departure_time_str))||
    a.index-b.index);
+ if(source.length>100)throw new Error('Too many flight segments to reconcile safely');
  const ranks=new Map();
  const activeReservations=reservations.filter(r=>r.reservation_status==='verified'&&r.confirmation_code);
  const isSingleCarrier=source.length>0&&source.every(({raw})=>
@@ -62,8 +63,7 @@ export function normalizeCheckinSegments({
   if(!pnr && activeReservations.length===0 && isSingleCarrier &&
      (!booking.airline_code||upper(booking.airline_code)===airlineCode)) {
    const value=upper(booking.airline_confirmation_number||
-      booking.airline_confirmation_code||booking.supplier_confirmation_code||
-      booking.supplier_confirmation);
+      booking.airline_confirmation_code);
    if(/^[A-Z0-9]{5,8}$/.test(value))pnr=value;
   }
   // A single verified airline PNR is safe to use only if no conflicting
