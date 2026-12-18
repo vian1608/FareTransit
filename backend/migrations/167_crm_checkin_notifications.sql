@@ -89,7 +89,9 @@ create function public.ft_mark_crm_checkin_dirty() returns trigger
 language plpgsql security invoker set search_path=public as $$
 declare bid uuid;
 begin
- if tg_op='UPDATE' and to_jsonb(new)=to_jsonb(old) then return new; end if;
+ if tg_op='UPDATE' then
+  if to_jsonb(new)=to_jsonb(old) then return new; end if;
+ end if;
  if tg_table_name='bookings' then
   bid:=case when tg_op='DELETE' then old.id else new.id end;
  else
