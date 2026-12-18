@@ -17,7 +17,7 @@ export function createServiceEmailDelivery({getDb=database,fetcher=(...args)=>fe
   try{files=normalizeEmailAttachments(req.body?.attachments);}catch(e){return fail(res,400,e.message);}
   try{
    db=await getDb();
-   const result=await db.from(table).upsert({kind,idempotency_key:key,recipient,actor:actorOf(req),subject:template.subject,html:template.html,plain_text:template.text,details:{...details,attachments:files.metadata,attachmentFingerprint:files.fingerprint}},{onConflict:'idempotency_key',ignoreDuplicates:true}).select('id,status,provider_id,tracking_token').maybeSingle();
+   const result=await db.from(table).upsert({kind,idempotency_key:key,recipient,actor:actorOf(req),subject:template.subject,html:template.html,plain_text:template.text,details:{...details,...(files.attachments.length?{attachments:files.metadata,attachmentFingerprint:files.fingerprint}:{})}},{onConflict:'idempotency_key',ignoreDuplicates:true}).select('id,status,provider_id,tracking_token').maybeSingle();
    if(result.error)throw Error('history unavailable');
    row=result.data;
    if(!row){
