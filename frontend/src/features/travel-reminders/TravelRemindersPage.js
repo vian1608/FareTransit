@@ -4,6 +4,7 @@ import api,{getApiErrorMessage} from '../../shared/api/api';
 import {useBackOfficeAuth} from '../backoffice/BackOfficeAuthContext';
 import './TravelReminders.css';
 import EmailDeliveryStatus from '../../shared/components/EmailDeliveryStatus';
+import EmailAttachments from '../../shared/components/EmailAttachments';
 const root='/admin/travel-reminders';
 const request=async(method,path,body,params)=>{const r=await api({method,url:root+path,data:body,params});return r.data.data;};
 const stages=['7d','5d','3d','24h'],stageLabels={'7d':'7 days','5d':'5 days','3d':'3 days','24h':'24 hrs'};
@@ -17,16 +18,17 @@ export function ReminderStages({journey:j}){
 }
 function countdown(j){return j.days_left===null||j.days_left===undefined?'Date unavailable':j.days_left<0?'Travel date passed':j.days_left===0?'Travel today':j.days_left===1?'Tomorrow':j.days_left+' days left';}
 function PreviewDialog({journey:j,archived,onClose,onSent,canSend,resendOf}){
- const [stage,setStage]=useState('auto'),[reason,setReason]=useState(resendOf?'Requested by passenger':''),[confirmed,setConfirmed]=useState(false),[content,setContent]=useState(archived||null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [attachments,setAttachments]=useState([]),[stage,setStage]=useState('auto'),[reason,setReason]=useState(resendOf?'Requested by passenger':''),[confirmed,setConfirmed]=useState(false),[content,setContent]=useState(archived||null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [requestId]=useState(()=>window.crypto.randomUUID());
  const render=async()=>{setBusy(true);setError('');setConfirmed(false);try{setContent(await request('post','/journeys/'+j.id+'/preview',{stage}));}catch(e){setError(getApiErrorMessage(e));}finally{setBusy(false);}};
  useEffect(()=>{if(!archived)render();/* initial preview only */ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- const send=async()=>{if(!content||!confirmed||!canSend||busy)return;setBusy(true);setError('');try{const r=await request('post','/journeys/'+j.id+'/send',{stage:content.stage,requestId,confirm:true,recipient:j.customer_email,reason,resendOf:resendOf||undefined});onSent(r.status);}catch(e){setError(getApiErrorMessage(e));}finally{setBusy(false);}};
+ const send=async()=>{if(!content||!confirmed||!canSend||busy)return;setBusy(true);setError('');try{const r=await request('post','/journeys/'+j.id+'/send',{stage:content.stage,requestId,confirm:true,recipient:j.customer_email,reason,resendOf:resendOf||undefined,attachments:attachments.map(({filename,content})=>({filename,content}))});onSent(r.status);}catch(e){setError(getApiErrorMessage(e));}finally{setBusy(false);}};
  return <div className="tr-overlay" onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose();}}><section className="tr-modal" role="dialog" aria-modal="true" aria-label="Travel reminder preview"><header><h2>{archived?'Archived reminder':'Travel reminder preview'}</h2><button className="bo-button secondary" disabled={busy} onClick={onClose}>Close</button></header>
  {error&&<p className="ops-error" role="alert">{error}</p>}
  {!archived&&<div className="tr-form"><label>Verified recipient<strong>{j.customer_email||'Unavailable'}</strong></label><label>Template<select value={stage} onChange={e=>{setStage(e.target.value);setContent(null);setConfirmed(false);}}><option value="auto">Based on remaining travel time</option>{stages.map(s=><option key={s} value={s}>{stageLabels[s]}</option>)}<option value="general">General travel assistance</option></select></label><label>Reason<input maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Requested by passenger"/></label><button className="bo-button secondary" onClick={render} disabled={busy}>Generate preview</button></div>}
- {content&&<><p><strong>Subject:</strong> {content.subject}</p><iframe title="Reminder email" sandbox="" srcDoc={content.html}/></>}
+ {!archived&&<EmailAttachments value={attachments} disabled={busy||!canSend} onChange={files=>{setAttachments(files);setConfirmed(false);}}/>}
+ {content&&<><p><strong>Subject:</strong> {content.subject}</p><iframe title="Reminder email" sandbox="" srcDoc={content.html}/>{attachments.length>0&&<p><strong>Attachments:</strong> {attachments.map(x=>x.filename).join(', ')}</p>}</>}
  {!archived&&<div className="tr-send"><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={!canSend||!content}/> I verified the current reservation and that the passenger authorized this recipient.</label><button className="bo-button" disabled={busy||!confirmed||!canSend||!content} onClick={send}>Send reminder</button>{!canSend&&<small>Sending unavailable: a current ticketed CRM booking and enabled delivery are required.</small>}</div>}
  </section></div>;
 }
