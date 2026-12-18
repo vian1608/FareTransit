@@ -4,6 +4,7 @@ on:
     paths:
       - 'backend/src/modules/admin/**'
       - 'backend/tests/email_attachments.test.mjs'
+      - 'backend/tests/email_attachment_delivery.test.mjs'
       - 'frontend/src/features/**'
       - 'frontend/src/shared/components/EmailAttachments.js'
   push:
@@ -20,4 +21,4 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
-      - run: node --test backend/tests/email_attachments.test.mjs backend/tests/manual_email.test.mjs backend/tests/refund_email.test.mjs backend/tests/feedback_email.test.mjs backend/tests/announcement_template.test.mjs
+      - run: node --test backend/tests/email_attachments.test.mjs backend/tests/email_attachment_delivery.test.mjs backend/tests/manual_email.test.mjs backend/tests/refund_email.test.mjs backend/tests/feedback_email.test.mjs backend/tests/announcement_template.test.mjs
