@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 // Inline, request-scoped attachments are never written to disk or public storage.
 // Keep encoded payload below Express's 10 MB request limit.
 export const MAX_ATTACHMENTS = 5;
-export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
-export const MAX_TOTAL_BYTES = 6 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 const types = new Map([
  ['pdf','application/pdf'],['png','image/png'],['jpg','image/jpeg'],['jpeg','image/jpeg'],
  ['txt','text/plain'],['csv','text/csv'],
@@ -32,7 +32,7 @@ export function normalizeEmailAttachments(value) {
     !(item.content.length%4===0 && /^[A-Za-z0-9+/]*={0,2}$/.test(item.content))) throw new Error('Unsupported or invalid attachment.');
   const buf=Buffer.from(item.content,'base64');
   if(!buf.length||buf.length>MAX_ATTACHMENT_BYTES||buf.toString('base64')!==item.content||!validContents(ext,buf))throw new Error('Attachment content does not match an allowed file format.');
-  total+=buf.length;if(total>MAX_TOTAL_BYTES)throw new Error('Combined attachments exceed 6 MB.');
+  total+=buf.length;if(total>MAX_TOTAL_BYTES)throw new Error('Combined attachments exceed 3 MB.');
   const checksum=createHash('sha256').update(buf).digest('hex');
   if(seen.has(checksum))throw new Error('The same file was attached twice.');
   seen.add(checksum);
