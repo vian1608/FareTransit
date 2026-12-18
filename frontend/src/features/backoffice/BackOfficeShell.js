@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useBackOfficeAuth } from './BackOfficeAuthContext';
+import CheckinNotificationBell from './CheckinNotificationBell';
 import './BackOfficeShell.css';
 
 function Icon({ type }) {
@@ -134,6 +135,7 @@ export default function BackOfficeShell({ children }) {
         <button type="button" className="signature-command-trigger" aria-label="Open command palette" title="Quick navigation (Ctrl / Cmd + K)" onClick={openCommand}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
         {!profile?.employeePilot && <form className="backoffice-global-search" onSubmit={submitSearch}><span aria-hidden="true">⌕</span><input ref={searchRef} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search bookings, customers, references…" aria-label="Search admin" /></form>}
         {!profile?.employeePilot && <button className="backoffice-create" type="button" onClick={() => navigate('/admin/bookings/new')}>+ New Booking</button>}
+        {hasPermission('bookings.flights.view') && <CheckinNotificationBell/>}
         <label className="signature-theme-control" title="Appearance"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg><select aria-label="CRM appearance" value={theme} onChange={event => setTheme(event.target.value)}><option value="light">Ivory</option><option value="dark">Midnight</option><option value="system">System</option></select></label>
         <div className="backoffice-account">
           <button className="backoffice-account-button" type="button" onClick={() => setAccountOpen(value => !value)} aria-expanded={accountOpen} aria-label="Open account menu"><span>{initials}</span><b>{displayName}</b><i>⌄</i></button>
