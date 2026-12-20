@@ -124,7 +124,7 @@ function App() {
                 {/* Legacy Amtrak Route Redirect */}
                 <Route path="/amtrak" element={<Navigate to="/amtrak-assistance" replace />} />
                 <Route path="/amtrak-assistance" element={
-                  <main className="container" style={{ paddingBlock: '3rem', maxWidth: 760 }}>
+                  <section className="container" style={{ paddingBlock: '3rem', maxWidth: 760 }}>
                     <h1>Train travel assistance</h1>
                     <p>Choose your route to request help from FareTransit, an independent travel agency.</p>
                     <nav aria-label="Train routes" style={{ display: 'grid', gap: 16, marginBlock: 24 }}>
@@ -134,7 +134,7 @@ function App() {
                       <Link to="/train-boston-to-nyc">Boston to New York City</Link>
                     </nav>
                     <Link to="/contact">Contact us about another route</Link>
-                  </main>
+                  </section>
                 } />
 
                 {/* Admin Routes */}

@@ -130,3 +130,17 @@
 @media (max-width: 480px) {
   .header.header--delta-landing .logo-heading { font-size: 1.05rem; }
 }
+
+/* Match the surrounding link in both public themes. */
+.header .logo .logo-link .logo-heading {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none;
+}
+@media (max-width: 480px) {
+  .header .logo .logo-link .logo-heading { font-size: 1rem; }
+}
