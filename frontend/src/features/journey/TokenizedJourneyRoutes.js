@@ -16,9 +16,9 @@ function JourneyState({ title, message, error = false, action }) {
         <div style={{ width: 64, height: 64, borderRadius: '50%', display: 'grid', placeItems: 'center', margin: '0 auto 1rem', background: error ? '#fff1f2' : '#f5f3ff', color: error ? '#be123c' : '#8b1538', fontSize: 26 }}>
           <i className={`fas ${error ? 'fa-exclamation-triangle' : 'fa-circle-notch fa-spin'}`} />
         </div>
-        <h2 style={{ margin: '0 0 .65rem', color: '#172033' }}>{title}</h2>
+        <h2 role={error ? 'alert' : undefined} style={{ margin: '0 0 .65rem', color: '#172033' }}>{title}</h2>
         <p style={{ margin: 0, color: '#64748b', lineHeight: 1.65 }}>{message}</p>
-        {action}
+        {action || (error && <p><a href="/flights">Search flights</a></p>)}
       </div>
     </div>
   );
@@ -271,7 +271,7 @@ export function ReturnFlightBootstrap() {
   }, [navigate]);
 
   if (error) {
-    return <JourneyState error title="Departure selection needs attention" message={error} action={<button type="button" onClick={() => navigate('/')} style={{ marginTop: 18, padding: '.8rem 1.2rem' }}>Search flights</button>} />;
+    return <JourneyState error title="Departure selection needs attention" message={error} action={<button type="button" onClick={() => navigate('/flights')} style={{ marginTop: 18, padding: '.8rem 1.2rem' }}>Search flights</button>} />;
   }
   return <JourneyState title="Preparing your return-flight link" message="We’re securing the selected departure and the supplier round-trip quote so this page can be refreshed, duplicated, or copied safely." />;
 }
@@ -379,7 +379,7 @@ export function TokenizedBookingPage() {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/flights')}
             style={{ padding: '.8rem 1.15rem', borderRadius: 10, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}
           >
             Search flights

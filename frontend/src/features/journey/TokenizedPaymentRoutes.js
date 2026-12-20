@@ -10,6 +10,7 @@ function PaymentJourneyState({ error = '', message }) {
         <i className={`fas ${error ? 'fa-exclamation-triangle' : 'fa-circle-notch fa-spin'}`} data-error={error ? "true" : "false"} aria-hidden="true" />
         <h2>{error ? 'Secure payment link needs attention' : 'Preparing your secure payment link'}</h2>
         <p>{error || message}</p>
+        {error && <a href="/contact">Contact support about this payment link</a>}
       </div>
     </div>
   );

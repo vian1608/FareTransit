@@ -6,9 +6,10 @@ import './CustomerBackButton.css';
 const FALLBACK_BY_PATH = [
   [/^\/car-rental\/airport\/[^/]+\/?$/, '/car-rental/airport'],
   [/^\/car-rental\/airport\/?$/, '/car-rentals'],
-  [/^\/return-flight/, '/search'],
-  [/^\/booking(?:\/|$)/, '/search'],
-  [/^\/payment/, '/booking'],
+  [/^\/search\/?$/, '/flights'],
+  [/^\/return-flight/, '/flights'],
+  [/^\/booking(?:\/|$)/, '/flights'],
+  [/^\/payment/, '/my-bookings'],
   [/^\/authorize\//, '/my-bookings'],
   [/^\/confirmation\//, '/my-bookings'],
   [/^\/booking-confirmed/, '/my-bookings'],
@@ -110,11 +111,6 @@ export default function CustomerBackButton() {
     if (isBookingPage) {
       const continueWithRouteBack = window.dispatchEvent(new CustomEvent('faretransit-booking-back', { cancelable: true }));
       if (!continueWithRouteBack) return;
-    }
-
-    if (pathname === '/search') {
-      navigate('/');
-      return;
     }
 
     const browserHasAppHistory = Number(window.history.state?.idx || 0) > 0;

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useParams } from 'react-router-dom';
 import Header from '../shared/components/Header';
 import Footer from '../shared/components/Footer';
 import PageTransition from '../shared/components/PageTransition';
@@ -122,8 +122,20 @@ function App() {
                 <Route path="/car-rentals/:locationSlug" element={<CarRentalLocationPage />} />
 
                 {/* Legacy Amtrak Route Redirect */}
-                <Route path="/amtrak" element={<Navigate to="/car-rentals" replace />} />
-                <Route path="/amtrak-assistance" element={<Navigate to="/car-rentals" replace />} />
+                <Route path="/amtrak" element={<Navigate to="/amtrak-assistance" replace />} />
+                <Route path="/amtrak-assistance" element={
+                  <main className="container" style={{ paddingBlock: '3rem', maxWidth: 760 }}>
+                    <h1>Train travel assistance</h1>
+                    <p>Choose your route to request help from FareTransit, an independent travel agency.</p>
+                    <nav aria-label="Train routes" style={{ display: 'grid', gap: 16, marginBlock: 24 }}>
+                      <Link to="/train-nyc-to-dc">New York City to Washington, D.C.</Link>
+                      <Link to="/train-dc-to-nyc">Washington, D.C. to New York City</Link>
+                      <Link to="/train-philly-to-nyc">Philadelphia to New York City</Link>
+                      <Link to="/train-boston-to-nyc">Boston to New York City</Link>
+                    </nav>
+                    <Link to="/contact">Contact us about another route</Link>
+                  </main>
+                } />
 
                 {/* Admin Routes */}
                 <Route path="/admin" element={<Navigate to="/admin/login" replace />} />

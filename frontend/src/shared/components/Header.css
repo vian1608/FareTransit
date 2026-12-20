@@ -17,7 +17,7 @@
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
 }
 
-.header.header--flights .logo h1 {
+.header.header--flights .logo .logo-heading {
   color: #ffffff;
   background: none;
   -webkit-text-fill-color: #ffffff;
@@ -61,7 +61,7 @@
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
 }
 
-.header.header--rail .logo h1 {
+.header.header--rail .logo .logo-heading {
   color: #ffffff;
   background: none;
   -webkit-text-fill-color: #ffffff;
@@ -203,7 +203,7 @@
     box-shadow: 0 2px 12px rgba(15, 39, 68, 0.45);
   }
 
-  .header--scrolled .logo h1 {
+  .header--scrolled .logo .logo-heading {
     font-size: 1.2rem;
     transition: font-size 0.2s ease;
   }
@@ -225,7 +225,7 @@
     justify-content: flex-start;
   }
 
-  .logo h1 {
+  .logo .logo-heading {
     font-size: 1.35rem;
     white-space: nowrap;
     overflow: hidden;

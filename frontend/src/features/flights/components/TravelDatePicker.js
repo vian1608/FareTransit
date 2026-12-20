@@ -133,6 +133,17 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    function closeOnEscape(event) {
+      if (event.key !== 'Escape') return;
+      containerRef.current?.querySelector('.traveldate-icon-btn')?.focus();
+      setIsOpen(false);
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [isOpen]);
+
   const parseManualInput = (raw) => {
     const parts = useIsoInput ? raw.split('-') : raw.split('/');
     if (parts.length !== 3) return null;
@@ -314,6 +325,7 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
                 key={idx}
                 type="button"
                 className={`traveldate-day ${isSelected ? 'selected' : ''} ${isToday && !isSelected ? 'today' : ''}`}
+                aria-label={`${monthNames[calMonth]} ${day}, ${calYear}`}
                 disabled={disabledState}
                 onClick={() => handleSelectDay(day)}
               >
@@ -347,7 +359,7 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
           aria-invalid={Boolean(inputError)}
           aria-describedby={inputError ? `${id || 'traveldate'}-error` : undefined}
         />
-        <button type="button" className="traveldate-icon-btn" onClick={handleOpen} disabled={disabled} tabIndex={-1}>
+        <button type="button" className="traveldate-icon-btn" onClick={handleOpen} disabled={disabled} aria-label={`Choose ${label || 'date'}`} aria-expanded={isOpen}>
           <i className="far fa-calendar-alt"></i>
         </button>
       </div>

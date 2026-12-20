@@ -58,7 +58,7 @@
     gap: 0.45rem;
   }
 
-  .header .logo h1 {
+  .header .logo .logo-heading {
     font-size: 1.18rem;
     line-height: 1.05;
   }
@@ -89,7 +89,7 @@
     padding-right: 12px;
   }
 
-  .header .logo h1 {
+  .header .logo .logo-heading {
     font-size: 1.05rem;
   }
 

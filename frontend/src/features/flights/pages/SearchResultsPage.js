@@ -338,7 +338,7 @@ function SearchResultsContent() {
             <div className="tfs-search-error__actions">
               {searchParams && <button type="button" className="btn-primary" onClick={() => executeSearch(searchParams)}>Retry exact search</button>}
               {searchParams && <button type="button" className="btn-outline-modify" onClick={() => setIsModifySearchOpen(true)}>Modify search</button>}
-              <button type="button" className="btn-outline-modify" onClick={() => navigate('/')}>Start new search</button>
+              <button type="button" className="btn-outline-modify" onClick={() => navigate('/flights')}>Start new search</button>
             </div>
           </div>
           <ModifySearchModal
@@ -485,7 +485,7 @@ class SearchResultsErrorBoundary extends React.Component {
             <p>The results page encountered an unexpected display error. No replacement route was loaded.</p>
             <div className="tfs-search-error__actions">
               <button type="button" className="btn-primary" onClick={() => window.location.reload()}>Reload page</button>
-              <button type="button" className="btn-outline-modify" onClick={() => { window.location.href = '/'; }}>Start new search</button>
+              <button type="button" className="btn-outline-modify" onClick={() => { window.location.href = '/flights'; }}>Start new search</button>
             </div>
           </div>
         </div>

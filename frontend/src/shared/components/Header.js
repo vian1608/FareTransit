@@ -77,11 +77,11 @@ function Header() {
     '/senior-travel/flight-deals',
   ]);
   const isFlightsActive = isDeltaLanding || location.pathname === '/flights'
-    || location.pathname.startsWith('/flight-')
+    || location.pathname === '/search' || location.pathname.startsWith('/flight-')
     || location.pathname.startsWith('/routes/flight-')
     || flightSupportPaths.has(location.pathname);
   const isHotelsActive = location.pathname.startsWith('/hotels');
-  const isCarsActive = location.pathname.startsWith('/car-rentals');
+  const isCarsActive = location.pathname.startsWith('/car-rentals') || location.pathname.startsWith('/car-rental/');
   const isContactActive = location.pathname === '/contact';
   const isAdminRoute = location.pathname.startsWith('/admin');
 
@@ -101,7 +101,7 @@ function Header() {
             aria-hidden="true"
           />
           <Link to="/" className="logo-link" onClick={closeMenu}>
-            {isDeltaLanding ? <span className="logo-heading">FareTransit</span> : <h1>FareTransit</h1>}
+            <span className="logo-heading">FareTransit</span>
           </Link>
         </div>
 
