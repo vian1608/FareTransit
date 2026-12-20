@@ -91,6 +91,8 @@ export const adminController = {
       }
 
       const previewPayload = {
+        itineraryHash: booking.itineraryHash,
+        bookingVersion: booking.version,
         type: type || rendered.type,
         recipient: rendered.recipient || rendered.to || booking.email || booking.contacts?.[0]?.email || 'N/A',
         subject: rendered.subject,
@@ -401,6 +403,7 @@ export const adminController = {
   },
 
   getBookingDetail: async (req, res, next) => {
+    res.set?.('Cache-Control','private, no-store');
     const startTime = Date.now();
     const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
     try {

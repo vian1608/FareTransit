@@ -1,3 +1,4 @@
+import {itineraryHash} from '../itineraries/current.mjs';
 import jwt from 'jsonwebtoken';
 import env from '../../config/env.mjs';
 import bookingRepository from '../bookings/booking.repository.mjs';
@@ -14,7 +15,7 @@ const loadCanonicalDetail = async id => {
   if (!detail?.id) return detail;
   const currentSegments = await adminCurrentItineraryRepository.getByBookingId(detail.id);
   const merged = currentSegments.length > 0 ? { ...detail, itinerary_segments: currentSegments, outbound_segments: currentSegments.filter(segment => segment.journey_direction === 'outbound'), return_segments: currentSegments.filter(segment => segment.journey_direction === 'return') } : detail;
-  return bookingCurrentView(merged);
+  return bookingCurrentView({ ...merged, itineraryHash: itineraryHash(merged.itinerary_segments) });
 };
 
 export const adminService = {

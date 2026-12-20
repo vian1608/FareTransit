@@ -1,3 +1,4 @@
+import {ordered,itineraryHash,readSegments} from '../itineraries/current.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import logger from '../../config/logger.mjs';
 import bookingRepository from './booking.repository.mjs';
@@ -133,7 +134,7 @@ async function getRelations(bookingId) {
   const [travellersRes, contactsRes, segmentsRes, flightsRes, paymentsRes, emailRes, methodRes, splitsRes] = await Promise.all([
     safe(supabase.from('travellers').select(TRAVELLER_COLUMNS).eq('booking_id', bookingId).order('passenger_sequence', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safe(supabase.from('contacts').select(CONTACT_COLUMNS).eq('booking_id', bookingId), []),
-    safe(supabase.from('booking_itinerary_segments').select(ITINERARY_SEGMENT_COLUMNS).eq('booking_id', bookingId).order('journey_index', { ascending: true }).order('segment_sequence', { ascending: true }), []),
+    readSegments(() => supabase.from('booking_itinerary_segments'),bookingId,ITINERARY_SEGMENT_COLUMNS),
     safe(supabase.from('flights').select(FLIGHT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: true }), []),
     safe(supabase.from('payments').select(PAYMENT_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(5), []),
     safe(supabase.from('email_deliveries').select(EMAIL_COLUMNS).eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(10), []),
@@ -141,8 +142,11 @@ async function getRelations(bookingId) {
     safe(supabase.from('booking_payment_splits').select(SPLIT_COLUMNS).eq('booking_id', bookingId).order('display_order', { ascending: true }), [])
   ]);
 
-  const flights = flightsRes.data || [];
-  const canonicalSegments = segmentsRes.data || [];
+  if (!segmentsRes.length && flightsRes.error) {
+    throw new Error('Current itinerary unavailable. Retry before sending.');
+  }
+  const flights = ordered(flightsRes.data || [],true);
+  const canonicalSegments = segmentsRes;
   return {
     travellers: travellersRes.data || [],
     contacts: contactsRes.data || [],
@@ -280,6 +284,7 @@ function install() {
       notes: base.internal_notes || '',
       itinerary,
       itinerary_segments: relations.itinerarySegments,
+      itineraryHash: itineraryHash(relations.itinerarySegments),
       outbound_segments: itinerary.outbound,
       return_segments: itinerary.return,
       paymentSplits: relations.paymentSplits,

@@ -247,6 +247,17 @@ export default function AdminBookingWorkspace() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
+    const receive = ({detail}) => setBooking(current => {
+      if (!current || current.id !== detail?.id || Number(detail.version) < Number(current.version)) return current;
+      return { ...current, itinerary_segments:detail.itinerary_segments, itinerary:detail.itinerary,
+        outbound_segments:detail.outbound_segments, return_segments:detail.return_segments,
+        flights:detail.flights, itinerary_type:detail.itinerary_type, itineraryHash:detail.itineraryHash };
+    });
+    window.addEventListener('ft:itinerary', receive);
+    return () => window.removeEventListener('ft:itinerary', receive);
+  }, []);
+
+  useEffect(() => {
     if (!code) return undefined;
     const desiredTitle = `${code} | Booking Editor`;
     const enforceTitle = () => {

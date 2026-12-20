@@ -289,12 +289,12 @@ export default function AdminBookingManagementPanel() {
     });
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     if (!code) return null;
     setLoading(true);
     setLoadError('');
     try {
-      const response = await withTimeout(adminAPI.getBookingById(code), 15000, 'Booking management details');
+      const response = await withTimeout(adminAPI.getBookingById(code, { fresh: fresh === true }), 15000, 'Booking management details');
       const next = unwrapBooking(response);
       if (!next?.id) throw new Error('Booking details could not be loaded.');
       hydrate(next);
@@ -339,7 +339,13 @@ export default function AdminBookingManagementPanel() {
       const responseBooking = unwrapBooking(response);
       // Always reload the complete booking after a mutation. Compact mutation payloads
       // must never wipe relationship data such as persisted payment splits.
-      const freshBooking = await load();
+      const freshBooking = await load(true);
+      if (section === 'itinerary') {
+        if (!freshBooking?.id || (responseBooking?.itineraryHash && responseBooking.itineraryHash !== freshBooking.itineraryHash)) {
+          throw new Error('Itinerary refresh could not be verified. Reload before retrying.');
+        }
+        window.dispatchEvent(new CustomEvent('ft:itinerary', {detail:freshBooking}));
+      }
       if (!freshBooking?.id && responseBooking?.id) hydrate(responseBooking);
       setMessage(section, 'success', response?.message || successMessage || 'Saved successfully.');
       return response;

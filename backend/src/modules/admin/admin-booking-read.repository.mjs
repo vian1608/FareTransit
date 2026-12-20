@@ -1,3 +1,4 @@
+import {ordered} from '../itineraries/current.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingMapper from '../bookings/booking.mapper.mjs';
 
@@ -138,7 +139,7 @@ async function loadDetailRelations(bookingId) {
   return {
     travellers: travellersRes.data || [],
     contacts: contactsRes.data || [],
-    flights: flightsRes.data || [],
+    flights: ordered(flightsRes.data || [], true),
     payments: paymentsRes.data || [],
     paymentMethod: methodRes.data || null,
     paymentSplits: splitsRes.data || []
@@ -174,7 +175,13 @@ export const adminBookingReadRepository = {
     const relations = await loadDetailRelations(booking.id);
     const { travellers, contacts, flights, payments, paymentMethod, paymentSplits } = relations;
     const canonical = bookingMapper.toCanonicalModel(booking, travellers, contacts, flights, payments, paymentMethod) || {};
-    const segments = flights.map(mapFlightToSegment);
+    const counts = new Map();
+    const segments = flights.map(flight => {
+      const key = ['return','inbound'].includes(String(flight.leg).toLowerCase()) ? 2 : 1;
+      const pos = counts.get(key) || 0;
+      counts.set(key,pos+1);
+      return mapFlightToSegment(flight,pos);
+    });
     const outboundSegments = segments.filter(s => s.journey_direction === 'outbound');
     const returnSegments = segments.filter(s => s.journey_direction === 'return');
 

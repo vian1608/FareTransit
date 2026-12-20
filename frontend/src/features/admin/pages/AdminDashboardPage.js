@@ -38,7 +38,7 @@ if (!adminAPI.__tfsBookingDetailRequestDedupe) {
 
   adminAPI.getBookingById = (id, options = {}) => {
     const key = String(id || '').trim();
-    if (!key || options?.signal) return originalGetBookingById(id, options);
+    if (!key || options?.fresh || options?.signal) return originalGetBookingById(id, options);
     if (inFlight.has(key)) return inFlight.get(key);
 
     const request = Promise.resolve(originalGetBookingById(id, options))
