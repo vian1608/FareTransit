@@ -392,7 +392,7 @@ export default function AdminBookingManagementPanel() {
       segments: finalSegments,
       itineraryType: type,
       tripType: type,
-      expectedVersion: booking.updated_at || booking.version
+      expectedVersion: booking.version ?? booking.currentVersion ?? booking.updated_at
     }), 'Itinerary saved.');
   };
 

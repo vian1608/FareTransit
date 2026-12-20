@@ -1,3 +1,4 @@
+import {replace as replaceItinerary} from '../itineraries/replace.mjs';
 import bcrypt from 'bcryptjs';
 import env from '../../config/env.mjs';
 import logger from '../../config/logger.mjs';
@@ -571,7 +572,7 @@ export const adminRepairController = {
       const rawSegments = extractSegments(body);
       const itineraryType = normalizeItineraryType(body.itineraryType || body.tripType || existing.itinerary_type, rawSegments);
       const segments = normalizeSegments(rawSegments, itineraryType);
-      if (segments.length === 0) {
+      if (segments.length === 0 || segments.length !== rawSegments.length) {
         return res.status(400).json({
           success: false,
           error: {
@@ -600,6 +601,26 @@ export const adminRepairController = {
         });
       }
 
+      // Keep existing authorization and ticket workflows separate. The RPC
+      // rechecks eligibility while holding the booking lock.
+      const eligible = ['DRAFT','PENDING'].includes(existing.status)
+        && !existing.authorization_token && (!existing.authorization_status || existing.authorization_status === 'NOT_CREATED');
+      const expectedVersion = body.expectedVersion === existing.updated_at ? existing.version : body.expectedVersion;
+      if (eligible) {
+        const result = await replaceItinerary(supabase, existing, { ...body, expectedVersion },
+          segments, itineraryType, req.user?.email || 'admin');
+        const refreshed = await bookingRepository.getCompleteBookingById(existing.id);
+        if (!refreshed || Number(refreshed.itinerary_version) !== Number(result.revision)
+          || refreshed.itinerary_segments?.length !== segments.length) {
+          return res.status(409).json({success:false,error:{code:'ITINERARY_REFRESH_REQUIRED',message:'Reload to verify the latest itinerary.'}});
+        }
+        return res.json({success:true,booking:refreshed,data:refreshed,segments:refreshed.itinerary_segments,
+          itineraryType,itineraryVersion:result.revision,persistenceVerified:true,reauthorizationRequired:false,
+          message:'Itinerary saved successfully.'});
+      }
+      if (expectedVersion != null && Number(expectedVersion) !== Number(existing.version)) {
+        return res.status(409).json({success:false,error:{code:'ITINERARY_STALE',message:'Reload before saving.'}});
+      }
       let saveTimedOut = false;
       try {
         await withTimeout(
@@ -661,6 +682,9 @@ export const adminRepairController = {
         persistenceVerified: true
       });
     } catch (error) {
+      if (error.code === 'ITINERARY_VALIDATION') {
+        return res.status(error.status).json({success:false,error:{code:error.code,message:error.message}});
+      }
       logger.error(`[AdminRepair] Itinerary update failed for ${bookingId}: ${error.message}`);
       const status = error.code === 'OPERATION_TIMEOUT' ? 504 : 500;
       return res.status(status).json({

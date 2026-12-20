@@ -249,7 +249,7 @@ export default function AdminBookingWorkspace() {
   useEffect(() => {
     const receive = ({detail}) => setBooking(current => {
       if (!current || current.id !== detail?.id || Number(detail.version) < Number(current.version)) return current;
-      return { ...current, itinerary_segments:detail.itinerary_segments, itinerary:detail.itinerary,
+      return { ...current, version:detail.version, updated_at:detail.updated_at, itinerary_version:detail.itinerary_version, itinerary_segments:detail.itinerary_segments, itinerary:detail.itinerary,
         outbound_segments:detail.outbound_segments, return_segments:detail.return_segments,
         flights:detail.flights, itinerary_type:detail.itinerary_type, itineraryHash:detail.itineraryHash };
     });

@@ -430,7 +430,7 @@ function AdminDashboardPageV2() {
 
     return saveAndRefresh('itinerary', () => adminAPI.patchItinerary(selectedBooking.id, {
       segments: finalSegments,
-      expectedVersion: selectedBooking.updated_at || selectedBooking.version
+      expectedVersion: selectedBooking.version ?? selectedBooking.currentVersion ?? selectedBooking.updated_at
     }), 'Itinerary saved.');
   };
 
