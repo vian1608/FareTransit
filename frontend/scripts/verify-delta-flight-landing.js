@@ -44,7 +44,8 @@ mustContain(page, 'placement="mobile_sticky"', 'Distinct sticky click attributio
 assert.ok(!page.includes('trackLeadConversion'), 'Phone taps must not count as confirmed leads');
 assert.ok(!page.includes("gtag('event', 'conversion'"), 'Phone taps must not emit Ads conversions');
 assert.equal((page.match(/<h1\b/g) || []).length, 1, 'Landing component must have one H1');
-mustContain(header, 'isDeltaLanding ? <span className="logo-heading">', 'Single H1 brand treatment');
+mustContain(header, '<span className="logo-heading">FareTransit</span>', 'Single H1 brand treatment');
+assert.ok(!/<h1\b/i.test(header), "Shared brand must not add another H1");
 
 for (const question of [
   'Can Fare Transit help me find available Delta flights?',
