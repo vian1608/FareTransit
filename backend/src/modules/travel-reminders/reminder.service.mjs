@@ -1,11 +1,13 @@
+import {dashboard,project} from './dashboard.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
-import {normalizeSource,planMilestones,daysLeft,departureIdentity,currentTemplate,validEmail,STAGES,isCurrentBookingSource,isTicketedReminderEligible} from './reminder.scheduler.mjs';
+import {normalizeSource,planMilestones,departureIdentity,currentTemplate,validEmail,STAGES,isCurrentBookingSource,isTicketedReminderEligible} from './reminder.scheduler.mjs';
 import {renderReminder} from './reminder.templates.mjs';
 import {normalizeEmailAttachments} from '../admin/admin.email-attachments.mjs';
 const check=({data,error})=>{if(error)throw Error('Travel reminder storage operation failed: '+(error.code||'database'));return data;};
+
 const H=3600000;
-const CURRENT='ft_current_booking_reminder_journeys',ATTEMPTS='ft_current_booking_reminder_attempts',SCHEDULE='ft_current_booking_reminder_schedule';
+const CURRENT='ft_current_booking_reminder_journeys',ATTEMPTS='ft_current_booking_reminder_attempts';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const validId=v=>UUID.test(String(v||''));
 export async function settings(){return check(await supabase.from('travel_reminder_settings').select('*').eq('id',true).single());}
@@ -80,49 +82,28 @@ export async function syncJourneys(now=Date.now()){
 }
 export async function journey(id){if(!validId(id))return null;return check(await supabase.from(CURRENT).select('*').eq('id',id).maybeSingle());}
 export async function journeyDetail(id){
- const j=await journey(id);if(!j)return null;
+ if(!validId(id))return null;
+ const row=check(await supabase.from('ft_reminder_dashboard').select('*').eq('id',id).maybeSingle());
+ if(!row)return null;
+ const config=await settings();
  const [reminders,attempts,sources]=await Promise.all([
   supabase.from('travel_reminders').select('*').eq('journey_id',id).order('scheduled_at',{ascending:true}),
   supabase.from('travel_reminder_attempts').select('id,reminder_id,trigger_type,recipient_email,subject,status,provider_message_id,delivery_status,open_count,delivered_at,reason,last_error,requested_by,created_at,accepted_at,resend_of_id').eq('journey_id',id).order('created_at',{ascending:false}).limit(100),
   supabase.from('travel_journey_sources').select('source_type,source_id').eq('journey_id',id)
  ]);
- return {...j,days_left:daysLeft(j),reminders:check(reminders),attempts:check(attempts),sources:check(sources)};
+ return {...project({...row,reminders:check(reminders)},config,Date.now()),attempts:check(attempts),sources:check(sources)};
 }
-export async function listJourneys({source='',status='',search='',offset=0,limit=25}={}){
- let q=supabase.from(CURRENT).select('*',{count:'exact'});
- if(source==='direct'||status==='cancelled')return {data:[],total:0,settings:await settings()};
- if(status==='excluded')q=q.eq('excluded',true);
- else if(status==='active')q=q.eq('status','active').eq('excluded',false);
- else if(status==='upcoming')q=q.eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+7*24*H).toISOString());
- else if(status==='issues'){
-  const issues=await supabase.from(ATTEMPTS).select('journey_id').or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)').limit(1000);
-  const ids=[...new Set(check(issues).map(x=>x.journey_id))];
-  if(!ids.length)return {data:[],total:0,settings:await settings()};
-  q=q.in('id',ids);
- }
- else if(['needs_review','completed','pending','cancelled'].includes(status))q=q.eq('status',status);
- const term=String(search).trim().replace(/[%_,()\\]/g,' ').slice(0,100);
- if(term)q=q.or(['reference','customer_name','customer_email','customer_phone','route'].map(c=>c+'.ilike.%'+term+'%').join(','));
- const result=await q.order('departure_at',{ascending:true,nullsFirst:false}).order('id',{ascending:true}).range(offset,offset+limit-1);
- const rows=check(result)||[];
- const ids=rows.map(j=>j.id);
- const reminders=ids.length?check(await supabase.from('travel_reminders').select('journey_id,milestone,departure_identity,scheduled_at,status,skip_reason').in('journey_id',ids)):[]; 
- return {data:rows.map(j=>({...j,days_left:daysLeft(j),reminders:reminders.filter(r=>r.journey_id===j.id&&r.departure_identity===departureIdentity(j))})),total:result.count||0,settings:await settings()};
+export async function listJourneys(options={}){
+ const [rows,config,run]=await Promise.all([
+  all('ft_reminder_dashboard'),settings(),
+  supabase.from('travel_reminder_worker_runs').select('scheduled_at,completed_at,status,summary')
+   .order('scheduled_at',{ascending:false}).limit(1).maybeSingle()
+ ]);
+ const result=dashboard(rows,{...config,sendConfigured:sendConfigured()},options);
+ result.metrics.lastRun=check(run)||null;
+ return result;
 }
-export async function metrics(){
- const statuses=['active','needs_review','pending','completed'];
- const counts=await Promise.all(statuses.map(s=>supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('status',s).eq('excluded',false)));
- for(const r of counts)check(r);
- const excluded=await supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('excluded',true);
- const accepted=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).eq('status','accepted');
- const issues=await supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).or('status.in.(failed,uncertain),delivery_status.in.(bounced,complained,suppressed,failed)');
- const scheduled=await supabase.from(SCHEDULE).select('id',{count:'exact',head:true}).in('status',['scheduled','queued']);
- const [delivered,unconfirmed,lastRun]=await Promise.all([supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).not('delivered_at','is',null),supabase.from(ATTEMPTS).select('id',{count:'exact',head:true}).eq('status','accepted').is('delivery_status',null),supabase.from('travel_reminder_worker_runs').select('scheduled_at,completed_at,status,summary').order('scheduled_at',{ascending:false}).limit(1).maybeSingle()]);
- for(const r of [delivered,unconfirmed,lastRun])check(r);
- const upcoming=await supabase.from(CURRENT).select('id',{count:'exact',head:true}).eq('status','active').eq('excluded',false).lte('departure_at',new Date(Date.now()+168*H).toISOString());
- for(const r of [excluded,accepted,issues,scheduled,upcoming])check(r);
- return {...Object.fromEntries(statuses.map((s,i)=>[s,counts[i].count||0])),excluded:excluded.count||0,accepted:accepted.count||0,issues:issues.count||0,scheduled:scheduled.count||0,upcoming:upcoming.count||0,delivered:delivered.count||0,unconfirmed:unconfirmed.count||0,lastRun:lastRun.data||null};
-}
+export async function metrics(){return (await listJourneys({limit:0})).metrics;}
 export async function reconcileProviderStatus(id){
  if(!validId(id))throw Error('Invalid attempt reference');
  const a=check(await supabase.from(ATTEMPTS).select('id,provider_message_id').eq('id',id).maybeSingle());
@@ -162,15 +143,16 @@ async function blockedRecipient(email){
 }
 async function currentTicketedBooking(j){
  if(!j||j.source_type!=='booking')return null;
- return check(await supabase.from('bookings').select('id,status,deleted_at,email').eq('id',j.source_id).maybeSingle());
+ const source=check(await supabase.from('ft_travel_booking_sources').select('*').eq('id',j.source_id).maybeSingle());
+ return source?{...source,email:source.customer_email}:null;
 }
-async function submitAttempt(attempt,attachments=[]){
+async function submitAttempt(attempt,expected,attachments=[]){
  // Recheck configuration, suppression, the current journey and live booking
  // just before provider submission. Never send on a stale CRM snapshot.
  const [live,config]=await Promise.all([journey(attempt.journey_id),settings()]);
  const blocked=await blockedRecipient(attempt.recipient_email);
  const booking=await currentTicketedBooking(live);
- if(!sendConfigured()||blocked||!isTicketedReminderEligible(live,booking,config,attempt.recipient_email,attempt.trigger_type)){
+ if(!live||departureIdentity(live)!==departureIdentity(expected)||live.route!==expected.route||!sendConfigured()||blocked||!isTicketedReminderEligible(live,booking,config,attempt.recipient_email,attempt.trigger_type)){
   return check(await supabase.from('travel_reminder_attempts').update({status:'failed',last_error:'Booking or recipient no longer eligible for travel reminders'}).eq('id',attempt.id).eq('status','processing').select('id,status,provider_message_id,accepted_at,last_error').single());
  }
 
@@ -197,7 +179,7 @@ async function insertAttempt(j,stage,requestId,trigger,actor,reason,recipient,re
  // recipient authorization workflow; a text field is not proof of authorization.
  if(!validEmail(email)||email!==j.customer_email||await blockedRecipient(email))throw Error('Primary recipient is unavailable or suppressed');
  const [live,config]=await Promise.all([journey(j.id),settings()]);
- if(!isTicketedReminderEligible(live,await currentTicketedBooking(live),config,email,trigger))throw Error('Journey is not eligible');
+ if(!live||departureIdentity(live)!==departureIdentity(j)||!isTicketedReminderEligible(live,await currentTicketedBooking(live),config,email,trigger))throw Error('Journey is not eligible');
  const content=renderReminder(live,stage);
  const r=await supabase.from('travel_reminder_attempts').insert({journey_id:j.id,reminder_id:reminder,request_id:requestId,trigger_type:trigger,recipient_email:email,subject:content.subject,html:content.html,plain_text:content.text,status:'processing',requested_by:actor||null,reason:String(reason||'').slice(0,500)||null,resend_of_id:resendOf,...(attachmentInfo?{attachment_manifest:attachmentInfo.metadata,attachment_fingerprint:attachmentInfo.fingerprint}:{})}).select('*').single();
  if(r.error?.code==='23505'){
@@ -223,7 +205,7 @@ export async function manualSend(id,body,actor){
  const stage=STAGES.includes(body.stage)||body.stage==='general'?body.stage:currentTemplate(j);
  const a=await insertAttempt(j,stage,'manual:'+body.requestId,'manual',actor,body.reason,body.recipient,null,original?.id,attachments);
  if(a.duplicate)return a;
- return submitAttempt(a,attachments.attachments);
+ return submitAttempt(a,j,attachments.attachments);
 }
 export async function runWorker({max=5,now=Date.now()}={}){
  const scan=await syncJourneys(now);
@@ -243,7 +225,7 @@ export async function runWorker({max=5,now=Date.now()}={}){
     check(await supabase.from('travel_reminders').update({status:'skipped',skip_reason:'Eligibility changed before send'}).eq('id',r.id).eq('status','processing'));continue;
    }
    const a=await insertAttempt(j,r.milestone,'auto:'+r.id,'automatic',null,null,j.customer_email,r.id);
-   const outcome=a.duplicate?a:await submitAttempt(a);
+   const outcome=a.duplicate?a:await submitAttempt(a,j);
    check(await supabase.from('travel_reminders').update({status:outcome.status==='accepted'?'accepted':outcome.status==='failed'?'failed':'uncertain',accepted_at:outcome.accepted_at||null,lease_until:null,skip_reason:outcome.last_error||null}).eq('id',r.id).eq('status','processing'));
    if(outcome.status==='accepted')sent++;
   }catch{

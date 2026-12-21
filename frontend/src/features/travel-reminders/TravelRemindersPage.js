@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef} from 'react';
+import React,{useEffect,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import api,{getApiErrorMessage} from '../../shared/api/api';
 import {useBackOfficeAuth} from '../backoffice/BackOfficeAuthContext';
@@ -14,9 +14,9 @@ const statusTone=s=>['accepted','delivered','active'].includes(s)?'is-success':[
 function Status({value}){return <span className={'ops-status '+statusTone(value)}>{label(value)}</span>;}
 export function ReminderStages({journey:j}){
  const identity=j.departure_at?new Date(j.departure_at).toISOString():j.departure_date||'unknown';
- return <div className="tr-stages">{stages.map(s=>{const item=(j.reminders||[]).find(r=>r.milestone===s&&r.departure_identity===identity)|| (j.reminders||[]).find(r=>r.milestone===s);const state=item?.status||'not scheduled';return <div key={s} title={item?.skip_reason||fmt(item?.scheduled_at)}><small>{stageLabels[s]}</small><Status value={state}/></div>;})}</div>;
+ return <div className="tr-stages">{stages.map(s=>{const item=(j.reminders||[]).find(r=>r.milestone===s&&r.departure_identity===identity);const state=item?.status||'not scheduled';return <div key={s} title={item?.skip_reason||fmt(item?.scheduled_at)}><small>{stageLabels[s]}</small><Status value={state}/></div>;})}</div>;
 }
-function countdown(j){return j.days_left===null||j.days_left===undefined?'Date unavailable':j.days_left<0?'Travel date passed':j.days_left===0?'Travel today':j.days_left===1?'Tomorrow':j.days_left+' days left';}
+function countdown(j){if(j.status==='in_progress')return 'In progress';if(j.status==='completed')return 'Completed';return  j.days_left===null||j.days_left===undefined?'Date unavailable':j.days_left<0?'Travel date passed':j.days_left===0?'Travel today':j.days_left===1?'Tomorrow':j.days_left+' days left';}
 function PreviewDialog({journey:j,archived,onClose,onSent,canSend,resendOf}){
  const [attachments,setAttachments]=useState([]),[stage,setStage]=useState('auto'),[reason,setReason]=useState(resendOf?'Requested by passenger':''),[confirmed,setConfirmed]=useState(false),[content,setContent]=useState(archived||null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [requestId]=useState(()=>window.crypto.randomUUID());
@@ -44,7 +44,7 @@ function JourneyRow({j,open,onToggle,onChanged,canSend}){
  {open&&<div className="tr-expanded">
  {error&&<p className="ops-error" role="alert">{error}</p>}
  {d.issue&&<p className="tr-warning">{d.issue}</p>}
- <div className="tr-facts">{[['Customer email',d.customer_email],['Airline',d.airline],['PNR',d.pnr],['Departure time',d.departure_time],['Departure timezone',d.departure_timezone],['Return',d.return_date],['Passengers',d.passenger_count]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v||'Unavailable'}</strong></div>)}</div>
+ <div className="tr-facts">{[['Customer email',d.customer_email],['Airline',d.airline],['PNR',d.pnr],['Departure time',d.departure_time],['Departure timezone',d.departure_timezone],['Return',d.return_date],['Final arrival (local display)',fmt(d.final_arrival_at)],['Passengers',d.passenger_count]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v||'Unavailable'}</strong></div>)}</div>
  <div className="tr-actions">
  {j.source_type==='booking'?<Link className="bo-button secondary" to={'/admin/bookings/flights/'+encodeURIComponent(j.reference)}>View booking</Link>:<Link className="bo-button secondary" to={'/admin/customer-service/e-ticket?ticket='+encodeURIComponent(j.source_id)}>Open e-ticket</Link>}
  <button className="bo-button secondary" onClick={()=>setPreview({})}>Preview / send reminder</button>
@@ -56,7 +56,7 @@ function JourneyRow({j,open,onToggle,onChanged,canSend}){
  {!detail?<p className="bo-muted">Loading reminder details…</p>:<><div className="tr-timeline">{(detail.reminders||[]).map(r=><div key={r.id}><strong>{stageLabels[r.milestone]}</strong><span>{fmt(r.scheduled_at)}</span><Status value={r.status}/><small>{r.skip_reason||''}</small></div>)}</div>
  <h3>Email activity</h3>{detail.attempts?.length?<div className="tr-timeline">{detail.attempts.map(a=><div key={a.id}><strong>{a.subject}</strong><span>{fmt(a.created_at)} · {a.trigger_type} · {a.recipient_email}</span><EmailDeliveryStatus status={a.delivery_status||a.status} openCount={a.open_count}/><small>{a.open_count||0} detected opens {a.last_error?' · '+a.last_error:''}</small><button className="bo-button secondary" onClick={()=>archive(a)}>View email</button><button className="bo-button secondary" disabled={busy||!a.provider_message_id} onClick={()=>reconcile(a)}>Check delivery status</button><button className="bo-button secondary" disabled={['processing','uncertain'].includes(a.status)} onClick={()=>setPreview({resendOf:a.id})}>Send again</button></div>)}</div>:<p className="bo-muted">No reminder emails sent yet.</p>}</>}
  </div>}
- {preview&&<PreviewDialog journey={d} archived={preview.archived} resendOf={preview.resendOf} canSend={canSend&&d.source_type==='booking'&&d.source_status==='TICKETED'&&d.status==='active'&&!d.excluded&&!d.opted_out&&!d.cancelled_by_admin} onClose={()=>setPreview(null)} onSent={status=>{setPreview(null);onChanged();setError('Reminder outcome: '+status);}}/>}
+ {preview&&<PreviewDialog journey={d} archived={preview.archived} resendOf={preview.resendOf} canSend={canSend&&j.active&&d.source_type==='booking'&&d.source_status==='TICKETED'&&d.status==='active'&&!d.excluded&&!d.opted_out&&!d.cancelled_by_admin} onClose={()=>setPreview(null)} onSent={status=>{setPreview(null);onChanged();setError('Reminder outcome: '+status);}}/>}
  </article>;
 }
 function SettingsPanel({config,onChanged}){
@@ -72,23 +72,41 @@ function SettingsPanel({config,onChanged}){
 export default function TravelRemindersPage(){
  const {hasPermission}=useBackOfficeAuth();
  const [params]=useSearchParams();
- const [status,setStatus]=useState(''),[search,setSearch]=useState(params.get('q')||''),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[result,setResult]=useState(null),[metrics,setMetrics]=useState(null),[config,setConfig]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[syncing,setSyncing]=useState(false),[open,setOpen]=useState(null),[notice,setNotice]=useState('');
+ const [status,setStatus]=useState('active'),[search,setSearch]=useState(params.get('q')||''),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[result,setResult]=useState(null),[metrics,setMetrics]=useState(null),[config,setConfig]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[syncing,setSyncing]=useState(false),[open,setOpen]=useState(null),[notice,setNotice]=useState('');
  const changed=()=>setRefresh(v=>v+1);
- const initialSync=useRef(false);
- useEffect(()=>{if(initialSync.current||!hasPermission('*'))return;initialSync.current=true;request('post','/sync',{}).then(()=>setRefresh(v=>v+1)).catch(e=>setError(getApiErrorMessage(e)));},[hasPermission]);
+ // Re-evaluate the time boundary without invoking the write-heavy reconciliation worker.
+ useEffect(()=>{
+  const reload=()=>{if(!document.hidden)setRefresh(v=>v+1);};
+  const timer=setInterval(reload,60000);
+  window.addEventListener('focus',reload);
+  return ()=>{clearInterval(timer);window.removeEventListener('focus',reload);};
+ },[]);
  const ticketId=params.get('ticket');
- useEffect(()=>{if(!ticketId||!hasPermission('*'))return;let active=true;request('get','/sources/direct/'+encodeURIComponent(ticketId)).then(j=>{if(active&&j){setSearch(j.reference);setOpen(j.id);setOffset(0);}}).catch(e=>{if(active)setError(getApiErrorMessage(e));});return()=>{active=false;};},[ticketId,hasPermission]);
- useEffect(()=>{if(!hasPermission('*'))return;let active=true;setLoading(true);setError('');const t=setTimeout(()=>Promise.all([request('get','/journeys',null,{source:'booking',status,search,offset,limit:25}),request('get','/metrics'),request('get','/settings')]).then(([r,m,c])=>{if(active){setResult(r);setMetrics(m);setConfig(c);}}).catch(e=>{if(active)setError(getApiErrorMessage(e));}).finally(()=>{if(active)setLoading(false);}),200);return()=>{active=false;clearTimeout(t);};},[status,search,offset,refresh,hasPermission]);
+ useEffect(()=>{if(!ticketId||!hasPermission('*'))return;let active=true;request('get','/sources/direct/'+encodeURIComponent(ticketId)).then(j=>{if(active&&j){setStatus('all');setSearch(j.reference);setOpen(j.id);setOffset(0);}}).catch(e=>{if(active)setError(getApiErrorMessage(e));});return()=>{active=false;};},[ticketId,hasPermission]);
+ useEffect(()=>{
+  if(!hasPermission('*'))return;
+  let active=true;
+  setLoading(true);setError('');
+  const t=setTimeout(()=>request('get','/journeys',null,{source:'booking',status,search,offset,limit:25})
+   .then(r=>{
+    if(!active)return;
+    if(offset&&offset>=r.total){setOffset(0);return;}
+    setResult(r);setMetrics(r.metrics);
+    setConfig(old=>old&&old.updated_at===r.settings.updated_at?old:r.settings);
+   }).catch(e=>{if(active){setResult(null);setMetrics(null);setError(getApiErrorMessage(e));}})
+   .finally(()=>{if(active)setLoading(false);}),200);
+  return()=>{active=false;clearTimeout(t);};
+ },[status,search,offset,refresh,hasPermission]);
  const sync=async()=>{setSyncing(true);setError('');setNotice('');try{const r=await request('post','/sync',{});setNotice('Scanned '+r.scanned+' current CRM bookings · '+r.active+' active · '+r.review+' need review. No emails sent by refresh.');changed();}catch(e){setError(getApiErrorMessage(e));}finally{setSyncing(false);}};
  if(!hasPermission('*'))return <p role="alert">Owner access required.</p>;
- return <main className="tr-page"><div className="ops-page-title"><div><div className="ops-eyebrow">Customer Service</div><h1>Travel Reminders</h1><p>Only TICKETED CRM flight bookings may receive reminders. Other current bookings remain visible for reference.</p></div><div className="ops-title-actions"><button className="bo-button secondary" disabled={syncing} onClick={sync}>{syncing?'Refreshing sources…':'Refresh journeys'}</button><button className="bo-button secondary" disabled={loading} onClick={changed}>Refresh activity</button></div></div>
+ return <main className="tr-page"><div className="ops-page-title"><div><div className="ops-eyebrow">Customer Service</div><h1>Travel Reminders</h1><p>Only TICKETED CRM flight bookings may receive reminders. Upcoming departures appear first. In-progress trips and completed journeys are available in the filter.</p></div><div className="ops-title-actions"><button className="bo-button secondary" disabled={syncing} onClick={sync}>{syncing?'Refreshing sources…':'Refresh journeys'}</button><button className="bo-button secondary" disabled={loading} onClick={changed}>Refresh activity</button></div></div>
  {error&&<div className="ops-card ops-error" role="alert">{error}</div>}{notice&&<p role="status" className="tr-warning">{notice}</p>}
  {config&&<p className="tr-warning"><strong>{config.dry_run?'Dry-run mode':config.enabled?'Automatic reminders enabled':'Automatic reminders disabled'}</strong> · 7 days · 5 days · 3 days · 24 hours. {config.sendConfigured?'':'Customer sending locked.'}</p>}
- <div className="ops-kpi-grid">{[['Active journeys','active'],['Within 7 days','upcoming'],['Scheduled','scheduled'],['Emails accepted','accepted'],['Delivered','delivered'],['Acceptance unconfirmed by delivery events','unconfirmed'],['Needs review','needs_review'],['Delivery issues','issues'],['Excluded','excluded']].map(([l,k])=><div className="ops-kpi" key={k}><span>{l}</span><strong>{metrics?.[k]??'—'}</strong></div>)}</div>
+ <p className="bo-muted">Email totals include past journeys. Scheduled counts cover pending automatic reminders only.</p><div className="ops-kpi-grid">{[['Active journeys','active'],['Within 7 days','upcoming'],['Scheduled','scheduled'],['In progress','in_progress'],['Completed','completed'],['Emails accepted','accepted'],['Delivered','delivered'],['Acceptance unconfirmed by delivery events','unconfirmed'],['Needs review','needs_review'],['Delivery issues','issues'],['Excluded','excluded']].map(([l,k])=><div className="ops-kpi" key={k}><span>{l}</span><strong>{metrics?.[k]??'—'}</strong></div>)}</div>
  {metrics?.lastRun&&<p className="bo-muted">Worker: {label(metrics.lastRun.status)} · Last run: {fmt(metrics.lastRun.completed_at||metrics.lastRun.scheduled_at)}</p>}
  {metrics?.unconfirmed>0&&<p className="tr-warning">{metrics.unconfirmed} accepted email(s) have no provider delivery event. Open email activity and check delivery status before considering a resend.</p>}
  {config&&<SettingsPanel config={config} onChanged={changed}/>}
- <section className="ops-card"><div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input aria-label="Search reminders" value={search} onChange={e=>{setSearch(e.target.value);setOffset(0);}} placeholder="Passenger, reference, phone or route"/></label><span className="bo-muted">CRM bookings only</span><select aria-label="Status" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0);}}><option value="">All current bookings</option>{['active','upcoming','needs_review','issues','pending','completed','excluded'].map(s=><option key={s} value={s}>{label(s)}</option>)}</select></div>
+ <section className="ops-card"><div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input aria-label="Search reminders" value={search} onChange={e=>{setSearch(e.target.value);setOffset(0);}} placeholder="Passenger, reference, phone or route"/></label><span className="bo-muted">CRM bookings only</span><select aria-label="Status" value={status} onChange={e=>{setResult(null);setOpen(null);setStatus(e.target.value);setOffset(0);}}><option value="active">Upcoming journeys</option><option value="upcoming">Within 7 days</option><option value="in_progress">In progress</option><option value="completed">Completed / history</option><option value="needs_review">Needs review</option><option value="pending">Pending / ineligible</option><option value="excluded">Excluded</option><option value="issues">Delivery issues</option><option value="all">All current bookings</option></select></div>
  {loading&&<p role="status" className="bo-muted">Loading journeys…</p>}
  {(result?.data||[]).map(j=><JourneyRow key={j.id} j={j} open={open===j.id} onToggle={()=>setOpen(v=>v===j.id?null:j.id)} onChanged={changed} canSend={Boolean(config?.sendConfigured&&!config?.dry_run&&config?.allow_booking)}/>)}
  {!loading&&!result?.data?.length&&<div className="ops-empty">No matching current bookings. Use Refresh journeys to sync the booking list.</div>}

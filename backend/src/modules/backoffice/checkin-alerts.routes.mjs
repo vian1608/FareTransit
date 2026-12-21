@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import express from 'express';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import backofficeStaffService from './backoffice.service.mjs';
@@ -12,6 +13,7 @@ const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){next(e);}};
 const canView=requirePermission('bookings.flights.view');
 const userContext=req=>{
  const staff=req.staff;
+ if(!staff.id&&!String(staff.email||'').trim())throw Error('Missing notification identity');
  const scope=backofficeStaffService.scopeFor(staff,'bookings.flights.view');
  if(!['ALL','TEAM','OWN'].includes(scope))throw Error('Booking access scope unavailable');
  return {
@@ -21,13 +23,27 @@ const userContext=req=>{
   p_team_id:staff.team?.id||null
  };
 };
+// Bind an already fetched snapshot to the same authenticated account, even
+// after a different login in another tab. SQL independently enforces scope.
+const account=scope=>createHash('sha256').update(scope.p_user_key).digest('hex');
 router.use(canView);
 router.get('/',wrap(async(req,res)=>{
  const scope=userContext(req);
  const limit=Math.max(1,Math.min(50,Number.parseInt(req.query.limit,10)||25));
  const offset=Math.max(0,Math.min(10000,Number.parseInt(req.query.offset,10)||0));
  const data=check(await supabase.rpc('ft_crm_checkin_feed',{...scope,p_limit:limit,p_offset:offset}));
- res.set('Cache-Control','no-store').json({success:true,data});
+ res.set('Cache-Control','no-store').json({success:true,data:{...data,account:account(scope),readOnly:Boolean(req.staff.demoMode)}});
+}));
+router.post('/acknowledge',wrap(async(req,res)=>{
+ if(req.staff.demoMode)return fail(res,403,'Demo accounts cannot update notifications.');
+ const scope=userContext(req);
+ if(req.body?.account!==account(scope))return fail(res,409,'Your session changed. Refresh the page.');
+ const snapshot=req.body?.snapshot;
+ if(!Array.isArray(snapshot)||snapshot.length>500||snapshot.some(x=>!uuid.test(x?.id)||
+   !Number.isFinite(Date.parse(x.generation))||(x.state_version!=null&&!Number.isFinite(Date.parse(x.state_version)))))
+  return fail(res,400,'Invalid notification snapshot');
+ const updated=check(await supabase.rpc('ft_crm_checkin_ack',{...scope,p_snapshot:snapshot}));
+ res.set('Cache-Control','no-store').json({success:true,data:{updated}});
 }));
 router.patch('/:id',wrap(async(req,res)=>{
  if(req.staff.demoMode)return fail(res,403,'Demo accounts cannot update notifications.');
