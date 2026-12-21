@@ -204,6 +204,8 @@ export default function AdminBookingManagementPanel() {
   const navigate = useNavigate();
   const sharedFinalTicket = process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
   const [booking, setBooking] = useState(null);
+  const [summary,setSummary]=useState(null);
+  const financial=summary?.id===booking?.id?summary:null;
   const [savedReservations,setSavedReservations]=useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -693,7 +695,7 @@ export default function AdminBookingManagementPanel() {
       <div className="abm-status-strip">
         <div><span>Booking</span><strong>{normalizeStatus(booking.status)}</strong></div>
         <div><span>Authorization</span><strong>{normalizeStatus(booking.authorization_status || booking.authorization?.status || 'PENDING')}</strong></div>
-        <div><span>Payment</span><strong>{normalizeStatus(booking.payment_status || booking.payment?.status || 'PENDING')}</strong></div>
+        <div><span>Payment</span><strong>{normalizeStatus(financial?.financial_status || booking.payment_status || booking.payment?.status || 'PENDING')}</strong></div>
         <div><span>Customer Total</span><strong>{money(pricingForm.customerTotal, pricingForm.currency)}</strong></div>
       </div>
 
@@ -774,7 +776,7 @@ export default function AdminBookingManagementPanel() {
         </details>
       </div>
 
-      {booking.id&&<Distribution key={booking.id} booking={booking.id}/>}
+      {booking.id&&<Distribution onSummary={setSummary} key={booking.id} booking={booking.id}/>}
       <details id="payment-splits-section" className="abm-section" open>
         <summary><strong>5. Payment & Splits</strong><span>Payment status, merchant amounts and optional per-split references</span></summary>
         <div className="abm-toolbar">
@@ -783,7 +785,8 @@ export default function AdminBookingManagementPanel() {
         </div>
         <div className="abm-body">
           <div className="abm-grid abm-grid--2">
-            <label><span>Payment status</span><select value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
+            {financial?.managed&&<p>Ledger active. Record changes above. These original authorization details are read-only.</p>}
+            <label><span>Original payment status</span><select disabled={financial?.managed} value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
             {paymentForm.referenceId && <div className="abm-note">Existing booking-level reference: {paymentForm.referenceId} (retained for historical records)</div>}
           </div>
           {paymentSplits.map((split, index) => <div className="abm-split-row" key={split._key || index}><PaymentMerchantSelect split={split} options={paymentMerchantOptions} onSelect={merchant => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName: merchant?.name || '', merchantType: merchant?.type || '', merchantCode: merchant?.code || '', logoUrl: merchant?.logoUrl || '', stale: Boolean(merchant?.stale) } : item))} onManualChange={merchantName => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, merchantName, merchantType: merchantName.trim() ? 'OTHER' : '', merchantCode: '', logoUrl: '', stale: false } : item))} /><label><span>Amount</span><input inputMode="decimal" value={split.amount} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, amount: event.target.value } : item))} /></label><label className="abm-split-reference"><span>Transaction / reference ID (optional)</span><input type="text" maxLength={100} autoComplete="off" placeholder="Enter transaction reference" value={split.transactionReference || ''} onChange={event => setPaymentSplits(current => current.map((item, idx) => idx === index ? { ...item, transactionReference: event.target.value } : item))} /></label><button className="abm-button abm-button--danger" type="button" onClick={() => setPaymentSplits(current => current.filter((_, idx) => idx !== index))}>Remove</button></div>)}
@@ -791,7 +794,7 @@ export default function AdminBookingManagementPanel() {
           {stalePaymentSplits.length > 0 && <div className="abm-message abm-message--warning">⚠ The itinerary airlines changed after these payment splits were saved. Review {stalePaymentSplits.map(split => split.merchantName).filter(Boolean).join(', ')} before sending authorization. Existing splits were kept unchanged.</div>}
           <SectionMessage state={messages.payment} />
         </div>
-        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={Object.values(busy).some(Boolean)}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
+        <div className="abm-footer"><button className="abm-button" type="button" onClick={savePayment} disabled={financial?.managed||Object.values(busy).some(Boolean)}>{busy.payment ? 'Saving & verifying…' : 'Save Payment'}</button></div>
       </details>
 
       <details className="abm-section">

@@ -1,3 +1,4 @@
+/* global BigInt */
 export const company={id:'FARETRANSIT',name:'FareTransit LLC'};
 export const isCompany=name=>/^fare\s*transit(?:\s*llc)?$/i.test(String(name||'').trim());
 export const canonical=name=>isCompany(name)?company.name:name;

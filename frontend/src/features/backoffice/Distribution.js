@@ -95,19 +95,20 @@ function Report({data,booking,reload}){
  <button type="button" onClick={reload}>Refresh report</button>
  </section>;
 }
-export default function Distribution({booking}){
+export default function Distribution({booking,onSummary}){
  const auth=useBackOfficeAuth();
- const allowed=auth?.hasPermission('*');
+ const allowed=auth?.hasPermission?.('*');
  const [result,set]=useState(null),[version,refresh]=useState(0);
  useEffect(()=>{
   if(!allowed)return;
   let live=true;
   set(null);
   boGet('/distribution'+(booking?'?booking='+encodeURIComponent(booking):'')).then(r=>{
+   if(live&&onSummary&&r?.bookings?.[0])onSummary({...r.bookings[0],managed:r.events?.some(e=>['ledger','request'].includes(e.origin)&&['settled','authorized','pending'].includes(e.state))});
    if(live)set({booking,data:{bookings:[],events:[],documents:[],audit:[],directory:[],...Object.fromEntries(Object.entries(r).filter(([,v])=>v!=null))}});
   }).catch(e=>{if(live)set({booking,error:e.message});});
   return ()=>{live=false;};
- },[booking,allowed,version]);
+ },[booking,allowed,version,onSummary]);
  if(!allowed)return null;
  if(!result||result.booking!==booking)return <p>Loading distribution…</p>;
  if(result.error)return <p role="alert">{result.error} <button type="button" onClick={()=>refresh(version+1)}>Retry</button></p>;
