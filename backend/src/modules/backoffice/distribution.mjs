@@ -1,3 +1,4 @@
+import {inventory} from './reconcile.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import service from './backoffice.service.mjs';
 import { requirePermission } from './backoffice.middleware.mjs';
@@ -40,7 +41,7 @@ export function mountDistribution(router){
     if(src.error)throw src.error;
     if(src.data)data.travel=travel(src.data);
    }
-   res.set('Cache-Control','no-store').json({success:true,data});
+   res.set('Cache-Control','no-store').json({success:true,data:inventory(data,req.query.review==='1')});
   }catch(e){next(e);}
  });
  router.post('/distribution',requirePermission('payments.view'),owner,async(req,res,next)=>{

@@ -1,4 +1,4 @@
-import Distribution from '../../backoffice/Distribution';
+
 import {company,isCompany,canonical} from '../../backoffice/distribution.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -204,8 +204,8 @@ export default function AdminBookingManagementPanel() {
   const navigate = useNavigate();
   const sharedFinalTicket = process.env.REACT_APP_INDEPENDENT_TICKETS_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_PERSISTENCE_ENABLED==='true'&&process.env.REACT_APP_INDEPENDENT_TICKET_EMAIL_ENABLED==='true';
   const [booking, setBooking] = useState(null);
-  const [summary,setSummary]=useState(null);
-  const financial=summary?.id===booking?.id?summary:null;
+
+  const financial=booking?.financial;
   const [savedReservations,setSavedReservations]=useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -776,7 +776,7 @@ export default function AdminBookingManagementPanel() {
         </details>
       </div>
 
-      {booking.id&&<Distribution onSummary={setSummary} key={booking.id} booking={booking.id}/>}
+
       <details id="payment-splits-section" className="abm-section" open>
         <summary><strong>5. Payment & Splits</strong><span>Payment status, merchant amounts and optional per-split references</span></summary>
         <div className="abm-toolbar">
@@ -785,7 +785,7 @@ export default function AdminBookingManagementPanel() {
         </div>
         <div className="abm-body">
           <div className="abm-grid abm-grid--2">
-            {financial?.managed&&<p>Ledger active. Record changes above. These original authorization details are read-only.</p>}
+            {financial?.managed&&<p>Ledger active. Record changes in Payments. These original authorization details are read-only.</p>}
             <label><span>Original payment status</span><select disabled={financial?.managed} value={paymentForm.paymentStatus} onChange={event => setPaymentForm(current => ({ ...current, paymentStatus: event.target.value }))}>{['PENDING','PROCESSING','PAID','FAILED','REFUNDED'].map(status => <option key={status}>{status}</option>)}</select></label>
             {paymentForm.referenceId && <div className="abm-note">Existing booking-level reference: {paymentForm.referenceId} (retained for historical records)</div>}
           </div>

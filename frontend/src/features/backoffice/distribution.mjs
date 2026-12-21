@@ -32,6 +32,7 @@ function add(t,e){
 export function summarize(data,filters){
  const books=new Map(data.bookings.map(b=>[b.id,b]));
  const selected=e=>{
+  if(!books.has(e.booking_id)||books.get(e.booking_id).deleted_at||books.get(e.booking_id).review)return false;
   const b=books.get(e.booking_id);
   return e.currency===filters.currency&&(!filters.booking||b?.confirmation_code.toUpperCase().includes(filters.booking.toUpperCase()))
    &&(!filters.from||e.day>=filters.from)&&(!filters.to||e.day<=filters.to)
@@ -47,7 +48,7 @@ export function summarize(data,filters){
   if(!recipients.has(e.entity))recipients.set(e.entity,zero());
   add(recipients.get(e.entity),e);
  }
- const balances=data.bookings.filter(b=>b.currency===filters.currency&&(!filters.booking||b.confirmation_code.toUpperCase().includes(filters.booking.toUpperCase())));
+ const balances=data.bookings.filter(b=>!b.deleted_at&&b.currency===filters.currency&&(!filters.booking||b.confirmation_code.toUpperCase().includes(filters.booking.toUpperCase())));
  let available=0n,shortfall=0n;
  for(const b of balances){
   if(b.review)continue;
@@ -55,4 +56,13 @@ export function summarize(data,filters){
   if(n<0n)shortfall-=n;else available+=n;
  }
  return {rows,recipients,months,total,balances,available,shortfall,books};
+}
+
+export function positions(balances){
+ return balances.filter(b=>!b.review).map(b=>{
+  const net=cents(b.collected)-cents(b.refunded);
+  const cancelled=['CANCELLED','CANCELED','VOID','VOIDED'].includes(b.status);
+  const due=cancelled?0n:cents(b.total_amount);
+  return {...b,net,due,outstanding:due>net?due-net:0n};
+ });
 }

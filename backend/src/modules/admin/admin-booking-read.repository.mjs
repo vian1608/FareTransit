@@ -173,7 +173,11 @@ export const adminBookingReadRepository = {
     const booking = await loadCore(identifier);
     if (!booking?.id) return null;
 
-    const relations = await loadDetailRelations(booking.id);
+    const [relations,balances,managed]=await Promise.all([
+      loadDetailRelations(booking.id),
+      supabase.from('ft_balances').select('financial_status').eq('id',booking.id).maybeSingle(),
+      supabase.from('ft_events').select('id').eq('booking_id',booking.id).in('origin',['ledger','request']).in('state',['settled','pending','authorized']).limit(1)
+    ]);
     const { travellers, contacts, flights, payments, paymentMethod, paymentSplits } = relations;
     const canonical = bookingMapper.toCanonicalModel(booking, travellers, contacts, flights, payments, paymentMethod) || {};
     const counts = new Map();
@@ -190,6 +194,7 @@ export const adminBookingReadRepository = {
     return {
       ...booking,
       ...canonical,
+      financial:{financial_status:balances.data?.financial_status,managed:Boolean(managed.error||managed.data?.length)},
       itinerary_type:classify(booking.itinerary_type,segments),
       travellers,
       passengers: travellers,
