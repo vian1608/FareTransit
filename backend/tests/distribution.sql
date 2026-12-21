@@ -30,4 +30,13 @@ begin
  s=ft_distribution(b);
  assert jsonb_array_length(s->'audit')=9 and jsonb_array_length(s->'events')=8;
  assert (select count(*)=1 from ft_entities where category='company');
+ p=p||jsonb_build_object('request_id',gen_random_uuid(),'reference','draft1','state','draft','amount','5');
+ r=ft_record(p,'qa');
+ perform ft_record(p||jsonb_build_object('id',r,'revision',1,'request_id',gen_random_uuid(),'amount','4'),'qa');
+ perform ft_record(p||jsonb_build_object('id',r,'revision',2,'request_id',gen_random_uuid(),'state','removed','amount','4'),'qa');
+ assert (select count(*)=3 from ft_postings where id=r);
+ begin perform ft_record(p||jsonb_build_object('currency','USD','request_id',gen_random_uuid()),'qa');raise exception 'currency accepted' using errcode='22000';exception when raise_exception then assert sqlerrm like 'Check amount%';end;
+ perform ft_record(p||jsonb_build_object('request_id',gen_random_uuid(),'reference','full','amount','949.90','state','settled'),'qa');
+ assert (select financial_status='REFUNDED' and refunded=1000 from ft_balances where id=b);
+ assert (select count(*)=0 from ft_documents where entity is null and regexp_replace(upper(original),'[[:space:]]','','g') in ('FARETRANSIT','FARETRANSITLLC'));
 end $test$;

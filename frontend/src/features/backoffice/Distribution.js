@@ -61,6 +61,8 @@ function Report({data,booking,reload}){
  const select=id=>change('entity',id);
  const option=(k,title,items)=><label>{title}<select value={filter[k]||''} onChange={e=>change(k,e.target.value)}>{k!=='currency'&&<option value="">All</option>}{items.map(id=><option key={id} value={id}>{label(id)}</option>)}</select></label>;
  const review=balances.filter(x=>x.review);
+ const documents=data.documents.filter(d=>(!filter.entity||d.entity===filter.entity)&&(!filter.booking||books.get(d.booking_id)?.confirmation_code.includes(filter.booking.toUpperCase()))&&d.currency===filter.currency&&(!filter.from||d.day>=filter.from)&&(!filter.to||d.day<=filter.to)&&[d.original,label(d.entity),d.reference].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const docTotal=state=>documents.filter(d=>d.entity===company.id&&d.state===state&&/^\d+(\.\d{1,2})?$/.test(d.amount)).reduce((v,d)=>v+cents(d.amount),0n);
  if(booking&&!b)return <p>Booking unavailable</p>;
  return <section className="ft-report ops-card">
  <h3>{b?'Transaction Breakdown & Allocation':'Financial Distribution & Supplier Payments'}</h3>
@@ -71,7 +73,7 @@ function Report({data,booking,reload}){
  {editing&&<Entry booking={b} initial={editing} cancel={()=>edit(null)} onDone={()=>{edit(null);reload();}}/>}</>}
  {review.length>0&&<p role="alert">Reconcile {review.map(x=>x.confirmation_code).join(', ')}. Status or currency conflicts with recorded amounts. Refund totals include recorded amounts only. Unallocated cash excludes these bookings.</p>}
  <div className="ft-fields">{['from','to'].map(k=><label key={k}>{k}<input type="date" value={filter[k]||''} onChange={e=>change(k,e.target.value)}/></label>)}
- {!b&&<><label>Booking<input value={filter.booking||''} onChange={e=>change('booking',e.target.value)}/></label>{option('currency','Currency',[...new Set(data.bookings.map(x=>x.currency))])}</>}
+ {!b&&<><label>Booking<input value={filter.booking||''} onChange={e=>change('booking',e.target.value)}/></label>{option('currency','Currency',[...new Set([...data.bookings,...data.documents].map(x=>x.currency).filter(Boolean))])}</>}
  {option('entity','Airline or recipient',data.directory.map(x=>x.id))}{option('kind','Type',kinds)}{option('state','Status',statuses)}
  <button type="button" onClick={()=>set({currency:filter.currency})}>Reset filters</button></div>
  <Cards values={{'Customer receipts':t.received,'Airlines paid, net':t.air,[company.name+' net']:t.company,'Customer refunds':t.refunds,'Supplier pending':t.outstanding,'Unallocated • all dates¹':available,'Funding gap • all dates¹':shortfall}}/>
@@ -85,15 +87,17 @@ function Report({data,booking,reload}){
  <details><summary>Split plans and ticket declarations · reconciliation</summary>
  <p>These documents can overlap. Verify against receipts before posting. Unlinked tickets need manual review.</p>
  <input placeholder="Search original or canonical name" value={search} onChange={e=>find(e.target.value)}/>
+ <h4>{company.name} · overlapping source documents</h4><Cards values={{'Planned splits':docTotal('plan'),'Declared charged':docTotal('declared charged'),'Declared pending':docTotal('declared pending')}}/>
+ <small>Document totals use date, booking, recipient, currency and search filters. They do not affect cash totals.</small>
  <div className="ft-scroll"><table><thead><tr><th>Booking</th><th>Recipient</th><th>Original</th><th>Amount</th><th>Source</th><th>Reference</th></tr></thead><tbody>
- {data.documents.filter(d=>(!filter.entity||d.entity===filter.entity)&&(!filter.booking||books.get(d.booking_id)?.confirmation_code.includes(filter.booking.toUpperCase()))&&d.currency===filter.currency&&[d.original,label(d.entity),d.reference].join(' ').toLowerCase().includes(search.toLowerCase())).map(d=><tr key={d.id}><td>{books.get(d.booking_id)?.confirmation_code||'Unlinked'}</td><td>{label(d.entity)}</td><td>{d.original}</td><td>{d.amount} {d.currency}</td><td>{d.state}</td><td>{d.reference}</td></tr>)}</tbody></table></div></details>
+ {documents.map(d=><tr key={d.id}><td>{books.get(d.booking_id)?.confirmation_code||'Unlinked'}</td><td>{label(d.entity)}</td><td>{d.original}</td><td>{d.amount} {d.currency}</td><td>{d.state}</td><td>{d.reference}</td></tr>)}</tbody></table></div></details>
  {b&&<details><summary>Ledger audit · {data.audit.length} revisions</summary>{data.audit.map(x=><p key={x.request_id}>{x.recorded_at} · {x.actor} · {x.reference} v{x.revision} · {x.kind} · {label(x.entity)} · {x.amount} {x.currency} · {x.method} · {x.state} · {x.notes} · {x.id} {x.related&&' → '+x.related}</p>)}</details>}
  <button type="button" onClick={reload}>Refresh report</button>
  </section>;
 }
 export default function Distribution({booking}){
- const {hasPermission}=useBackOfficeAuth();
- const allowed=hasPermission('*');
+ const auth=useBackOfficeAuth();
+ const allowed=auth?.hasPermission('*');
  const [result,set]=useState(null),[version,refresh]=useState(0);
  useEffect(()=>{
   if(!allowed)return;
