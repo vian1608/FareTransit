@@ -1,3 +1,4 @@
+import {isCompany,companyName,companyId} from './entity.mjs';
 import { buildCanonicalItinerary, getAirlineName, getCarrierLogoUrl } from '../../shared/utils/airline-lookup.mjs';
 import { orderedPrimaryPassengers } from './primary-passenger.mjs';
 
@@ -23,15 +24,15 @@ function paymentMerchantContext(record) {
   const rawSplits = Array.isArray(record.payment_splits) ? record.payment_splits : (Array.isArray(record.paymentSplits) ? record.paymentSplits : []);
   const byName = new Map([...airlines.values()].map(item => [clean(item.merchantName).toLowerCase(), item]));
   const enriched = rawSplits.map(split => {
-    const name = clean(split.merchant_name || split.merchantName);
+    const rawName = clean(split.merchant_name || split.merchantName); const name=isCompany(rawName)?companyName:rawName;
     let type = clean(split.merchant_type || split.merchantType).toUpperCase();
     let code = clean(split.merchant_code || split.merchantCode).toUpperCase();
-    if (!type && name.toLowerCase() === 'faretransit llc') type = 'FARETRANSIT';
+    if(isCompany(name)){type=companyId;code='';}
     const nameMatch = byName.get(name.toLowerCase());
     if (nameMatch) { type = 'AIRLINE'; code = nameMatch.merchantCode; }
     if (!type) type = code ? 'AIRLINE' : 'OTHER';
     const stale = type === 'AIRLINE' && Boolean(code) && !airlines.has(code);
-    return { ...split, merchant_type: type, merchantType: type, merchant_code: code || null, merchantCode: code || null, merchant_name: name, merchantName: name, logo_url: type === 'AIRLINE' && code ? getCarrierLogoUrl(code) : null, logoUrl: type === 'AIRLINE' && code ? getCarrierLogoUrl(code) : null, stale };
+    return { ...split, entityId:type===companyId?companyId:code?'AIR:'+code:null, merchant_type: type, merchantType: type, merchant_code: code || null, merchantCode: code || null, merchant_name: name, merchantName: name, logo_url: type === 'AIRLINE' && code ? getCarrierLogoUrl(code) : null, logoUrl: type === 'AIRLINE' && code ? getCarrierLogoUrl(code) : null, stale };
   });
   const staleNames = enriched.filter(split => split.stale).map(split => split.merchantName).filter(Boolean);
   return { available, splits: enriched, warnings: staleNames.length ? [`Itinerary airlines changed after payment splits were saved. Review: ${staleNames.join(', ')}.`] : [] };

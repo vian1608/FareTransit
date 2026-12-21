@@ -1,3 +1,4 @@
+import {merchantFields} from '../bookings/entity.mjs';
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
 import {validateReservationGroups,reservationContext} from './reservation-groups.mjs';
@@ -28,7 +29,7 @@ export function normalizeTicket(raw={}) {
     ...(grouped?{reservationGroups:raw.reservationGroups.slice(0,31).map(r=>({carrier:str(r?.carrier,10).toUpperCase(),pnr:str(r?.pnr,20).toUpperCase(),segments:rows(r?.segments,61).map(x=>({id:str(x?.id,40),source:str(x?.source,10)})),tickets:rows(r?.tickets,31).map(t=>({passengerId:str(t?.passengerId,40),ticketNumber:ticketNumber(t?.ticketNumber).replace(/[- ]/g,''),issuingCarrier:str(t?.issuingCarrier,10).toUpperCase()}))}))}:{}),
     segments:rows(raw.segments,60).map(s=>({...(grouped?{id:str(s.id,40),source:str(s.source,10)}:{}),direction:s.direction==='inbound'?'inbound':'outbound',carrier:upper(s.carrier,3),flight:upper(s.flight,8),from:upper(s.from,3),to:upper(s.to,3),departureDate:date(s.departureDate),arrivalDate:date(s.arrivalDate),departureTime:time(s.departureTime),arrivalTime:time(s.arrivalTime),cabin:str(s.cabin,60),operatingCarrier:upper(s.operatingCarrier,3),baggage:str(s.baggage,100)})),
     gds:{outbound:str(raw.gds?.outbound,10000),inbound:str(raw.gds?.inbound,10000)},
-    payment:{show:raw.payment?.show===true,merchants:rows(raw.payment?.merchants).map(m=>({merchant:str(m.merchant),amount:str(m.amount,16),currency:upper(m.currency,3)||'USD',cardBrand:str(m.cardBrand,40),cardLast4:digits(m.cardLast4),status:['charged','authorized','pending'].includes(m.status)?m.status:'pending',...(m.status==='charged'&&(m.externalReference||m.externalVerified===true)?{externalReference:str(m.externalReference,100),externalVerified:m.externalVerified===true}:{})}))},
+    payment:{show:raw.payment?.show===true,merchants:rows(raw.payment?.merchants).map(m=>({...merchantFields(str(m.merchant)),amount:str(m.amount,16),currency:upper(m.currency,3)||'USD',cardBrand:str(m.cardBrand,40),cardLast4:digits(m.cardLast4),status:['charged','authorized','pending'].includes(m.status)?m.status:'pending',...(m.status==='charged'&&(m.externalReference||m.externalVerified===true)?{externalReference:str(m.externalReference,100),externalVerified:m.externalVerified===true}:{})}))},
     notes:str(raw.notes,4000),
     verified:raw.verified===true,
     documentType:raw.documentType==='ticket'?'ticket':'itinerary'
