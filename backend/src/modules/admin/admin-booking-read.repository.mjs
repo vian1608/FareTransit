@@ -261,15 +261,17 @@ export const adminBookingReadRepository = {
 
     const bookings = data.map(row => {
       const flights = row.flights || [];
-      const outbound = flights.find(f => String(f.leg || '').toLowerCase() !== 'return') || flights[0] || null;
-      const inbound = [...flights].reverse().find(f => String(f.leg || '').toLowerCase() === 'return') || null;
+      const legs=resolvePair(flights,row.itinerary_type);
+      const departing=legs.filter(f=>!['return','inbound'].includes(String(f.journey_direction||f.leg||'').toLowerCase()));
+      const outbound=departing[0]||flights[0];
       const { flights: _dropFlights, ...base } = row;
       return {
         ...base,
         carrier: outbound?.airline_name || row.airline_name || null,
         airline: outbound?.airline_name || row.airline_name || null,
         origin_code: outbound?.departure_airport || null,
-        destination_code: inbound?.arrival_airport || outbound?.arrival_airport || null,
+        itinerary_type:classify(row.itinerary_type,legs),
+        destination_code: departing.at(-1)?.arrival_airport || outbound?.arrival_airport || null,
         departure_date: outbound?.departure_date || null
       };
     });
