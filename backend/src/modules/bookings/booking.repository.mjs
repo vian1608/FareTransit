@@ -1,3 +1,4 @@
+import {isCompany,companyId} from './entity.mjs';
 import { randomUUID } from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
@@ -17,6 +18,7 @@ const paymentMethodsMemoryStore = new Map();
 const emailDeliveriesMemoryStore = new Map();
 
 const splitMerchantType = (split = {}) => {
+  if(isCompany(split.merchant_name||split.merchantName))return companyId;
   const explicit = String(split.merchant_type || split.merchantType || '').trim().toUpperCase();
   if (['AIRLINE', 'FARETRANSIT', 'OTHER'].includes(explicit)) return explicit;
   if (String(split.merchant_name || split.merchantName || '').trim().toLowerCase() === 'faretransit llc') return 'FARETRANSIT';
@@ -2266,7 +2268,7 @@ export const bookingRepository = {
       const formatted = (splits || []).map((s, index) => {
         const merchantCode = String(s.merchant_code || s.merchantCode || '').trim().toUpperCase() || null;
         const rawName = String(s.merchant_name || s.merchantName || 'Merchant').trim();
-        const merchantType = String(s.merchant_type || s.merchantType || (rawName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
+        const merchantType = isCompany(rawName)?companyId:String(s.merchant_type || s.merchantType || (rawName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
         const merchantName = merchantType === 'AIRLINE' ? (resolveAirlineName(merchantCode, rawName) || rawName) : (merchantType === 'FARETRANSIT' ? 'FareTransit LLC' : rawName);
         return {
           booking_id: realId,
@@ -2619,7 +2621,7 @@ export const bookingRepository = {
         currencies.add(curr);
 
         const merchantCode = String(s.merchantCode || s.merchant_code || '').trim().toUpperCase() || null;
-        const merchantType = String(s.merchantType || s.merchant_type || (mName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
+        const merchantType = isCompany(mName)?companyId:String(s.merchantType || s.merchant_type || (mName.toLowerCase() === 'faretransit llc' ? 'FARETRANSIT' : (merchantCode ? 'AIRLINE' : 'OTHER'))).toUpperCase();
         const merchantName = merchantType === 'AIRLINE' ? (resolveAirlineName(merchantCode, mName) || mName) : (merchantType === 'FARETRANSIT' ? 'FareTransit LLC' : mName);
         return {
           booking_id: realId,

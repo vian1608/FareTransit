@@ -30,8 +30,11 @@ export function validateReservationGroups(raw,context,{issued=false}={}){
  const sources=new Map(context.segments.map(s=>[s.id,s]));
  const travellers=new Set(context.passengers.map(p=>p.id));
  const used=new Set(),numbers=new Set();
+ const references=new Set();
  const groups=raw.map((r,i)=>{
   const c=upper(r?.carrier),p=upper(r?.pnr);
+  if(p&&references.has(c+':'+p))throw new Error('Combine flights with the same carrier and PNR.');
+  if(p)references.add(c+':'+p);
   if(!carrier.test(c)||(p&&!pnr.test(p))||(issued&&!p))throw new Error('Reservation '+(i+1)+': enter a valid carrier and 6-character PNR.');
   if(!Array.isArray(r.segments)||!r.segments.length)throw new Error('Reservation '+(i+1)+': select at least one flight.');
   const segments=r.segments.map(s=>{

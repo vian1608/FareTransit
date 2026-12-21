@@ -1,3 +1,5 @@
+import Distribution from '../../backoffice/Distribution';
+import {company,isCompany,canonical} from '../../backoffice/distribution.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { adminAPI, getApiErrorMessage } from '../../../shared/api/api';
@@ -22,9 +24,10 @@ const inferAirlineCodeFromName = value => {
   return Object.entries(MAJOR_AIRLINES).find(([, name]) => text(name).toLowerCase() === target)?.[0] || '';
 };
 const normalizeMerchantType = (value, merchantName = '', merchantCode = '') => {
+  if(isCompany(merchantName))return company.id;
   const explicit = text(value).trim().toUpperCase();
   if (['AIRLINE', 'FARETRANSIT', 'OTHER'].includes(explicit)) return explicit;
-  if (text(merchantName).trim().toLowerCase() === 'faretransit llc') return 'FARETRANSIT';
+
   if (text(merchantCode).trim() || inferAirlineCodeFromName(merchantName)) return 'AIRLINE';
   return 'OTHER';
 };
@@ -191,7 +194,7 @@ function PaymentMerchantSelect({ split, options, onSelect, onManualChange }) {
       </div>
       <small className="abm-merchant-manual-hint">Choose a suggestion above or type any merchant name manually.</small>
       {selected?.type === 'AIRLINE' && <div className="abm-merchant-preview"><AirlineLogo carrierCode={selected.code} airlineName={selected.name} src={selected.logoUrl} size={24} /><span>{selected.name} <b>{selected.code}</b></span>{selected.stale && <em>Review</em>}</div>}
-      {selected?.type === 'FARETRANSIT' && <div className="abm-merchant-preview"><span className="abm-ft-mark">FT</span><span>FareTransit LLC</span></div>}
+      {selected?.type === 'FARETRANSIT' && <div className="abm-merchant-preview"><span className="abm-ft-mark">FT</span><span>{company.name}</span></div>}
     </div>
   );
 }
@@ -251,7 +254,7 @@ export default function AdminBookingManagementPanel() {
     });
     setPaymentSplits((next.payment_splits || next.paymentSplits || []).map((split, index) => ({
       _key: split.id || `split-${Date.now()}-${index}`,
-      merchantName: split.merchant_name || split.merchantName || '',
+      merchantName: canonical(split.merchant_name || split.merchantName || ''),
       merchantType: normalizeMerchantType(split.merchant_type || split.merchantType, split.merchant_name || split.merchantName, split.merchant_code || split.merchantCode),
       merchantCode: text(split.merchant_code || split.merchantCode || inferAirlineCodeFromName(split.merchant_name || split.merchantName)).toUpperCase(),
       logoUrl: split.logo_url || split.logoUrl || '',
@@ -458,7 +461,7 @@ export default function AdminBookingManagementPanel() {
       const key = `AIRLINE:${code}`;
       options.set(key, { key, type: 'AIRLINE', code, name, logoUrl: getAirlineLogoUrl(code), stale: false });
     });
-    options.set('FARETRANSIT:', { key: 'FARETRANSIT:', type: 'FARETRANSIT', code: '', name: 'FareTransit LLC', logoUrl: '', stale: false });
+    options.set('FARETRANSIT:', { key: 'FARETRANSIT:', type: 'FARETRANSIT', code: '', name: company.name, logoUrl: '', stale: false });
     paymentSplits.forEach(split => {
       const name = text(split.merchantName).trim();
       if (!name) return;
@@ -490,7 +493,7 @@ export default function AdminBookingManagementPanel() {
     const splits = paymentSplits.map(split => {
       const merchant = resolvePaymentMerchant(split);
       return {
-        merchantName: text(merchant?.name || split.merchantName).trim(),
+        merchantName: canonical(text(merchant?.name || split.merchantName).trim()),
         merchantType: merchant?.type || normalizeMerchantType(split.merchantType, split.merchantName, split.merchantCode),
         merchantCode: text(merchant?.code || split.merchantCode || inferAirlineCodeFromName(split.merchantName)).trim().toUpperCase() || null,
         currency: pricingForm.currency || 'USD',
@@ -771,11 +774,12 @@ export default function AdminBookingManagementPanel() {
         </details>
       </div>
 
+      {booking.id&&<Distribution key={booking.id} booking={booking.id}/>}
       <details id="payment-splits-section" className="abm-section" open>
         <summary><strong>5. Payment & Splits</strong><span>Payment status, merchant amounts and optional per-split references</span></summary>
         <div className="abm-toolbar">
           <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits(current => [...current, { _key: `split-${Date.now()}`, merchantName: '', merchantType: '', merchantCode: '', amount: '0.00' }])}>+ Add Payment Split</button>
-          {!paymentSplits.length && num(pricingForm.customerTotal, 0) > 0 && <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits([{ _key: `split-${Date.now()}`, merchantName: 'FareTransit LLC', merchantType: 'FARETRANSIT', merchantCode: '', amount: num(pricingForm.customerTotal, 0).toFixed(2) }])}>Use Customer Total as One Split</button>}
+          {!paymentSplits.length && num(pricingForm.customerTotal, 0) > 0 && <button className="abm-button abm-button--secondary" type="button" onClick={() => setPaymentSplits([{ _key: `split-${Date.now()}`, merchantName: company.name, merchantType: 'FARETRANSIT', merchantCode: '', amount: num(pricingForm.customerTotal, 0).toFixed(2) }])}>Use Customer Total as One Split</button>}
         </div>
         <div className="abm-body">
           <div className="abm-grid abm-grid--2">
