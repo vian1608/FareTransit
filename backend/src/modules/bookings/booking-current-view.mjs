@@ -69,6 +69,7 @@ export function bookingCurrentView(record = {}) {
 
   return {
     ...record,
+    itinerary_type:itinerary.tripType,itineraryType:itinerary.tripType,
     travellers,
     passengers: travellers,
     passenger_name: primaryName || record.passenger_name,

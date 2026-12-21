@@ -1,3 +1,4 @@
+import {classify,inbound,resolvePair} from './journey-type.mjs';
 import { segmentDetails, journeyDetails, arrivalDayLabel, connectionDetails, stopCount, explicitDurationMinutes, arrivalDateForDisplay } from './flight-schedule-details.mjs';
 import { emailAirlineLogoCell, emailAirlineLogoUrl } from './email-airline-logo.mjs';
 import { passengerManifest, passengerLabel } from './passengerManifest.mjs';
@@ -266,24 +267,16 @@ function rememberPresentation(booking, itinerary) {
   }
 }
 
-function normalizeCanonicalItineraryType(value, rawSegments = []) {
-  const raw = String(value || '').trim().toUpperCase().replace(/[-\s]+/g, '_');
-  if (raw === 'MULTI_CITY' || raw === 'MULTICITY') return 'MULTI_CITY';
-  if (raw === 'ROUND_TRIP' || raw === 'ROUNDTRIP') return 'ROUND_TRIP';
-  if (raw === 'ONE_WAY' || raw === 'ONEWAY') return 'ONE_WAY';
-  const hasReturn = rawSegments.some(segment => ['return', 'inbound'].includes(String(segment?.journey_role || segment?.journey_direction || segment?.direction || segment?.leg || '').toLowerCase()));
-  return hasReturn ? 'ROUND_TRIP' : 'ONE_WAY';
-}
-
 export function buildCanonicalItinerary(bookingOrSegments) {
   const bookingContext = (!Array.isArray(bookingOrSegments) && bookingOrSegments && typeof bookingOrSegments === 'object') ? bookingOrSegments : {};
-  const rawSegments = extractRawSegments(bookingOrSegments).filter(s => {
+  let rawSegments = extractRawSegments(bookingOrSegments).filter(s => {
     if (!s || typeof s !== 'object') return false;
     return Boolean(s.origin_airport || s.origin_code || s.originCode || s.origin || s.departure?.airport || s.departure_airport || s.destination_airport || s.destination_code || s.destinationCode || s.destination || s.arrival?.airport || s.arrival_airport || s.flight_number || s.flightNumber || s.carrier_code || s.airline_name || s.airline);
   });
 
   const explicitType = bookingContext.itinerary_type || bookingContext.itineraryType || rawSegments.find(Boolean)?.trip_type || rawSegments.find(Boolean)?.itinerary_type;
-  const tripType = normalizeCanonicalItineraryType(explicitType, rawSegments);
+  rawSegments=resolvePair(rawSegments,explicitType);
+  const tripType = classify(explicitType, rawSegments);
   let journeys = [];
   let outbound = [];
   let returnSegments = [];
@@ -302,7 +295,7 @@ export function buildCanonicalItinerary(bookingOrSegments) {
     });
     outbound = journeys.flatMap(journey => journey.segments);
   } else if (tripType === 'ROUND_TRIP') {
-    const isReturn = segment => ['return', 'inbound'].includes(String(segment.journey_role || segment.journey_direction || segment.direction || segment.leg || '').toLowerCase());
+    const isReturn = inbound;
     const outboundRaw = rawSegments.filter(segment => !isReturn(segment));
     const returnRaw = rawSegments.filter(isReturn);
     outbound = outboundRaw.map((segment, index) => normalizeSegment(segment, index, outboundRaw.length, bookingContext, 1, 'OUTBOUND', tripType));

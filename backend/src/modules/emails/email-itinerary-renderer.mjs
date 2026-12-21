@@ -7,6 +7,7 @@ import { emailAirlineLogoCell } from '../../shared/utils/email-airline-logo.mjs'
 
 export function renderEmailItineraryHtml(itineraryInput) {
   const itinerary = itineraryInput || {};
+  if(itinerary.tripType==='MULTI_CITY'&&itinerary.journeys?.length)return itinerary.journeys.map((j,i)=>renderEmailItineraryHtml({outbound:j.segments}).replace(/Outbound Journey/i,'Trip '+(i+1))).join('\n');
   const outboundSegs = Array.isArray(itinerary.outbound) ? itinerary.outbound : [];
   const returnSegs = Array.isArray(itinerary.return) ? itinerary.return : [];
 
@@ -96,6 +97,7 @@ export function renderEmailItineraryHtml(itineraryInput) {
 
 export function renderEmailItineraryText(itineraryInput) {
   const itinerary = itineraryInput || {};
+  if(itinerary.tripType==='MULTI_CITY'&&itinerary.journeys?.length)return itinerary.journeys.map((j,i)=>renderEmailItineraryText({outbound:j.segments}).replace(/Outbound Journey/i,'Trip '+(i+1))).join('\n');
   const outboundSegs = Array.isArray(itinerary.outbound) ? itinerary.outbound : [];
   const returnSegs = Array.isArray(itinerary.return) ? itinerary.return : [];
 

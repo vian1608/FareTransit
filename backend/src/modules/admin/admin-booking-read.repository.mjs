@@ -1,3 +1,4 @@
+import {classify,resolvePair} from '../../shared/utils/journey-type.mjs';
 import {ordered} from '../itineraries/current.mjs';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingMapper from '../bookings/booking.mapper.mjs';
@@ -176,18 +177,20 @@ export const adminBookingReadRepository = {
     const { travellers, contacts, flights, payments, paymentMethod, paymentSplits } = relations;
     const canonical = bookingMapper.toCanonicalModel(booking, travellers, contacts, flights, payments, paymentMethod) || {};
     const counts = new Map();
-    const segments = flights.map(flight => {
+    let segments = flights.map(flight => {
       const key = ['return','inbound'].includes(String(flight.leg).toLowerCase()) ? 2 : 1;
       const pos = counts.get(key) || 0;
       counts.set(key,pos+1);
       return mapFlightToSegment(flight,pos);
     });
+    segments=resolvePair(segments,booking.itinerary_type);
     const outboundSegments = segments.filter(s => s.journey_direction === 'outbound');
     const returnSegments = segments.filter(s => s.journey_direction === 'return');
 
     return {
       ...booking,
       ...canonical,
+      itinerary_type:classify(booking.itinerary_type,segments),
       travellers,
       passengers: travellers,
       contacts,

@@ -1,3 +1,4 @@
+import {inbound,resolvePair} from '../../shared/utils/journey-type.mjs';
 import {merchantFields} from '../bookings/entity.mjs';
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
@@ -144,13 +145,13 @@ export function orderImportedSegments(segments){
 }
 export function mapBooking(b){
   const pp=rows(b.travellers||b.passengers);
-  const seg=rows(b.itinerary_segments?.length?b.itinerary_segments:b.flights,60);
+  const seg=resolvePair(rows(b.itinerary_segments?.length?b.itinerary_segments:b.flights,60),b.itinerary_type);
   const pm=b.payment_method||b.paymentMethod||{};
   const sourcePnr=b.airline_confirmation_number||b.airline_pnr||b.pnr;
   const grouped=Array.isArray(b.reservationGroups)&&b.reservationGroups.length>0;
   const context=grouped?reservationContext(b):null;
   const sourceById=new Map((context?.segments||[]).map(s=>[s.id,s.source]));
-  const mappedSegments=orderImportedSegments(seg.map(s=>({...(grouped?{id:s.id,source:sourceById.get(s.id)}:{}),direction:['return','inbound'].includes(String(s.journey_direction||s.leg||s.direction).toLowerCase())?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})));
+  const mappedSegments=orderImportedSegments(seg.map(s=>({...(grouped?{id:s.id,source:sourceById.get(s.id)}:{}),direction:inbound(s)?'inbound':'outbound',carrier:s.carrier_code||s.marketing_carrier_code||s.carrierCode,flight:s.flight_number||s.flightNumber,from:s.origin_airport||s.departure_airport||s.originCode,to:s.destination_airport||s.arrival_airport||s.destinationCode,...importedFlightClocks(s),cabin:s.cabin||s.cabin_class,operatingCarrier:s.operating_carrier_code})));
   const first=mappedSegments[0]||{};
   return normalizeTicket({
     ...(grouped?{reservationGroups:b.reservationGroups}:{}),

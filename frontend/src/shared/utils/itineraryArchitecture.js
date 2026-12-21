@@ -22,13 +22,13 @@ const rawDirection = segment => String(segment?.journey_role || segment?.journey
 
 export const inferLegacyItineraryType = (booking, segments = []) => {
   const explicit = booking?.itinerary_type || booking?.itineraryType || segments.find(Boolean)?.trip_type || segments.find(Boolean)?.tripType;
-  if (explicit) return normalizeItineraryType(explicit);
+  if (explicit && normalizeItineraryType(explicit)!==ITINERARY_TYPES.ONE_WAY) return normalizeItineraryType(explicit);
   const hasReturn = segments.some(segment => ['RETURN', 'INBOUND'].includes(rawDirection(segment)));
   return hasReturn ? ITINERARY_TYPES.ROUND_TRIP : ITINERARY_TYPES.ONE_WAY;
 };
 
 export const canonicalizeSegments = (segments = [], itineraryType) => {
-  const type = normalizeItineraryType(itineraryType);
+  const type = inferLegacyItineraryType({itineraryType},segments);
   const counters = new Map();
 
   return (segments || []).map((segment, index) => {
@@ -68,7 +68,7 @@ export const canonicalizeSegments = (segments = [], itineraryType) => {
 };
 
 export const groupSegmentsIntoJourneys = (segments = [], itineraryType) => {
-  const type = normalizeItineraryType(itineraryType);
+  const type = inferLegacyItineraryType({itineraryType},segments);
   const canonical = canonicalizeSegments(segments, type);
   const groups = new Map();
 

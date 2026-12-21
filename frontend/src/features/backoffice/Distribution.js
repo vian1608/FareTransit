@@ -52,7 +52,7 @@ function Charts({recipients,months,select}){
  <details><summary>Monthly trends · net payments and outstanding by entry month</summary>
  <div className="ft-scroll"><table><thead><tr><th>Month</th><th>Airlines</th><th>Company</th><th>Refunds</th><th>Supplier pending</th></tr></thead><tbody>{[...months].sort(([a],[b])=>b.localeCompare(a)).map(([m,v])=><tr key={m}><td>{m}</td>{['air','company','refunds','outstanding'].map((k,i)=><td key={k}>{format(v[k])}<b style={{background:colors[i],width:Math.max(0,Number(v[k]*100n/max))+'%'}}/></td>)}</tr>)}</tbody></table></div></details></>;
 }
-function Report({data,booking,reload}){
+function Report({data,booking,reload,summary,manage}){
  const b=booking?data.bookings.find(x=>x.id===booking):null;
  const [filter,set]=useState({currency:b?.currency||'USD'}),[editing,edit]=useState(null),[search,find]=useState('');
  const {rows,recipients,months,total:t,available,shortfall,books,balances}=summarize(data,filter);
@@ -63,31 +63,42 @@ function Report({data,booking,reload}){
  const review=balances.filter(x=>x.review);
  const documents=data.documents.filter(d=>(!filter.entity||d.entity===filter.entity)&&(!filter.booking||books.get(d.booking_id)?.confirmation_code.includes(filter.booking.toUpperCase()))&&d.currency===filter.currency&&(!filter.from||d.day>=filter.from)&&(!filter.to||d.day<=filter.to)&&[d.original,label(d.entity),d.reference].join(' ').toLowerCase().includes(search.toLowerCase()));
  const docTotal=state=>documents.filter(d=>d.entity===company.id&&d.state===state&&/^\d+(\.\d{1,2})?$/.test(d.amount)).reduce((v,d)=>v+cents(d.amount),0n);
- if(booking&&!b)return <p>Booking unavailable</p>;
+ const [selected,choose]=useState('');
+ if(manage&&selected)return <><button type="button" className="bo-button secondary" onClick={()=>{choose('');reload();}}>All transactions</button><Distribution key={selected} booking={selected}/></>;
+ const pending=rows.filter(x=>x.kind==='receipt'&&x.state==='pending').reduce((n,x)=>n+cents(x.amount),0n);
+  if(booking&&!b)return <p>Booking unavailable</p>;
  return <section className="ft-report ops-card">
- <h3>{b?'Transaction Breakdown & Allocation':'Financial Distribution & Supplier Payments'}</h3>
+ <h3>{b?'Booking finances · '+b.confirmation_code:summary?'Financial Summary':'Payments & Transactions'}</h3>
+ {manage&&<label>Manage booking <select value="" onChange={e=>choose(e.target.value)}><option value="">Choose reference</option>{data.bookings.filter(x=>!x.deleted_at).map(x=><option key={x.id} value={x.id}>{x.confirmation_code}</option>)}</select></label>}
  <p>Flight bookings · {filter.currency} · Includes historical records. All figures use recorded CRM activity.</p>
  {b&&<><StatusStack payment={b.financial_status} ticket={b.ticket_status||(['TICKETED','VOIDED','EXCHANGED','CANCELLED','PARTIALLY_TICKETED'].includes(b.status)?b.status:'PENDING')} travel={data.travel} review={b.review}/>
  <Cards values={{'Booking total':cents(b.total_amount),'Total collected':cents(b.collected),'Refunded':b.review?'Review':cents(b.refunded),'Net collected':b.review?'Review':cents(b.collected)-cents(b.refunded),'Outstanding before credits':b.review?'Review':cents(b.total_amount)-cents(b.collected),'Authorized receipts':cents(b.authorized)}}/>
  {!editing&&!b.deleted_at&&<button type="button" className="bo-button" onClick={()=>edit(blank(b))}>+ Add transaction</button>}
  {editing&&<Entry booking={b} initial={editing} cancel={()=>edit(null)} onDone={()=>{edit(null);reload();}}/>}</>}
  {review.length>0&&<p role="alert">Reconcile {review.map(x=>x.confirmation_code).join(', ')}. Status or currency conflicts with recorded amounts. Refund totals include recorded amounts only. Unallocated cash excludes these bookings.</p>}
- <div className="ft-fields">{['from','to'].map(k=><label key={k}>{k}<input type="date" value={filter[k]||''} onChange={e=>change(k,e.target.value)}/></label>)}
+{!b&& <div className="ft-fields">{['from','to'].map(k=><label key={k}>{k}<input type="date" value={filter[k]||''} onChange={e=>change(k,e.target.value)}/></label>)}
  {!b&&<><label>Booking<input value={filter.booking||''} onChange={e=>change('booking',e.target.value)}/></label>{option('currency','Currency',[...new Set([...data.bookings,...data.documents].map(x=>x.currency).filter(Boolean))])}</>}
  {option('entity','Airline or recipient',data.directory.map(x=>x.id))}{option('kind','Type',kinds)}{option('state','Status',statuses)}
- <button type="button" onClick={()=>set({currency:filter.currency})}>Reset filters</button></div>
- <Cards values={{'Customer receipts':t.received,'Airlines paid, net':t.air,[company.name+' net']:t.company,'Customer refunds':t.refunds,'Supplier pending':t.outstanding,'Unallocated • all dates¹':available,'Funding gap • all dates¹':shortfall}}/>
+ <button type="button" onClick={()=>set({currency:filter.currency})}>Reset filters</button></div>}
+{summary&&<>
+ <Cards values={{'Pending receipts':pending,'Gross distributions':t.paid,'Reversed / adjusted':t.reversed}}/>
+ {['Received','Distributed','Pending receipts','Supplier pending','Company net'].map((k,i)=>{
+ const values=[t.received,t.paid,pending,t.outstanding,t.company];
+ return <div key={k}>{k} · {format(values[i])} <meter min="0" max={Number(values.reduce((a,v)=>a>v?a:v,1n))} value={Math.max(0,Number(values[i]))}/></div>;
+ })}
+  <Cards values={{'Customer receipts':t.received,'Airlines paid, net':t.air,[company.name+' net']:t.company,'Customer refunds':t.refunds,'Supplier pending':t.outstanding,'Unallocated • all dates¹':available,'Funding gap • all dates¹':shortfall}}/>
  <small>¹ Current balance for selected bookings and currency across all recipients and stages. Legacy dates use record date when settlement date is unavailable.</small>
  <h4>{company.name}</h4>
  <Cards values={{'Allocated, net':ft.paid+ft.pending-ft.reversed,'Retained':ft.paid-ft.reversed,'Pending':ft.pending,'Reversed or adjusted':ft.reversed}}/>
  <Charts recipients={recipients} months={months} select={select}/>
- <div className="ft-scroll"><table><thead><tr><th>Recipient</th><th>Paid</th><th>Pending</th><th>Reversed</th><th>Net</th></tr></thead><tbody>{[...recipients].map(([id,v])=><tr key={id}><td><button type="button" onClick={()=>select(id)}>{label(id)}</button></td><td>{format(v.paid)}</td><td>{format(v.pending)}</td><td>{format(v.reversed)}</td><td>{format(v.paid-v.reversed)}</td></tr>)}</tbody></table></div>
- <details open={!!filter.entity||!!b}><summary>Transactions · {rows.length}</summary><div className="ft-scroll"><table><thead><tr>{['Date','Booking','Recipient','Type','Amount','Status','Method','Reference','Notes','Manage'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
- {rows.map(x=>{const book=books.get(x.booking_id);return <tr key={[x.origin,x.kind,x.id].join(':')}><td>{x.day}</td><td>{book&&<a href={'/admin/bookings/flights/'+encodeURIComponent(book.confirmation_code)}>{book.confirmation_code}</a>}</td><td>{label(x.entity)}</td><td>{x.kind}</td><td>{x.amount} {x.currency}</td><td>{x.state}</td><td>{x.method}</td><td>{x.reference}</td><td>{x.notes}</td><td>{b&&!b.deleted_at&&x.origin==='ledger'&&!editing&&(['draft','pending','authorized'].includes(x.state)?<button type="button" onClick={()=>edit({...x,request_id:crypto.randomUUID()})}>Manage</button>:x.kind==='allocation'&&x.state==='settled'?<button type="button" onClick={()=>edit({...blank(b),related:x.id,kind:'reversal',entity:x.entity})}>Reverse / adjust</button>:null)}</td></tr>;})}</tbody></table></div></details>
- <details><summary>Split plans and ticket declarations · reconciliation</summary>
+ <div className="ft-scroll"><table><thead><tr><th>Recipient</th><th>Paid</th><th>Pending</th><th>Reversed</th><th>Net</th></tr></thead><tbody>{[...recipients].map(([id,v])=><tr key={id}><td><button type="button" onClick={()=>select(id)}>{label(id)}</button></td><td>{format(v.paid)}</td><td>{format(v.pending)}</td><td>{format(v.reversed)}</td><td>{format(v.paid-v.reversed)}</td></tr>)}</tbody></table></div></>}
+{(!summary||filter.entity)&& <details open={!!filter.entity||manage}><summary>Transactions · {rows.length}</summary><div className="ft-scroll"><table><thead><tr>{['Date','Booking','Recipient','Type','Amount','Status','Method','Reference','Notes','Manage'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+ {rows.map(x=>{const book=books.get(x.booking_id);return <tr key={[x.origin,x.kind,x.id].join(':')}><td>{x.day}</td><td>{book&&<a href={'/admin/bookings/flights/'+encodeURIComponent(book.confirmation_code)}>{book.confirmation_code}</a>}</td><td>{label(x.entity)}</td><td>{x.kind}</td><td>{x.amount} {x.currency}</td><td>{x.state}</td><td>{x.method}</td><td>{x.reference}</td><td>{x.notes}</td><td>{b&&!b.deleted_at&&x.origin==='ledger'&&!editing&&(['draft','pending','authorized'].includes(x.state)?<button type="button" onClick={()=>edit({...x,request_id:crypto.randomUUID()})}>Manage</button>:x.kind==='allocation'&&x.state==='settled'?<button type="button" onClick={()=>edit({...blank(b),related:x.id,kind:'reversal',entity:x.entity})}>Reverse / adjust</button>:null)}</td></tr>;})}</tbody></table></div></details>}
+{!b&&<p>Only posted settlements count as paid. Verify overlapping split plans and ticket declarations before recording allocations in Payments &amp; Transactions.</p>}
+ <details open={summary}><summary>Split plans and ticket declarations · reconciliation</summary>
  <p>These documents can overlap. Verify against receipts before posting. Unlinked tickets need manual review.</p>
  <input placeholder="Search original or canonical name" value={search} onChange={e=>find(e.target.value)}/>
- <h4>{company.name} · overlapping source documents</h4><Cards values={{'Planned splits':docTotal('plan'),'Declared charged':docTotal('declared charged'),'Declared pending':docTotal('declared pending')}}/>
+<div className="ft-scroll"><table><thead><tr><th>Recipient</th><th>Split plan</th><th>Ticket marked charged</th></tr></thead><tbody>{[...new Set(documents.map(d=>d.entity))].map(id=><tr key={id||'unknown'}><td>{label(id)}</td>{['plan','declared charged'].map(state=><td key={state}>{format(documents.filter(d=>d.entity===id&&d.state===state&&/^\d+(\.\d{1,2})?$/.test(d.amount)).reduce((n,d)=>n+cents(d.amount),0n))}</td>)}</tr>)}</tbody></table></div> <h4>{company.name} · overlapping source documents</h4><Cards values={{'Planned splits':docTotal('plan'),'Declared charged':docTotal('declared charged'),'Declared pending':docTotal('declared pending')}}/>
  <small>Document totals use date, booking, recipient, currency and search filters. They do not affect cash totals.</small>
  <div className="ft-scroll"><table><thead><tr><th>Booking</th><th>Recipient</th><th>Original</th><th>Amount</th><th>Source</th><th>Reference</th></tr></thead><tbody>
  {documents.map(d=><tr key={d.id}><td>{books.get(d.booking_id)?.confirmation_code||'Unlinked'}</td><td>{label(d.entity)}</td><td>{d.original}</td><td>{d.amount} {d.currency}</td><td>{d.state}</td><td>{d.reference}</td></tr>)}</tbody></table></div></details>
@@ -95,7 +106,7 @@ function Report({data,booking,reload}){
  <button type="button" onClick={reload}>Refresh report</button>
  </section>;
 }
-export default function Distribution({booking,onSummary}){
+export default function Distribution({booking,onSummary,summary,manage}){
  const auth=useBackOfficeAuth();
  const allowed=auth?.hasPermission?.('*');
  const [result,set]=useState(null),[version,refresh]=useState(0);
@@ -112,5 +123,5 @@ export default function Distribution({booking,onSummary}){
  if(!allowed)return null;
  if(!result||result.booking!==booking)return <p>Loading distribution…</p>;
  if(result.error)return <p role="alert">{result.error} <button type="button" onClick={()=>refresh(version+1)}>Retry</button></p>;
- return <Report data={result.data} booking={booking} reload={()=>refresh(version+1)}/>;
+ return <Report summary={summary} manage={manage} data={result.data} booking={booking} reload={()=>refresh(version+1)}/>;
 }
