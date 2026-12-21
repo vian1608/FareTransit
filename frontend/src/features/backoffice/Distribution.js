@@ -18,7 +18,7 @@ function Cards({values}){return <div className="ft-cards">{Object.entries(values
 function Entry({booking,initial,onDone,cancel}){
  const [p,set]=useState(()=>initial||blank(booking)),[error,fail]=useState(''),[busy,lock]=useState(false);
  const fixed=initial?.id&&initial.state!=='draft';
- const field=k=>({value:p[k]??'',onChange:e=>set({...p,[k]:e.target.value})});
+ const field=k=>({value:p[k]??'',onChange:e=>{const value=e.target.value;set(prev=>({...prev,[k]:value}));}});
  const submit=async e=>{
   e.preventDefault();if(busy)return;lock(true);
   try{await boPost('/distribution',p);onDone();}catch(ex){fail(ex.message);lock(false);}

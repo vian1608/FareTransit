@@ -71,7 +71,9 @@ begin
  select * into b from ft_balances where id=bid;
  select * into old from ft_postings where request_id=req;
  if found then
-  if old.booking_id=bid and old.actor=who and old.id=target and old.reference=trim(p->>'reference') and old.amount=(p->>'amount')::numeric and old.state=p->>'state' and old.kind=p->>'kind' and old.entity=p->>'entity' then return target; end if;
+  if old.booking_id=bid and old.actor=who and old.id=target and old.reference=trim(p->>'reference') and old.amount=(p->>'amount')::numeric and old.state=p->>'state' and old.kind=p->>'kind' and old.entity=p->>'entity'
+    and old.currency=p->>'currency' and old.day=(p->>'day')::date and old.method=trim(p->>'method')
+    and old.notes=coalesce(p->>'notes','') and old.related is not distinct from nullif(p->>'related','')::uuid then return target; end if;
   raise exception 'Request conflict';
  end if;
  select * into old from ft_latest where id=target;
@@ -95,7 +97,8 @@ begin
  if v.state in ('removed','cancelled','failed','draft') then return target; end if;
  if b.review and not (b.legacy='REFUNDED' and b.refunded=0 and not b.mismatch and v.kind='refund') then raise exception 'Reconcile legacy payment first'; end if;
  select * into b from ft_balances where id=bid;
- if b.collected>b.total_amount or b.refunded>b.collected or (v.kind='allocation' and b.allocated>b.collected-b.refunded) then raise exception 'Amount exceeds available balance'; end if;
+ if b.total_amount is null or b.collected>b.total_amount or b.refunded>b.collected or (v.kind='allocation' and b.allocated>b.collected-b.refunded) then raise exception 'Amount exceeds available balance'; end if;
+ if v.kind='refund' and (select sum(amount) from ft_latest where booking_id=bid and kind='refund' and state in ('pending','authorized'))+b.refunded>b.collected then raise exception 'Refund exceeds balance'; end if;
  if v.kind='refund' and exists(select 1 from refund_requests where booking_id=bid and status not in ('REJECTED','CANCELLED')) then raise exception 'Use existing refund workflow'; end if;
  return target;
 end $$;
@@ -103,15 +106,15 @@ end $$;
 create function public.ft_guard_refund() returns trigger language plpgsql set search_path=public,pg_temp as $$
 declare b ft_balances;
 begin
- if old.status='PROCESSED' and old.booking_id is not null then raise exception 'Processed refund is final'; end if;
+ if tg_op='UPDATE' and old.status='PROCESSED' and old.booking_id is not null then raise exception 'Processed refund is final'; end if;
  if new.status='PROCESSED' and new.booking_id is not null then
  perform 1 from bookings where id=new.booking_id for update;
  select * into b from ft_balances where id=new.booking_id;
- if new.currency<>b.currency or new.amount<=0 or b.refunded+new.amount>b.collected or exists(select 1 from ft_events where booking_id=b.id and kind='refund' and origin<>'request' and state in ('settled','pending','authorized')) then raise exception 'Reconcile existing refunds first'; end if;
+ if new.currency is distinct from b.currency or new.processed_at is null or new.amount<=0 or b.refunded+new.amount>b.collected or exists(select 1 from ft_events where booking_id=b.id and kind='refund' and origin<>'request' and state in ('settled','pending','authorized')) then raise exception 'Reconcile existing refunds first'; end if;
  end if;
  return new;
 end $$;
-create trigger ft_guard_refund before update on public.refund_requests for each row execute function public.ft_guard_refund();
+create trigger ft_guard_refund before insert or update on public.refund_requests for each row execute function public.ft_guard_refund();
 revoke all on ft_entities,ft_postings,ft_latest,ft_events,ft_balances,ft_documents from public,anon,authenticated,service_role;
 grant select on ft_entities,ft_postings,ft_latest,ft_events,ft_balances,ft_documents to service_role;
 revoke execute on function ft_record(jsonb,text),ft_guard_refund(),ft_entity(text,text) from public,anon,authenticated;
@@ -120,13 +123,14 @@ grant execute on function ft_record(jsonb,text),ft_entity(text,text) to service_
 create function public.ft_block_overlap() returns trigger language plpgsql set search_path=public,pg_temp as $$
 begin
  perform 1 from bookings where id=new.booking_id for update;
- if exists(select 1 from ft_latest where booking_id=new.booking_id and kind in ('receipt','refund') and state in ('pending','authorized','settled'))
+ if exists(select 1 from ft_latest where booking_id=new.booking_id and state in ('pending','authorized','settled'))
  and (tg_op='INSERT' or (old.payment_status,old.payment_amount,old.amount,old.refund_amount) is distinct from (new.payment_status,new.payment_amount,new.amount,new.refund_amount))
  then raise exception 'Use the transaction ledger for this booking'; end if;
+ if tg_op='UPDATE' and old.payment_status in ('PAID','REFUNDED') and (old.payment_amount,old.amount,old.currency) is distinct from (new.payment_amount,new.amount,new.currency) then raise exception 'Use adjustments instead of overwriting collected payments'; end if;
  if new.refund_amount>0 and exists(select 1 from refund_requests where booking_id=new.booking_id and status='PROCESSED') then raise exception 'Reconcile processed refunds'; end if;
  return new;
 end $$;
-create trigger ft_block_overlap before insert or update of payment_status,payment_amount,amount,refund_amount on public.payments for each row execute function public.ft_block_overlap();
+create trigger ft_block_overlap before insert or update of payment_status,payment_amount,amount,currency,refund_amount on public.payments for each row execute function public.ft_block_overlap();
 revoke execute on function ft_block_overlap() from public,anon,authenticated;
 create function public.ft_distribution(bid uuid) returns jsonb language sql stable security invoker set search_path=public,pg_temp as $$
  select jsonb_build_object(
