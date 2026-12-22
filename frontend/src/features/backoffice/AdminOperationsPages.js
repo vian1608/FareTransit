@@ -1,4 +1,4 @@
-import {StatusStack} from './Distribution';
+import {bookingStatuses,primaryStatus} from './primaryStatus.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { boGet } from './backofficeApi';
@@ -29,13 +29,18 @@ function normalizeBooking(record, type) {
   const createdAt = first(record.created_at, record.createdAt, record.updated_at, record.updatedAt);
   const travelDate = first(record.departure_date, record.check_in, record.check_in_date, record.pickup_at, record.travel_date, record.start_date);
   const id = first(record.id, reference);
-  return { raw: record, type, id, reference: String(reference || id || '—'), customer, email, total, currency: record.currency || 'USD', status, payment, authorization, createdAt, travelDate };
+  return { raw: record, type, id, reference: String(reference || id || '—'), customer, email, total, currency: record.currency || 'USD', status, primary:primaryStatus(status,record.ticket_status||record.ticketStatus,payment), payment, authorization, createdAt, travelDate };
 }
 
 function bookingHref(booking) {
   if (booking.type === 'flight') return `/admin/bookings/flights/${encodeURIComponent(booking.reference)}`;
   if (booking.type === 'hotel') return `/admin/bookings/hotels/${encodeURIComponent(booking.id)}`;
   return `/admin/bookings/cars/${encodeURIComponent(booking.id)}`;
+}
+
+function BookingBadge({row}){
+ const detail=[row.status,row.payment,row.raw.travel_status].filter(Boolean).join(' · ');
+ return <span title={detail}><StatusBadge value={row.primary}/></span>;
 }
 
 function StatusBadge({ value }) {
@@ -97,7 +102,7 @@ export function AdminHomePage() {
   useEffect(() => { boGet('/dashboard/summary').then(setSummary).catch(error => setSummaryError(error.message)); }, []);
 
   const sorted = useMemo(() => [...bookings.rows].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [bookings.rows]);
-  const needsAttention = useMemo(() => sorted.filter(row => !['DONE','COMPLETED','TICKETED','BOOKED','CONFIRMED','CANCELLED','CANCELED'].includes(row.status)).slice(0, 6), [sorted]);
+  const needsAttention = useMemo(() => sorted.filter(row => row.primary==='PENDING' && !['DONE','COMPLETED','TICKETED','BOOKED','CONFIRMED','CANCELLED','CANCELED'].includes(row.status)).slice(0, 6), [sorted]);
   const pendingAuth = bookings.rows.filter(row => row.authorization.includes('PENDING') || row.status.includes('AUTH')).length;
   const recordedRevenue = Number(first(summary?.finance?.revenue, summary?.finance?.grossSales, summary?.finance?.sales, 0));
   const fallbackRevenue = bookings.rows.filter(row => row.payment === 'PAID').reduce((sum, row) => sum + row.total, 0);
@@ -115,12 +120,12 @@ export function AdminHomePage() {
 
     <section className="ops-card">
       <div className="ops-card-heading"><div><span className="ops-eyebrow">Priority queue</span><h2>Needs attention</h2></div><Link to="/admin/bookings">View all bookings</Link></div>
-      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading booking activity…</div> : needsAttention.length ? <div className="ops-list">{needsAttention.map(row => <Link className="ops-attention-row" key={`${row.type}-${row.id}`} to={bookingHref(row)}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.customer} · {row.type.charAt(0).toUpperCase() + row.type.slice(1)}</span></div><StatusBadge value={row.status} /><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">Nothing urgent right now.</div>}
+      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading booking activity…</div> : needsAttention.length ? <div className="ops-list">{needsAttention.map(row => <Link className="ops-attention-row" key={`${row.type}-${row.id}`} to={bookingHref(row)}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.customer} · {row.type.charAt(0).toUpperCase() + row.type.slice(1)}</span></div><BookingBadge row={row}/><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">Nothing urgent right now.</div>}
     </section>
 
     <section className="ops-card">
       <div className="ops-card-heading"><div><span className="ops-eyebrow">Latest activity</span><h2>Recent bookings</h2></div></div>
-      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading…</div> : <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th scope="col" className="ops-booking-serial" aria-label="Serial number">No.</th><th>Reference</th><th>Customer</th><th>Service</th><th scope="col"><span className="ops-amount-heading">Total<AmountVisibilityToggle hidden={amountsHidden} onToggle={toggleAmounts} label="booking amounts and revenue"/></span></th><th>Status</th><th>Date</th></tr></thead><tbody>{sorted.slice(0, 8).map((row, index) => <tr key={`${row.type}-${row.id}`}><td className="ops-booking-serial">{index + 1}</td><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td><PrivateAmount hidden={amountsHidden}>{money(row.total, row.currency)}</PrivateAmount></td><td><StatusBadge value={row.status} /></td><td>{date(row.createdAt)}</td></tr>)}</tbody></table>{!sorted.length && <div className="ops-empty">No bookings yet.</div>}</div>}
+      {bookings.loading ? <div className="ops-empty signature-loading" role="status">Loading…</div> : <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th scope="col" className="ops-booking-serial" aria-label="Serial number">No.</th><th>Reference</th><th>Customer</th><th>Service</th><th scope="col"><span className="ops-amount-heading">Total<AmountVisibilityToggle hidden={amountsHidden} onToggle={toggleAmounts} label="booking amounts and revenue"/></span></th><th>Status</th><th>Date</th></tr></thead><tbody>{sorted.slice(0, 8).map((row, index) => <tr key={`${row.type}-${row.id}`}><td className="ops-booking-serial">{index + 1}</td><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td><PrivateAmount hidden={amountsHidden}>{money(row.total, row.currency)}</PrivateAmount></td><td><BookingBadge row={row}/></td><td>{date(row.createdAt)}</td></tr>)}</tbody></table>{!sorted.length && <div className="ops-empty">No bookings yet.</div>}</div>}
     </section>
   </>;
 }
@@ -177,18 +182,18 @@ export function UnifiedBookingsPage() {
   const [params, setParams] = useSearchParams();
   const type = params.get('type') || 'all';
   const query = params.get('q') || '';
-  const status = params.get('status') || '';
+  const status = bookingStatuses.includes(params.get('status')) ? params.get('status') : '';
   const travel = params.get('travel') || '';
   const setFilter = (key, value) => { const next = new URLSearchParams(params); if (!value || value === 'all') next.delete(key); else next.set(key, value); setParams(next); };
-  const statuses = useMemo(() => [...new Set(data.rows.map(row => row.status).filter(Boolean))].sort(), [data.rows]);
+  const statuses = bookingStatuses;
   const rows = useMemo(() => data.rows.filter(row => {
     if (type !== 'all' && row.type !== type) return false;
-    if (status && row.status !== status) return false;
+    if (status && row.primary !== status) return false;
     const n=bookingCountdown(row);
     if(travel==='upcoming'&&(n===null||n<0))return false;
     if(travel==='soon'&&(n===null||n<0||n>7))return false;
     if(travel==='today'&&n!==0)return false;
-    const haystack = `${row.reference} ${row.customer} ${row.email} ${row.type}`.toLowerCase();
+    const haystack = `${row.reference} ${row.customer} ${row.email} ${row.type} ${row.primary}`.toLowerCase();
     return !query || haystack.includes(query.toLowerCase());
   }).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [data.rows, type, status, query, travel]);
 
@@ -197,7 +202,7 @@ export function UnifiedBookingsPage() {
     <ErrorCard message={trashError} />
     <div className="ops-tabs" role="tablist" aria-label="Booking type">{['all','flight','hotel','car'].map(item => <button key={item} className={type === item ? 'active' : ''} onClick={() => setFilter('type', item)}>{item === 'all' ? 'All' : `${item.charAt(0).toUpperCase()}${item.slice(1)}s`}</button>)}</div>
     <div className="ops-filterbar"><label className="ops-search"><span>⌕</span><input value={query} onChange={e => setFilter('q', e.target.value)} placeholder="Search reference, customer or email" /></label><select value={status} onChange={e => setFilter('status', e.target.value)}><option value="">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select><select aria-label="Travel window" value={travel} onChange={e=>setFilter('travel',e.target.value)}><option value="">All travel dates</option><option value="upcoming">Upcoming travel</option><option value="soon">Within 7 days</option><option value="today">Travel today</option></select>{(query || status || travel) && <button className="ops-clear" onClick={() => { const next = new URLSearchParams(); if (type !== 'all') next.set('type', type); setParams(next); }}>Clear filters</button>}</div>
-    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th scope="col" className="ops-booking-serial" aria-label="Serial number">No.</th><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th scope="col"><span className="ops-amount-heading">Total<AmountVisibilityToggle hidden={amountsHidden} onToggle={toggleAmounts} label="booking amounts and revenue"/></span></th><th>Status</th><th></th></tr></thead><tbody>{rows.map((row, index) => {const key=row.type+'-'+row.id,open=expanded===key,panelId='booking-detail-'+key;return <React.Fragment key={key}><tr className={'tr-booking-summary'+(open?' is-open':'')}><td className="ops-booking-serial">{index + 1}</td><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}{Number.isInteger(bookingCountdown(row))&&<small>{bookingCountdownLabel(bookingCountdown(row))}</small>}</td><td><PrivateAmount hidden={amountsHidden}>{money(row.total, row.currency)}</PrivateAmount></td><td>{row.type==='flight'?<><StatusStack payment={row.payment} ticket={row.raw.ticket_status|| (row.status==='TICKETED'?'TICKETED':'PENDING')} travel={row.raw.travel_status} review={row.raw.finance_review}/>{row.status!==row.raw.ticket_status&&<StatusBadge value={row.status}/>}</>:<StatusBadge value={row.status}/>}</td><td><div className="tr-booking-actions"><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /><button type="button" className="tr-booking-toggle" aria-expanded={open} aria-controls={open?panelId:undefined} aria-label={(open?'Collapse':'Expand')+' booking '+row.reference} onClick={()=>setExpanded(open?null:key)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></td></tr><BookingDisclosure row={row} open={open} canReminders={canReminders} panelId={panelId}/></React.Fragment>;})}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
+    {data.loading ? <LoadingCard text="Loading bookings…" /> : <>{data.errors.length > 0 && <ErrorCard message={`${data.errors.length} service source(s) could not be loaded. Available bookings are still shown.`} />}<div className="ops-card ops-card--table"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th scope="col" className="ops-booking-serial" aria-label="Serial number">No.</th><th>Reference</th><th>Customer</th><th>Type</th><th>Travel date</th><th scope="col"><span className="ops-amount-heading">Total<AmountVisibilityToggle hidden={amountsHidden} onToggle={toggleAmounts} label="booking amounts and revenue"/></span></th><th>Status</th><th></th></tr></thead><tbody>{rows.map((row, index) => {const key=row.type+'-'+row.id,open=expanded===key,panelId='booking-detail-'+key;return <React.Fragment key={key}><tr className={'tr-booking-summary'+(open?' is-open':'')}><td className="ops-booking-serial">{index + 1}</td><td><Link to={bookingHref(row)}>{row.reference}</Link></td><td><strong>{row.customer}</strong>{row.email && <small>{row.email}</small>}</td><td className="ops-capitalize">{row.type}</td><td>{date(row.travelDate)}{Number.isInteger(bookingCountdown(row))&&<small>{bookingCountdownLabel(bookingCountdown(row))}</small>}</td><td><PrivateAmount hidden={amountsHidden}>{money(row.total, row.currency)}</PrivateAmount></td><td><BookingBadge row={row}/></td><td><div className="tr-booking-actions"><BookingActions row={row} href={bookingHref(row)} canTrash={canTrash} onChanged={data.reload} onError={setTrashError} /><button type="button" className="tr-booking-toggle" aria-expanded={open} aria-controls={open?panelId:undefined} aria-label={(open?'Collapse':'Expand')+' booking '+row.reference} onClick={()=>setExpanded(open?null:key)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></td></tr><BookingDisclosure row={row} open={open} canReminders={canReminders} panelId={panelId}/></React.Fragment>;})}</tbody></table>{!rows.length && <div className="ops-empty">No bookings match these filters.</div>}</div></div></>}
   </>;
 }
 
@@ -227,7 +232,7 @@ export function CustomerDetailPage() {
   if (loading) return <LoadingCard text="Loading customer…" />;
   if (!customer) return <><PageTitle title="Customer" actions={<Link className="bo-button secondary" to="/admin/customers">← Customers</Link>} /><ErrorCard message={error || 'Customer not found.'} /></>;
   const name = [customer.first_name,customer.last_name].filter(Boolean).join(' ') || customer.customer_name || 'Customer';
-  return <><PageTitle eyebrow="Customer" title={name} subtitle={customer.email || customer.phone || 'FareTransit customer'} actions={<Link className="bo-button secondary" to="/admin/customers">← Customers</Link>} /><div className="ops-detail-grid"><div className="ops-card"><span className="ops-eyebrow">Contact</span><h2>{name}</h2><p>{customer.email || 'No email'}<br/>{customer.phone || 'No phone'}</p></div><div className="ops-card"><span className="ops-eyebrow">Latest travel</span><h2>{customer.destination || 'No destination saved'}</h2><p>{customer.status || 'Customer'}{customer.estimated_value ? ` · ${money(customer.estimated_value)}` : ''}</p></div><div className="ops-card"><span className="ops-eyebrow">Bookings found</span><h2>{bookings.loading ? '—' : related.length}</h2><p>Matched by saved customer contact details</p></div></div><section className="ops-card"><div className="ops-card-heading"><h2>Booking history</h2></div>{bookings.loading ? <div className="ops-empty">Loading bookings…</div> : related.length ? <div className="ops-list">{related.map(row => <Link className="ops-attention-row" to={bookingHref(row)} key={`${row.type}-${row.id}`}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.type} · {money(row.total,row.currency)}</span></div><StatusBadge value={row.status}/><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">No bookings matched this customer yet.</div>}</section></>;
+  return <><PageTitle eyebrow="Customer" title={name} subtitle={customer.email || customer.phone || 'FareTransit customer'} actions={<Link className="bo-button secondary" to="/admin/customers">← Customers</Link>} /><div className="ops-detail-grid"><div className="ops-card"><span className="ops-eyebrow">Contact</span><h2>{name}</h2><p>{customer.email || 'No email'}<br/>{customer.phone || 'No phone'}</p></div><div className="ops-card"><span className="ops-eyebrow">Latest travel</span><h2>{customer.destination || 'No destination saved'}</h2><p>{customer.status || 'Customer'}{customer.estimated_value ? ` · ${money(customer.estimated_value)}` : ''}</p></div><div className="ops-card"><span className="ops-eyebrow">Bookings found</span><h2>{bookings.loading ? '—' : related.length}</h2><p>Matched by saved customer contact details</p></div></div><section className="ops-card"><div className="ops-card-heading"><h2>Booking history</h2></div>{bookings.loading ? <div className="ops-empty">Loading bookings…</div> : related.length ? <div className="ops-list">{related.map(row => <Link className="ops-attention-row" to={bookingHref(row)} key={`${row.type}-${row.id}`}><div className="ops-service-icon">{row.type.charAt(0).toUpperCase()}</div><div className="ops-row-main"><strong>{row.reference}</strong><span>{row.type} · {money(row.total,row.currency)}</span></div><BookingBadge row={row}/><span className="ops-open">Open →</span></Link>)}</div> : <div className="ops-empty">No bookings matched this customer yet.</div>}</section></>;
 }
 
 export function PaymentsNav({ children, active = 'transactions' }) {
