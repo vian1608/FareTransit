@@ -1,3 +1,4 @@
+import {primaryStatus} from './primaryStatus.mjs';
 import {positions} from './distribution.mjs';
 import React,{useEffect,useState} from 'react';
 import {boGet,boPost} from './backofficeApi';
@@ -73,7 +74,7 @@ function Report({data,booking,reload,summary,manage,reconcile}){
  <h3>{b?'Booking finances · '+b.confirmation_code:summary?'Financial Summary':reconcile?'Reconciliation':manage?'Payment management':'Transactions'}</h3>
  {manage&&<label>Manage booking <select value="" onChange={e=>choose(e.target.value)}><option value="">Choose reference</option>{data.bookings.filter(x=>!x.deleted_at).map(x=><option key={x.id} value={x.id}>{x.confirmation_code}</option>)}</select></label>}
  <p>Flight bookings · {filter.currency} · Current inventory. All figures use recorded CRM activity.</p>
- {b&&<><StatusStack payment={b.financial_status} ticket={b.ticket_status||(['TICKETED','VOIDED','EXCHANGED','CANCELLED','PARTIALLY_TICKETED'].includes(b.status)?b.status:'PENDING')} travel={data.travel} review={b.review}/>
+ {b&&<><strong>Booking · {primaryStatus(b.status,b.ticket_status,b.financial_status)}</strong><StatusStack payment={b.financial_status} ticket={b.ticket_status||(['TICKETED','VOIDED','EXCHANGED','CANCELLED','PARTIALLY_TICKETED'].includes(b.status)?b.status:'PENDING')} travel={data.travel} review={b.review}/>
  <Cards values={{'Booking total':cents(b.total_amount),'Total collected':cents(b.collected),'Refunded':b.review?'Review':cents(b.refunded),'Net collected':b.review?'Review':cents(b.collected)-cents(b.refunded),'Outstanding':b.review?'Review':live[0]?.outstanding??0n,'Authorized receipts':cents(b.authorized)}}/>
  {!editing&&!b.deleted_at&&<button type="button" className="bo-button" onClick={()=>edit(blank(b))}>+ Add transaction</button>}
  {editing&&<Entry booking={b} initial={editing} cancel={()=>edit(null)} onDone={()=>{edit(null);reload();}}/>}</>}
@@ -91,7 +92,7 @@ function Report({data,booking,reload,summary,manage,reconcile}){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }}>Export filtered transactions</button>
  <details><summary>Booking performance · current balances across all dates</summary>
- {['status','financial_status'].map(k=><div key={k}>{Object.entries(live.reduce((a,b)=>{a[b[k]]=(a[b[k]]||0)+1;return a;},{})).map(([name,n])=><p key={name}>{name} <meter max={live.length} value={n}/> {n}</p>)}</div>)}
+ {['status','financial_status'].map(k=><div key={k}>{Object.entries(live.reduce((a,b)=>{const key=k==='status'?primaryStatus(b.status,b.ticket_status,b.financial_status):b[k];a[key]=(a[key]||0)+1;return a;},{})).map(([name,n])=><p key={name}>{name} <meter max={live.length} value={n}/> {n}</p>)}</div>)}
  <div className="ft-scroll"><table><thead><tr><th>Booking</th><th>Value</th><th>Net collected</th><th>Outstanding</th></tr></thead><tbody>{live.map(x=><tr key={x.id}><td><button type="button" onClick={()=>change('booking',x.confirmation_code)}>{x.confirmation_code}</button></td><td>{format(x.due)}</td><td>{format(x.net)}</td><td>{format(x.outstanding)}</td></tr>)}</tbody></table></div></details>
  <Cards values={{'Pending receipts':pending,'Gross distributions':t.paid,'Reversed / adjusted':t.reversed}}/>
  {['Received','Distributed','Pending receipts','Supplier pending','Company net'].map((k,i)=>{

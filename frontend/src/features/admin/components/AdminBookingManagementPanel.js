@@ -1,3 +1,4 @@
+import {primaryStatus} from '../../backoffice/primaryStatus.mjs';
 
 import {company,isCompany,canonical} from '../../backoffice/distribution.mjs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -693,7 +694,7 @@ export default function AdminBookingManagementPanel() {
       </div>
 
       <div className="abm-status-strip">
-        <div><span>Booking</span><strong>{normalizeStatus(booking.status)}</strong></div>
+        <div><span>Booking</span><strong>{primaryStatus(booking.status,booking.ticket_status,financial?.financial_status||booking.payment_status)}</strong></div>
         <div><span>Authorization</span><strong>{normalizeStatus(booking.authorization_status || booking.authorization?.status || 'PENDING')}</strong></div>
         <div><span>Payment</span><strong>{normalizeStatus(financial?.financial_status || booking.payment_status || booking.payment?.status || 'PENDING')}</strong></div>
         <div><span>Customer Total</span><strong>{money(pricingForm.customerTotal, pricingForm.currency)}</strong></div>
