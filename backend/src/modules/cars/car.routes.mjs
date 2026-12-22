@@ -1,3 +1,5 @@
+import { request as kayakRequest } from './kayak.mjs';
+import supabase from '../../config/supabase.mjs';
 import express from 'express';
 import carController from './car.controller.mjs';
 import carLocationService from './car-location.service.mjs';
@@ -98,6 +100,33 @@ router.get('/locations/autocomplete', publicLookupCache(300, 86400, 3600), async
     });
   }
 });
+
+async function saveActivity(event) {
+  const db = supabase.from('kayak_car_activity');
+  const { error } = await db.insert({ event });
+  if (error) {
+    console.warn('KAYAK activity unavailable');
+    return;
+  }
+  if (event.action === 'search') {
+    await supabase.from('kayak_car_activity').delete()
+      .lt('created_at', new Date(Date.now() - 30 * 86400000).toISOString());
+  }
+}
+
+for (const action of ['locations', 'poll', 'click']) {
+  router.post('/kayak/' + action, action === 'poll' ? carSearchRateLimiter : clickTrackingRateLimiter, async (req,res) => {
+    res.set('Cache-Control','private, no-store');
+    try {
+      const client = { ua: req.get('user-agent'), ip: req.ip };
+      res.json(await kayakRequest(action, req.body, client, process.env.KAYAK_CARS_API_KEY, saveActivity));
+    } catch (err) {
+      const status = [400,401,403,410,429,503].includes(err.status) ? err.status :
+        err.name === 'TimeoutError' ? 504 : 502;
+      res.status(status).json({ error: 'Rental search unavailable' });
+    }
+  });
+}
 
 // Click tracking
 router.post('/click', clickTrackingRateLimiter, carController.recordClick);

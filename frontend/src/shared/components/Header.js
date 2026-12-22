@@ -81,7 +81,7 @@ function Header() {
     || location.pathname.startsWith('/routes/flight-')
     || flightSupportPaths.has(location.pathname);
   const isHotelsActive = location.pathname.startsWith('/hotels');
-  const isCarsActive = location.pathname.startsWith('/car-rentals') || location.pathname.startsWith('/car-rental/');
+  const isCarsActive = location.pathname === '/cars' || location.pathname.startsWith('/car-rentals') || location.pathname.startsWith('/car-rental/');
   const isContactActive = location.pathname === '/contact';
   const isAdminRoute = location.pathname.startsWith('/admin');
 
@@ -149,7 +149,7 @@ function Header() {
               Hotels
             </Link>
             <Link
-              to="/car-rentals"
+              to={process.env.REACT_APP_KAYAK_SANDBOX === 'true' ? '/cars' : '/car-rentals'}
               className={`header-nav-link ${isCarsActive ? 'header-nav-link--active' : ''}`}
             >
               Car Rentals

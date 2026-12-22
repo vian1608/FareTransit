@@ -5,7 +5,7 @@ import './MobileServiceSwitcher.css';
 const SERVICES = [
   { key: 'flights', label: 'Flights', to: '/flights', icon: 'fas fa-plane' },
   { key: 'hotels', label: 'Hotels', to: '/hotels', icon: 'fas fa-hotel' },
-  { key: 'cars', label: 'Car Rentals', to: '/car-rentals', icon: 'fas fa-car' },
+  { key: 'cars', label: 'Car Rentals', to: process.env.REACT_APP_KAYAK_SANDBOX === 'true' ? '/cars' : '/car-rentals', icon: 'fas fa-car' },
 ];
 
 function MobileServiceSwitcher({ active }) {

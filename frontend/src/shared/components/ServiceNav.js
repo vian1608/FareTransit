@@ -20,7 +20,7 @@ function ServiceNav({ active }) {
         <span>Hotels</span>
       </Link>
       <Link
-        to="/car-rentals"
+        to={process.env.REACT_APP_KAYAK_SANDBOX === 'true' ? '/cars' : '/car-rentals'}
         className={`service-nav__item ${active === 'cars' ? 'service-nav__item--active' : ''}`}
       >
         <i className="fas fa-car" aria-hidden="true" />

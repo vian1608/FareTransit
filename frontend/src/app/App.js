@@ -1,3 +1,4 @@
+import KayakCars from '../features/cars/pages/KayakCars';
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useParams } from 'react-router-dom';
 import Header from '../shared/components/Header';
@@ -111,6 +112,7 @@ function App() {
                 <Route path="/hotels/:destinationSlug" element={<HotelDestinationPage />} />
 
                 {/* Car Rentals: Enterprise inventory, FareTransit checkout, and paid-search call traffic. */}
+                <Route path="/cars" element={<KayakCars />} />
                 <Route path="/car-rentals" element={<CarRentalsHomePage />} />
                 <Route path="/car-rental/call-now" element={<CarRentalCallLandingPage />} />
                 <Route path="/car-rental/airport" element={<CarRentalAirportHubPage />} />
