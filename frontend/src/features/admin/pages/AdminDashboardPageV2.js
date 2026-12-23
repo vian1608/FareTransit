@@ -1,3 +1,4 @@
+import useEvidenceDownload from '../useEvidenceDownload';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -612,39 +613,7 @@ function AdminDashboardPageV2() {
     }
   };
 
-  const downloadAuthorizationPdf = async () => {
-    if (!selectedBooking?.id) return;
-    setBusyFlag('pdf', true);
-    setMessage('emails', 'info', 'Generating authorization evidence PDF…');
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`/api/admin/bookings/${selectedBooking.id}/authorization-pdf`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data?.error?.message || `PDF request failed with HTTP ${response.status}.`);
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `authorization-${selectedBooking.confirmation_code || selectedBooking.id}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setMessage('emails', 'success', 'Authorization evidence PDF downloaded.');
-    } catch (error) {
-      setMessage('emails', 'error', error?.name === 'AbortError' ? 'PDF generation timed out.' : errorMessage(error));
-    } finally {
-      clearTimeout(timeout);
-      setBusyFlag('pdf', false);
-    }
-  };
+  const downloadAuthorizationPdf = useEvidenceDownload(selectedBooking, setBusyFlag, setMessage);
 
   const exportSelected = async () => {
     if (!selectedIds.length) return;

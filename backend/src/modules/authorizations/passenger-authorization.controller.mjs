@@ -135,7 +135,9 @@ export const passengerAuthorizationController = {
   getEvidenceExport: async (req, res, next) => {
     try {
       const { id } = req.params;
+      res.setHeader('Cache-Control','private, no-store');
       const evidence = await passengerAuthorizationService.generateAuditEvidenceExport(id);
+      if (!evidence) return res.status(404).json({success:false,error:{code:'EVIDENCE_NOT_FOUND',message:'No accepted authorization snapshot is available.'}});
       return res.json({
         success: true,
         evidence

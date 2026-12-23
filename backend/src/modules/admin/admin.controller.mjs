@@ -1395,22 +1395,32 @@ export const adminController = {
     }
   },
 
-  downloadAuthorizationPdf: async (req, res, next) => {
+  downloadAuthorizationPdf: async (req, res) => {
+    const { id } = req.params;
+    res.setHeader('Cache-Control','private, no-store');
+    let authorizationId;
+    const fail = (status, code, message) => {
+      logger.error('Authorization PDF failed', { bookingId: /^[a-f0-9-]{36}$/i.test(id) ? id : 'invalid',
+        authorizationId: authorizationId || null, method: req.method, reason: code });
+      return res.status(status).json({success:false,error:{code,message}});
+    };
     try {
-      const { id } = req.params;
       const evidence = await passengerAuthorizationService.getAuditEvidenceByBookingId(id);
-      if (!evidence) {
-        return res.status(404).json({ success: false, error: { code: 'EVIDENCE_NOT_FOUND', message: 'No authorization evidence found for this booking.' } });
-      }
-
+      if (!evidence) return fail(404,'EVIDENCE_NOT_FOUND','No accepted authorization snapshot is available for this booking.');
+      authorizationId = evidence.authorizationId;
+      if (evidence.booking.id !== id) throw Error('EVIDENCE_MISMATCH');
       const pdfBuffer = await generateAuthorizationPdfBuffer(evidence);
-
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="authorization-${evidence.confirmationCode || id}.pdf"`);
-      res.send(pdfBuffer);
+      res.setHeader('X-Evidence-Booking-Id', id);
+      const reference = String(evidence.confirmationCode || id).replace(/[^A-Za-z0-9_-]/g,'_');
+      res.setHeader('Content-Disposition', `attachment; filename="authorization-${reference}.pdf"`);
+      return res.send(pdfBuffer);
     } catch (error) {
-      logger.error(`Error generating authorization PDF for booking ${req.params.id}: ${error.message}`);
-      next(error);
+      authorizationId ||= error.authorizationId;
+      if (error.message === 'BOOKING_NOT_FOUND') return fail(404,'BOOKING_NOT_FOUND','Booking not found.');
+      if (error.message === 'EVIDENCE_MISMATCH') return fail(409,'EVIDENCE_MISMATCH','Evidence does not match this booking. Contact support.');
+      if (error.message === 'EVIDENCE_READ_FAILED') return fail(503,'EVIDENCE_READ_FAILED','Unable to retrieve saved evidence.');
+      return fail(500,authorizationId ? 'PDF_RENDER_FAILED' : 'EVIDENCE_LOAD_FAILED','Unable to prepare the evidence PDF. Contact support with the booking reference.');
     }
   },
 

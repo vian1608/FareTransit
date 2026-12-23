@@ -1,3 +1,4 @@
+import { acceptedEvidence } from './accepted-evidence.mjs';
 import crypto from 'crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import env from '../../config/env.mjs';
@@ -165,7 +166,7 @@ export const passengerAuthorizationService = {
       if (process.env.NODE_ENV === 'test') memoryAuthStore.set(token, authRecord);
       else throw new Error(`AUTHORIZATION_PERSISTENCE_FAILED: ${error.message}`);
     } else {
-      memoryAuthStore.set(token, data);
+      if (process.env.NODE_ENV === 'test') memoryAuthStore.set(token, data);
     }
 
     await bookingRepository.updateStatus(bookingId, {
@@ -628,7 +629,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       created_at: consumedAt
     });
 
-    memoryAuthStore.set(token, { ...authRecord, ...paUpdateFields });
+    if (process.env.NODE_ENV === 'test') memoryAuthStore.set(token, { ...authRecord, ...paUpdateFields });
     await bookingRepository.updateStatus(authRecord.booking_id, {
       status: 'AUTHORIZED',
       authorization_status: 'AUTHORIZED',
@@ -684,46 +685,10 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
     const { default: bookingValidatorService } = await import('../bookings/booking-validator.service.mjs');
     await bookingValidatorService.validateBookingIntegrity(enrichedBooking, { requireItinerary: true, throwOnError: true });
 
-    // Find authorization record
-    let authRecord = null;
-    for (const record of memoryAuthStore.values()) {
-      if (record.booking_id === bookingId) {
-        authRecord = record;
-        break;
-      }
-    }
-
-    if (!authRecord) {
-      const { data } = await supabase
-        .from('passenger_authorizations')
-        .select('*')
-        .eq('booking_id', bookingId)
-        .maybeSingle();
-
-      if (data) authRecord = data;
-    }
-
-    if (!authRecord) {
-      // Fallback: Create synthetic evidence record from booking state
-      const isAccepted = ['AUTHORIZED', 'READY_FOR_TICKETING', 'TICKETED', 'DONE'].includes(booking.status);
-      authRecord = {
-        token: booking.authorization_token || `token_${booking.id}`,
-        status: isAccepted ? 'ACCEPTED' : 'PENDING',
-        authorized_amount: parseFloat(booking.customer_price || booking.total_amount || 0),
-        currency: (booking.currency || 'USD').toUpperCase(),
-        card_brand: booking.card_brand || 'Visa',
-        card_last4: booking.card_last4 || '****',
-        payment_method_token: 'pm_vault_verified',
-        ip_address: null,
-        user_agent: null,
-        authorization_text_version: 'v1.0',
-        authorization_text_hash: null,
-        created_at: booking.created_at || new Date().toISOString(),
-        expires_at: booking.authorization_expires_at || new Date(Date.now() + 86400000).toISOString(),
-        consumedAt: isAccepted ? (booking.updated_at || new Date().toISOString()) : null,
-        quote_snapshot: { amount: String(booking.customer_price || booking.total_amount || 0) }
-      };
-    }
+    if (booking.id !== bookingId) throw Error('EVIDENCE_MISMATCH');
+    const authRecord = await acceptedEvidence(supabase, booking,
+      process.env.NODE_ENV === 'test' && memoryAuthStore.size ? memoryAuthStore.values() : undefined);
+    if (!authRecord) return null;
 
     // Check for immutable authorization_snapshot
     const snap = authRecord.authorization_snapshot || null;
@@ -759,6 +724,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
     };
 
     const evidence = {
+      authorizationId: authRecord.id,
       evidenceId: `EVID_${booking.confirmation_code}_${Date.now()}`,
       generatedAt: new Date().toISOString(),
       confirmationCode: snap?.confirmation_code || booking.confirmation_code,
@@ -881,11 +847,11 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
         logger.warn(`[AuthAmountUpdate] Could not patch passenger_authorizations: ${error.message}`);
         // Update memory store as fallback
         const memKey = pendingAuth.token;
-        memoryAuthStore.set(newToken, { ...pendingAuth, ...updatePayload });
+        if (process.env.NODE_ENV === 'test') memoryAuthStore.set(newToken, { ...pendingAuth, ...updatePayload });
         if (memKey !== newToken) memoryAuthStore.delete(memKey);
       } else if (updatedAuth) {
         // Update memory store with new token
-        memoryAuthStore.set(newToken, updatedAuth);
+        if (process.env.NODE_ENV === 'test') memoryAuthStore.set(newToken, updatedAuth);
         if (pendingAuth.token !== newToken) memoryAuthStore.delete(pendingAuth.token);
       }
 

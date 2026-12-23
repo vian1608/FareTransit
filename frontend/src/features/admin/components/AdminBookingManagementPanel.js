@@ -1,3 +1,4 @@
+import useEvidenceDownload from '../useEvidenceDownload';
 import {primaryStatus} from '../../backoffice/primaryStatus.mjs';
 
 import {company,isCompany,canonical} from '../../backoffice/distribution.mjs';
@@ -644,39 +645,7 @@ export default function AdminBookingManagementPanel() {
     }
   };
 
-  const downloadAuthorizationPdf = async () => {
-    if (!booking?.id) return;
-    setBusyFlag('pdf', true);
-    setMessage('emails', 'info', 'Generating authorization evidence PDF…');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`/api/admin/bookings/${booking.id}/authorization-pdf`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data?.error?.message || `PDF request failed with HTTP ${response.status}.`);
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `authorization-${booking.confirmation_code || code}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setMessage('emails', 'success', 'Authorization evidence PDF downloaded.');
-    } catch (error) {
-      setMessage('emails', 'error', error?.name === 'AbortError' ? 'PDF generation timed out.' : getApiErrorMessage(error, 'Unable to generate PDF.'));
-    } finally {
-      clearTimeout(timer);
-      setBusyFlag('pdf', false);
-    }
-  };
+  const downloadAuthorizationPdf = useEvidenceDownload(booking, setBusyFlag, setMessage, code);
 
   const updateSegment = (index, field, value) => setSegments(current => current.map((segment, idx) => idx === index ? { ...segment, [field]: value } : segment));
   const removeSegment = index => setSegments(current => current.filter((_, idx) => idx !== index));
