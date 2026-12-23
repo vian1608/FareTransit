@@ -1,5 +1,4 @@
-import { createRequire } from 'node:module';
-const requireFont = createRequire(import.meta.url);
+import fonts from './evidence-fonts.generated.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import PDFDocument from 'pdfkit';
 import crypto from 'crypto';
@@ -107,8 +106,8 @@ function renderEvidence(e, s, bookingId) {
     doc.on('error',reject);
     doc.on('end',()=>resolve(Buffer.concat(chunks)));
   });
-  doc.registerFont('body',requireFont.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
-  doc.registerFont('bold',requireFont.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf'));
+  doc.registerFont('body',fonts[0]);
+  doc.registerFont('bold',fonts[1]);
   const navy='#163352', wine='#881438', ink='#203247', muted='#42566b';
   let y, section, table;
   function font(size,bold) { return doc.font(bold?'bold':'body').fontSize(size); }
