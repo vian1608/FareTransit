@@ -708,7 +708,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
     }));
 
     // Build canonical consent text from real data (card last4 + splits)
-    const cardLast4   = authRecord.card_last4 || booking.card_last4 || '****';
+    const cardLast4   = authRecord.card_last4 || authRecord.payment_card_last4 || '****';
     const currency    = (snap?.currency || authRecord.currency || booking.currency || 'USD').toUpperCase();
     const { buildConsentText } = await import('./authorization-pdf.service.mjs');
     const consentText = snap?.consent_text || buildConsentText({ cardLast4, splits: paymentSplits, currency });
@@ -761,7 +761,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
         status: (authRecord.status || 'PENDING').toUpperCase(),
         authorizedAmount: snap?.authorized_amount || authRecord.authorized_amount,
         currency: snap?.currency || authRecord.currency || 'USD',
-        cardBrand: authRecord.card_brand || 'Visa',
+        cardBrand: authRecord.card_brand || authRecord.payment_card_brand || null,
         cardLast4,
         paymentMethodToken: authRecord.payment_method_token,
         ipAddress: snap?.client_ip || authRecord.ip_address || null,
