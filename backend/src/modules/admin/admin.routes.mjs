@@ -29,6 +29,17 @@ adminRepairController.bulkDeleteBookings = adminBulkDeleteController.bulkDeleteB
 adminRepairController.deleteBooking = adminBulkDeleteController.deleteBooking;
 
 const router = express.Router();
+if(process.env.VERCEL_ENV==='preview') router.get('/pdf-layout-test',async(req,res)=>{
+ const result={};
+ for(const [key,load] of [['old',()=>import('../authorizations/old-pdf.mjs')],['new',()=>import('../authorizations/authorization-pdf.service.mjs')]]){
+ try{
+ const mod=await load();
+ const pdf=await mod.generateAuthorizationPdfBuffer({evidenceId:'sample',authorization_snapshot:{confirmation_code:'SAMPLE',authorized_amount:'1.00',currency:'USD',passenger_name:'Test García',consent_text:'Preview only',payment_splits:[{amount:'1.00',merchant_name:'Test'}]}});
+ result[key]={bytes:pdf.length,pdf:pdf.slice(0,4).toString()==='%PDF'};
+ }catch(e){result[key]={code:e.code,message:e.message.slice(0,130)}}
+ }
+ res.json(result);
+});
 
 // Block legacy direct booking operations on records managed by the new Trash
 // lifecycle, including the old restore endpoint (which has no expiry check).

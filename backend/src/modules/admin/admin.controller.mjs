@@ -1420,7 +1420,11 @@ export const adminController = {
       if (error.message === 'BOOKING_NOT_FOUND') return fail(404,'BOOKING_NOT_FOUND','Booking not found.');
       if (error.message === 'EVIDENCE_MISMATCH') return fail(409,'EVIDENCE_MISMATCH','Evidence does not match this booking. Contact support.');
       if (error.message === 'EVIDENCE_READ_FAILED') return fail(503,'EVIDENCE_READ_FAILED','Unable to retrieve saved evidence.');
-      return fail(500,authorizationId ? 'PDF_RENDER_FAILED' : 'EVIDENCE_LOAD_FAILED','Unable to prepare the evidence PDF. Contact support with the booking reference.');
+      const reason = ['EVIDENCE_HASH_MISMATCH','EVIDENCE_AMOUNT_INVALID','EVIDENCE_COLUMN_OVERFLOW'].includes(error.message)
+        ? error.message : ['ENOENT','MODULE_NOT_FOUND','ERR_MODULE_NOT_FOUND'].includes(error.code)
+          ? 'PDF_RESOURCE_MISSING' : error.message?.startsWith('PDF generation blocked')
+            ? 'PDF_BOOKING_INTEGRITY' : authorizationId ? 'PDF_RENDER_FAILED' : 'EVIDENCE_LOAD_FAILED';
+      return fail(500,reason,'Unable to prepare the evidence PDF. Contact support with the booking reference.');
     }
   },
 
