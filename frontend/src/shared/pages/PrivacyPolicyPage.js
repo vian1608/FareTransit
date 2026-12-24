@@ -1,3 +1,4 @@
+import {retention} from '../change-policy.mjs';
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { InfoPageShell, InfoSection } from '../components/InfoPageLayout';
@@ -22,7 +23,7 @@ const PrivacyPolicy = () => {
         eyebrow="Privacy & data"
         title="Privacy Policy"
         description="Learn how FareTransit handles personal information, booking details, communications, and payment-related data."
-        updated="May 21, 2026"
+        updated="December 24, 2026"
         icon="fas fa-shield-alt"
         toc={TOC}
         supportProps={{
@@ -36,15 +37,17 @@ const PrivacyPolicy = () => {
         </InfoSection>
 
         <InfoSection number="02" id="information-collected" title="Information We Collect" icon="fas fa-database">
-          <p>THE FINAL SEAT LLC respects your privacy. We collect the personal information strictly necessary to facilitate your travel arrangements. This includes your contact details, passenger details, and itinerary preferences required to process inbound flight reservations.</p>
+          <p>FareTransit LLC respects your privacy. We collect the personal information strictly necessary to facilitate your travel arrangements. This includes your contact details, passenger details, and itinerary preferences required to process inbound flight reservations.</p>
         </InfoSection>
 
         <InfoSection number="03" id="data-use" title="How We Use and Share Data" icon="fas fa-exchange-alt">
-          <p>We use your information solely to fulfill your flight bookings, coordinate with our authorized suppliers, and share operational updates related to your travel plan. We share necessary passenger details strictly with the respective airlines, consolidators, and Global Distribution Systems (GDS) required to issue your tickets. We do not sell or trade your data to third-party marketers.</p>
+          <p>We use booking details to coordinate with airlines, suppliers, consolidators and reservation systems, provide support and verify transactions. We do not sell or trade your information to marketers.</p>
+          <p>{retention}</p>
+          <p>Where permitted and enabled, we may record IP address, browser and device information with your acceptance for fraud prevention and verification.</p>
         </InfoSection>
 
         <InfoSection number="04" id="payment-security" title="Payment Security" icon="fas fa-lock">
-          <p>Your financial security is our priority. Payment data is processed through secure, PCI-DSS compliant payment gateways (such as Authorize.net). We utilize secure tokenization and do not store full credit card numbers on our servers at any time.</p>
+          <p>Flight-change authorization records use payment references and masked payment details. Never email a card number or security code.</p>
         </InfoSection>
       </InfoPageShell>
     </>

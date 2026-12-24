@@ -1,3 +1,4 @@
+import {notice} from '../../shared/change-policy.mjs';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './SecurePaymentPage.css';
@@ -131,7 +132,8 @@ export default function SecurePaymentPage() {
   return <div className={pageClassName}><div className="secure-payment-card">
     <div className="secure-payment-brand">FARETRANSIT <span>{paymentLabel}</span></div>
     <h1>{authorization.recollectionOnly ? 'Update manual payment record' : 'Manual payment authorization record'}</h1>
-    <p className="secure-payment-subtitle">Review the travel purpose and maximum authorized amount, then record the masked card reference for internal booking records.</p>
+    <p style={{fontSize:13,lineHeight:1.5}}>{notice} <a href="/refund-policy#flight-changes" target="_blank" rel="noopener noreferrer">Flight change terms</a></p>
+          <p className="secure-payment-subtitle">Review the travel purpose and maximum authorized amount, then record the masked card reference for internal booking records.</p>
     <div className="secure-payment-summary">
       <span>Reference</span><strong>{authorization.context?.entityCode || authorization.authorizationCode}</strong>
       <span>Travel product</span><strong>{authorization.context?.entityType || 'TRAVEL'}</strong>

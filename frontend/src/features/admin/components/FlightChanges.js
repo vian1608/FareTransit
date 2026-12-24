@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {boGet,boPost} from '../../backoffice/backofficeApi';
+import {boGet,boPost,backofficeBlobFetch} from '../../backoffice/backofficeApi';
 import './FlightChanges.css';
 
 const status={processing:'Payment Processing',failed:'Payment Failed',pending:'Pending approval',approved:'Authorized',paid:'Payment Successful',recorded:'Changes completed',review:'Needs review',void:'Closed',declined:'Declined'};
@@ -32,7 +32,22 @@ function ResendEmail({r,email,path,refresh,busy}){
  {!!r.mailLog?.length&&<details><summary>Resend history ({r.mailLog.length})</summary>{r.mailLog.map(m=><p key={m.id}>{new Date(m.created_at).toLocaleString()} · {m.recipient} · {m.kind} · {m.outcome} · {m.actor}</p>)}</details>}
  </div>;
 }
-function Record({r,busy,transition,email,path,refresh}){
+function Record({r,busy,transition,email,path,refresh,labels,run}){
+ const [kind,choose]=useState('communication');
+ const [reference,enter]=useState('');
+ const endpoint=path+'/'+r.id;
+ async function download(){
+  const blob=await backofficeBlobFetch(endpoint+'/evidence.pdf');
+  if(!blob.type.includes('pdf'))throw Error('PDF unavailable');
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.download='flight-change-'+r.id+'.pdf';a.href=url;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ function record(){
+  if(!reference.trim()||!window.confirm('Save this permanent reference? No payment, cancellation or airline action will be performed.'))return;
+  run(async()=>{await boPost(endpoint+'/activity',{kind,reference});enter('')});
+ }
  const q=r.quote;
  const actions={pending:['void'],approved:q.total?['paid','review']:['recorded','review'],paid:['recorded','review'],review:[r.settlement||!q.total?'recorded':'paid','void']};
  if(q.total&&r.consent?.action==='approve'&&!r.settlement&&['approved','review'].includes(r.state))actions[r.state].push('processing','failed');
@@ -42,11 +57,19 @@ function Record({r,busy,transition,email,path,refresh}){
  {r.consent?.termsVersion&&<><p>{r.consent.recipient} · {r.consent.termsVersion} · {r.consent.currency} {(r.consent.amountCents/100).toFixed(2)} · {r.consent.timezone}</p>
  <p style={{overflowWrap:'anywhere'}}>Method reference · {r.consent.methodRef||q.method} · Snapshot SHA-256 · {r.consent.snapshotHash}</p>
  {r.consent.conditions.map((v,i)=><p key={i}>{v}</p>)}</>}
+ <button type="button" disabled={busy} onClick={()=>run(download)}>Download evidence PDF</button>
  <p>Booking {q.code} · Created by {r.actor} · {new Date(r.created_at).toLocaleString()}</p>
  <p>{q.passengers.map(p=>p.name).join(', ')} · {q.methodLabel||q.method} {q.card}</p>
  {q.summary?q.summary.map((s,i)=><p key={i}>{s}</p>):<><p>{q.terms}</p>{q.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}</>}
  {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s}>{s}</p>)}</>}
  {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference} {e.response&&" · Gateway code "+e.response} {e.type} {e.eventId}</p>)}
+ <h4>Supporting records</h4>
+ {r.activity?.map(a=><p key={a.id} style={{overflowWrap:'anywhere'}}>{labels[a.kind]} · {a.reference} · {a.actor} · {a.created_at}</p>)}
+ <label>Record type<select value={kind} onChange={e=>choose(e.target.value)}>
+ {Object.entries(labels||{}).filter(([v])=>v!=='sent'&&(v!=='remittance'||r.settlement)&&(v!=='reissue_failed'||(r.consent?.action==='approve'&&!r.reissue))).map(([v,label])=><option key={v} value={v}>{label}</option>)}
+ </select></label>
+ <label>Receipt, case or message reference only · no card details<input value={reference} maxLength={180} onChange={e=>enter(e.target.value)}/></label>
+ <button type="button" disabled={busy||!reference.trim()} onClick={record}>Save supporting reference</button>
  {r.reissue&&<p>Confirmed PNR · {r.reissue.pnr}</p>}
  </details>
  {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/></article>;
@@ -71,7 +94,7 @@ export default function FlightChanges({id}){
  return <details className="abx-panel ftchanges" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open&&!data&&!busy)run()}}>
  <summary>Changes &amp; reissues</summary>
  <div className="fcBody">
- {data&&<>{data.history.map(r=><Record key={r.id} r={r} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
+ {data&&<>{data.history.map(r=><Record key={r.id} r={r} labels={data.evidenceLabels} run={run} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
  {!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))&&<Wizard key={data.history.length} data={data} path={path} refresh={()=>run()}/>}</>}
  <div role="status">{busy?'Loading…':msg}</div>
  <button type="button" className="fcText" disabled={busy} onClick={()=>run()}>Refresh history</button>
@@ -80,7 +103,7 @@ export default function FlightChanges({id}){
 
 function Wizard({data,path,refresh}){
  const [step,go]=useState(0),[busy,wait]=useState(false),[error,warn]=useState(''),[preview,show]=useState(null),[mail,review]=useState(null),[sent,done]=useState(false);
- const [x,set]=useState({groups:[],ids:data.people.map(p=>p.id),commands:{},method:'link',merchant:'Fare Transit LLC',subject:'Please review your flight change • '+data.code,intro:'We’ve prepared your requested flight changes. Please compare your original and proposed flights, check the passenger details and review the charges before signing.',terms:'Changes are subject to availability and airline approval. Future changes, cancellations and refunds depend on the applicable fare rules. Contact us before departure if your plans change. Your applicable refund rights remain unaffected.',note:'Check passenger names, dates, local times, airports and connections. Seat assignments and baggage may change. Verify travel documents and check-in requirements before departure.'});
+ const [x,set]=useState({groups:[],ids:data.people.map(p=>p.id),commands:{},method:'link',merchant:'FareTransit LLC',subject:'Please review your flight change • '+data.code,intro:'We’ve prepared your requested flight changes. Please compare your original and proposed flights, check the passenger details and review the charges before signing.',terms:'Contact FareTransit before departure for voluntary changes or cancellations. Applicable airline fare rules and mandatory refund rights apply.',note:'Check passenger names, dates, local times, airports and connections. Seat assignments and baggage may change. Verify travel documents and check-in requirements before departure.'});
  const update=patch=>{set({...x,...patch});review(null);warn('')};
  const groups=[...new Set(data.legs.map(l=>l.group))];
  const multi=groups.some(g=>g.startsWith('Journey'));
@@ -124,7 +147,7 @@ function Wizard({data,path,refresh}){
  <div className="fcGrid">{['link','saved','contact'].map(m=><button type="button" key={m} className="fcChoice" aria-pressed={x.method===m} onClick={()=>update({method:m})}>{m==='link'?'Payment Link':m==='saved'?'Card on File':'Quote only'}</button>)}</div>
  {x.method==='link'?input('link','Amount-matched payment link',{placeholder:'https://collectcheckout.com/r/…'}):x.method==='contact'?<p>No approval link. Close this quote and issue a new request when payment is arranged.</p>:<label><input type="checkbox" checked={!!x.reuse} onChange={e=>update({reuse:e.target.checked})}/> I verified saved-card consent and the billing contact.</label>}
  <details><summary>Included fees and statement name · USD {((Number(x.penalty)||0)+(Number(x.agency)||0)).toFixed(2)} in fees</summary>
- <div className="fcGrid">{input('penalty','Airline penalty included')}{input('agency','Agency fee included')}</div>{input('merchant','Statement name and split amounts')}</details></>}
+ <div className="fcGrid">{input('penalty','Airline penalty included')}{input('agency','Agency fee included')}</div>{input('merchant','Merchant statement descriptor')}</details></>}
  <details><summary>Edit email and fare conditions</summary>{input('subject','Subject')}{area('intro','Opening')}{area('terms','Refund, cancellation and fare conditions')}{area('note','Travel and baggage information')}</details>
  <label><input type="checkbox" checked={!!x.verified} onChange={e=>update({verified:e.target.checked})}/> I verified flight eligibility, passenger selection, connections, fees and fare conditions with the airline.</label></>}
  {step===3&&mail&&<><h3>{mail.subject}</h3><p>To · {mail.to} {mail.card}</p>

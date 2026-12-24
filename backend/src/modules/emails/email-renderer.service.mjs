@@ -1,3 +1,8 @@
+import {notice} from '../backoffice/change-policy.mjs';
+function includePolicy(html){
+ const note='<p style="font:13px/1.5 Arial,sans-serif;color:#32445c;max-width:620px;margin:14px auto">'+notice+' <a href="https://www.faretransit.com/refund-policy#flight-changes">Flight change terms</a></p>';
+ return /<\/body>/i.test(html)?html.replace(/<\/body>/i,note+'</body>'):html+note;
+}
 import { emailReturnDateError } from './email-return-date-guard.mjs';
 import { publicBookingLookupUrl } from '../../shared/utils/short-flight-reference.mjs';
 import { appendPassengerManifest, renderPassengerManifestText } from './passenger-manifest-renderer.mjs';
@@ -148,8 +153,8 @@ www.faretransit.com
       type: 'booking_request',
       recipient: customerEmail || 'N/A',
       subject,
-      html,
-      text,
+      html:includePolicy(html),
+      text:text+'\n\n'+notice+' https://www.faretransit.com/refund-policy#flight-changes',
       missingFields,
       authorizationExpiresAt: null
     };
@@ -299,8 +304,8 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       type: 'authorization',
       recipient: customerEmail || 'N/A',
       subject,
-      html,
-      text,
+      html:includePolicy(html),
+      text:text+'\n\n'+notice+' https://www.faretransit.com/refund-policy#flight-changes',
       missingFields,
       authorizationExpiresAt: token ? expiresAt : null,
       authorizationUrl: token ? authUrl : null,
@@ -402,8 +407,8 @@ Support: support@faretransit.com | ${env.supportPhoneDisplay} | www.faretransit.
       type: 'final_ticket',
       recipient: customerEmail || 'N/A',
       subject,
-      html,
-      text,
+      html:includePolicy(html),
+      text:text+'\n\n'+notice+' https://www.faretransit.com/refund-policy#flight-changes',
       missingFields
     };
   }

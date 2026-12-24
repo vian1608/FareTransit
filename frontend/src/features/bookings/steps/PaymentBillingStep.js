@@ -1,3 +1,4 @@
+import {notice} from '../../../shared/change-policy.mjs';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AddressAutocompleteInput from '../../../shared/components/AddressAutocompleteInput';
@@ -202,6 +203,7 @@ export default function PaymentBillingStep({
 
           <div className="booking-v3-availability-note booking-v3-availability-note--premium"><i className="fas fa-headset" aria-hidden="true" /><div><strong>Human support after you submit</strong><p>Our travel specialist may call you to confirm your itinerary based on availability.</p></div></div>
 
+          <p style={{fontSize:13,lineHeight:1.5}}>{notice} <a href="/refund-policy#flight-changes" target="_blank" rel="noopener noreferrer">Flight change terms</a></p>
           <label className="booking-v3-terms booking-v3-terms--premium">
             <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
             <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link>, <Link to="/privacy-policy" target="_blank">Privacy Policy</Link>, and <Link to="/refund-policy" target="_blank">Refund Policy</Link>. I verify that passenger details match official identification.</span>

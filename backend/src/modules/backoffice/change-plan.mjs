@@ -83,7 +83,7 @@ export function build(b,people,legs,x,lookup,onJourney){
  const summary=[intro,'Booking '+q.code+' · '+q.passengers.map(p=>p.name).join(', '),pnr?'Proposed airline reference · '+pnr:'',
  'Current itinerary',...p.original,'Proposed itinerary · airport local times',...p.revised,
  'Total payable · '+usd(amount)+' · '+method+' · '+(amount?'Quoted':'No balance'),
- 'Fare and taxes '+usd(q.cents[0])+' | Airline penalty '+usd(penalty)+' | Agency fee '+usd(agency),q.merchant,
+ 'Fare and taxes '+usd(q.cents[0])+' | Airline penalty '+usd(penalty)+(agency?' | FareTransit service fee '+usd(agency):''),q.merchant,
  'Change and cancellation terms',q.terms,note,q.method==='contact'?'Contact FareTransit for a secure payment option. This quote cannot be used for authorization.':'Please review and sign within 30 minutes or before departure, whichever comes first. Your flights remain subject to airline confirmation.','Fare Transit LLC'].filter(Boolean);
  return {...q,original:p.original,revised:p.revised,pnr,methodLabel:method,subject:field(x.subject,140),summary,note,deadline:Math.min(...legs.filter(l=>x.groups.includes(l.group)).map(l=>l.start),...x.groups.map(g=>parseBlock(x.commands[g])[0].start))};
 }

@@ -1,4 +1,5 @@
-import {version,conditions,declarations,evidence,available,paymentStatus,status} from './change-authorization.mjs';
+import {activity,labels,sections,evidencePDF} from './change-record.mjs';
+import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal} from '../emails/flight-change-proposal.mjs';
 import env from '../../config/env.mjs';
@@ -26,19 +27,20 @@ export const changes=express.Router();
 changes.use(requirePermission('bookings.flights.view'),requirePermission(edit));
 async function context(req){
  let q=db.from('bookings').select('id,status,confirmation_code,updated_at,email').eq('id',req.params.id).is('deleted_at',null);
- for(const permission of ['bookings.flights.view',edit,...(req.method==='POST'?[manage]:[])])q=applyScope(q,req.staff,staff.scopeFor(req.staff,permission));
+ for(const permission of ['bookings.flights.view',edit,...(req.method==='POST'||req.params.request?[manage]:[])])q=applyScope(q,req.staff,staff.scopeFor(req.staff,permission));
  const b=await read(q.single());
  const [people,legs,history]=await Promise.all([
  read(db.from('travellers').select('id,first_name,middle_name,last_name,role,is_primary,passenger_sequence').eq('booking_id',b.id).order('passenger_sequence').order('id')),
  read(db.from('booking_itinerary_segments').select('id,journey_index,journey_direction,trip_type,arrival_at_utc,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,baggage_allowance,stop_count,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
- read(table().select('id,state,quote,actor,created_at,expires_at,consent,settlement,reissue,events').eq('booking_id',b.id).order('created_at',{ascending:false}))]);
+ read(table().select('id,state,recipient,quote,actor,created_at,expires_at,consent,settlement,reissue,events').eq('booking_id',b.id).order('created_at',{ascending:false}))]);
  const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class,stops').eq('booking_id',b.id));
  return {b,people:people.map(person),legs:normalize(source),history};
 }
 changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
  const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
- return {code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
+ const evidence=history.length?await read(db.from('ft_change_activity').select('id,change_id,kind,reference,actor,created_at').in('change_id',history.map(h=>h.id)).order('created_at')):[];
+ return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
@@ -50,8 +52,9 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  check(!history.some(h=>h.state==='recorded'&&h.quote.changes.some(c=>q.changes.some(d=>c.id===d.id))&&h.quote.passengers.some(p=>q.passengers.some(v=>v.id===p.id))),'Reconcile previously reissued segments with current airline records before quoting again.');
  check(process.env.RESEND_API_KEY&&b.email,'Email delivery unavailable');
  q.termsVersion=version;
+ q.policyText=conditions(q);
  if(x.order){check(/^FT-[a-f0-9-]{36}$/.test(x.order));q.order=x.order}
- q.summary.splice(-2,0,...conditions(q).slice(0,-1));
+ q.summary.splice(-2,0,'Terms '+version,...q.policyText.slice(0,-1));
  let to=b.email;
  if(q.method==='saved'){
  const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,billing_address_line1,card_brand,card_last4,card_exp_month,card_exp_year,billing_city,billing_country,billing_email,cardholder_name').eq('booking_id',b.id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
@@ -77,7 +80,28 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  text:q.summary.join('\n\n')+(link?'\n\nReview & Authorize Changes: '+link:''),
  html});
  check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
+ const log=await db.from('ft_change_activity').insert({change_id:row.id,kind:'sent',actor:actor(req),reference:result.data.id+' · SHA-256 '+hash(html)});
+ check(!log.error,'Email submitted. Delivery reference logging failed. Do not send again.');
  return row.id;
+}));
+changes.get('/:id/:request/evidence.pdf',requirePermission(manage),async(req,res)=>{
+ res.set('Cache-Control','private, no-store');
+ try{
+  const {b,history}=await context(req);
+  const r=history.find(v=>v.id===req.params.request);
+  check(r);
+  const rows=await read(db.from('ft_change_activity').select('*').eq('change_id',r.id).order('created_at'));
+  const mail=await read(db.from('ft_change_mail_log').select('*').eq('booking_id',b.id).eq('change_id',r.id).order('created_at'));
+  const pdf=await evidencePDF(sections(r,rows,mail));
+  res.attachment('flight-change-'+r.id+'.pdf').type('application/pdf').send(pdf);
+ }catch{res.status(409).json({success:false,error:{message:'Unable to prepare flight change evidence.'}})}
+});
+changes.post('/:id/:request/activity',requirePermission(manage),run(async req=>{
+ const {history}=await context(req);
+ const r=history.find(v=>v.id===req.params.request);
+ check(r);
+ const entry=activity(r,req.body.kind,req.body.reference);
+ return read(db.from('ft_change_activity').insert({...entry,actor:actor(req)}).select('id').single());
 }));
 changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  const {b,people,history}=await context(req);
@@ -93,6 +117,7 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  }
  check(!alternate||typeof req.body.email==='string'&&req.body.email.trim(),'Enter the alternate address.');
  const {to,approval}=delivery(r,recipient,alternate?req.body.email:null,req.body.confirmed);
+ check(!approval||r.quote.termsVersion===version,'Close and replace the outdated proposal.');
  check(req.body.approval===approval,'Request status changed. Refresh before sending.');
  const token=approval?crypto.randomBytes(32).toString('hex'):null;
  const body=resendBody(r,token?'https://www.faretransit.com/change-review.html#'+token:null,getAirlineName,env);
@@ -146,8 +171,9 @@ export const respond=run(async req=>{
   const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,card_last4,cardholder_name,billing_email,card_exp_year,card_exp_month').eq('booking_id',r.booking_id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
   check(card.id===q.methodRef&&hash(card.provider_payment_method_id)===q.providerHash&&card.card_last4===q.last4&&card.cardholder_name.trim()===q.holder&&card.billing_email===r.recipient&&Date.UTC(Number(card.card_exp_year),Number(card.card_exp_month),1)>Date.now(),'The saved method needs a new proposal. Please contact FareTransit.');
  }
+ check(q.termsVersion===version,'This quote needs refreshed terms. Please contact FareTransit.');
  const statements=declarations(q);
- if(action==='view')return {...q,conditions:conditions(q),version,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
+ if(action==='view')return {...q,conditions:conditions(q),reviewDigest:reviewDigest(q),version,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
  const consent=evidence(r,req.body,{enabled:process.env.FT_CHANGE_DEVICE_EVIDENCE==='true',ip:req.get('x-vercel-forwarded-for'),ua:req.get('user-agent')});

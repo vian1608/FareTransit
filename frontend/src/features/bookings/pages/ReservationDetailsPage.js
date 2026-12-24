@@ -1,3 +1,4 @@
+import {notice} from '../../../shared/change-policy.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useParams } from 'react-router-dom';
@@ -162,6 +163,7 @@ function FlightReservation({ data }) {
         <DetailItem label="Airline confirmation" value={flight.airlineConfirmationNumber} />
         <DetailItem label="Ticket number" value={flight.ticketNumber} />
       </div>
+      <p style={{fontSize:13,lineHeight:1.5}}>{notice} <a href="/refund-policy#flight-changes" target="_blank" rel="noopener noreferrer">Flight change terms</a></p>
     </section>
   );
 }

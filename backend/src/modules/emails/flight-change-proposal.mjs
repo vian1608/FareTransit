@@ -1,5 +1,5 @@
 import {fareRole} from '../../shared/utils/passengerManifest.mjs';
-import {money,available,conditions,declarations} from '../backoffice/change-authorization.mjs';
+import {money,available,declarations} from '../backoffice/change-authorization.mjs';
 import {emailAirlineLogoUrl} from '../../shared/utils/email-airline-logo.mjs';
 import {scheduledInstant,durationLabel} from '../../shared/utils/flight-schedule-details.mjs';
 
@@ -91,10 +91,10 @@ function journey(group,legs,lookup,subtitle){
  return card(head+(legs.some(s=>s.raw)?'':table(row(diagram(legs),'padding:16px 0')))+table(details),frame+(subtitle==='Updated'?';border-left:4px solid '+wine+';background-color:#fff9fb':''));
 }
 function fare(q,copy){
- const items=[['Additional fare and taxes',q.cents[0]+q.cents[3]],['Airline change penalty',q.cents[1]],['FareTransit service fee',q.cents[2]],[({'Payment Successful':'Amount paid',Authorized:'Amount authorized','Payment Processing':'Amount processing','Payment Failed':'Failed payment amount'})[q.paymentStatus]||(copy?'Quoted total':'Total payable'),q.total]];
+ const items=[['Additional fare and taxes',q.cents[0]+q.cents[3]],['Airline change penalty',q.cents[1]],...(q.cents[2]?[['FareTransit service fee',q.cents[2]]]:[]),[({'Payment Successful':'Amount paid',Authorized:'Amount authorized','Payment Processing':'Amount processing','Payment Failed':'Failed payment amount'})[q.paymentStatus]||(copy?'Quoted total':'Total payable'),q.total]];
  return card('<b style="font-size:13px;color:'+wine+';letter-spacing:.6px">'+'FLIGHT CHANGE PAYMENT SUMMARY'+'</b>'+
  table(items.map(([label,n],i)=>{
- const style='padding:9px 0;font-size:14px;border-top:'+(i===3?'2px solid '+wine+';color:'+wine+';font-weight:bold':'1px solid '+line);
+ const style='padding:9px 0;font-size:14px;border-top:'+(i===items.length-1?'2px solid '+wine+';color:'+wine+';font-weight:bold':'1px solid '+line);
  return '<tr><td style="'+style+'">'+label+'</td><td align="right" style="'+style+';white-space:nowrap"><b>'+money(n)+'</b></td></tr>';
  }).join(''))+hint([q.methodLabel,q.paymentStatus||(q.total?'Quoted':'No balance'),q.merchant].filter(Boolean).map(esc).join(' · ')),frame+';background:#f8fafc');
 }
@@ -122,17 +122,18 @@ export function renderChangeProposal(q,journeys,link,lookup=()=>null,env={},copy
  }).join('');
  const saved=q.method==='saved';
  const action=q.total===0?'Review &amp; Authorize Changes':(saved?'Authorize payment of ':'Pay and authorize ')+money(q.total);
+ const prominent=q.policyText?.[1]?.startsWith('Important payment')&&q.total&&active?card(heading('Important payment & refund disclosure')+'<p style="font-size:14px;margin:8px 0">'+esc(q.policyText[1].split(' — ').slice(1).join(' — '))+'</p>',frame+';background:#fff6f8;border-left:4px solid '+wine):'';
  const button=active?card(heading(!q.total?'Confirm your itinerary':saved?'Payment method & authorization':'Complete your payment authorization')+
  '<p style="font-size:14px">'+(saved?esc(q.card)+'<br>'+esc(q.holder)+(q.billing?' · '+esc(q.billing):'')+'<br><br>'+esc(declarations(q)[1]):q.total?'Review the terms and sign on the secure page. You can then continue to the payment provider.':'Review the changes and sign on the secure page.')+'</p>'+
  table(row('<a '+(link?'href="'+esc(link)+'"':'aria-disabled="true"')+' style="display:block;background:'+wine+';color:white;font-size:16px;font-weight:bold;text-decoration:none;border-radius:8px;padding:14px 8px">'+action+'</a>','text-align:center;border-radius:8px;background-color:'+wine))):
  (!available(q)&&q.total?card('Contact FareTransit for a secure payment option. Never email your card details.'):'');
  const notes=row(hint(esc(q.summary.at(-2))),'padding-bottom:16px')+
- [ ['Change and cancellation terms',q.termsVersion?conditions(q):[q.terms]],['Important travel information',[q.note]] ].map(([t,values])=>values.some(Boolean)?row(heading(t)+values.map(v=>'<p style="margin:6px 0">'+esc(v)+'</p>').join(''),'padding:0 0 14px;font-size:13px'):'').join('');
+ [ ['Change and cancellation terms'+(q.termsVersion?' · '+q.termsVersion:''),q.policyText||[q.terms]],['Important travel information',[q.note]] ].map(([t,values])=>values.some(Boolean)?row(heading(t)+values.map(v=>'<p style="margin:6px 0">'+esc(v)+'</p>').join(''),'padding:0 0 14px;font-size:13px'):'').join('');
  const contact=(url,title)=>'<a style="color:#fff;display:inline-block;padding:3px 5px" href="'+url+'">'+title+'</a>';
  const footer=row('<b style="font-size:17px">FareTransit LLC</b><br>Your trusted partner for a smoother travel experience.<p style="margin:12px 0"><b>Customer Support</b><br>'+
- contact('tel:+18009523332','☎ +1 (800) 952-3332')+contact('mailto:support@faretransit.com','✉ support@faretransit.com')+contact('https://www.faretransit.com/','↗ faretransit.com')+'</p>'+
+ contact('tel:+18009523332','☎ +1 (800) 952-3332')+contact('mailto:support@faretransit.com','✉ support@faretransit.com')+contact('https://www.faretransit.com/','↗ faretransit.com')+'<br>'+contact('https://www.faretransit.com/refund-policy#flight-changes','Current flight change terms')+'</p>'+
  '<div style="border-top:1px solid #bf6884;padding-top:14px;font-size:12px;color:#ffeaf1">This document summarizes the flight change details and applicable payment authorization information associated with your booking. Please retain a copy for your records.<br><br>Airline schedules and fare conditions are subject to applicable airline rules. This email is confidential and intended only for the recipient.<br>© '+new Date().getUTCFullYear()+' FareTransit LLC</div>',gradient+'padding:22px 5%;border-radius:0 0 14px 14px;font-size:13px');
- const body=header+row(table(intro+passengers+row(hint('All flight times are local to each airport.'),'padding-bottom:10px')+itinerary+fare(q,copy)+button+notes),'padding:22px 4% 0')+footer;
+ const body=header+row(table(intro+passengers+row(hint('All flight times are local to each airport.'),'padding-bottom:10px')+itinerary+fare(q,copy)+prominent+notes+button),'padding:22px 4% 0')+footer;
  const inner=table(body,'max-width:660px;background:white;border:1px solid '+line+';border-radius:14px;text-align:left;table-layout:fixed;overflow-wrap:anywhere');
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flight change | FareTransit</title><style>@media(max-width:480px){td[width="22%"]{overflow-wrap:normal}td[width="22%"] b{letter-spacing:-.3px}td[width="22%"] strong{font-size:18px!important}td[width="22%"] b{font-size:8px!important}}</style></head><body style="margin:0;background:#f8f5f6;font:15px/1.45 Arial,sans-serif;color:'+ink+'">'+table('<tr><td align="center" style="padding:15px 5px"><!--[if mso]><table width="660" role="presentation"><tr><td><![endif]-->'+inner+'<!--[if mso]></td></tr></table><![endif]--></td></tr>')+'</body></html>';
 }

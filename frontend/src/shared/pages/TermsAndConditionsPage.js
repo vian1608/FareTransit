@@ -1,8 +1,10 @@
+import {policy,version} from '../change-policy.mjs';
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { InfoPageShell, InfoSection } from '../components/InfoPageLayout';
 
 const TOC = [
+  { id: 'flight-changes', label: 'Flight Change Payments' },
   { id: 'scope', label: 'Scope of Services' },
   { id: 'independent-service', label: 'Independent Service' },
   { id: 'customer-responsibilities', label: 'Customer Responsibilities' },
@@ -26,7 +28,7 @@ function TermsAndConditions() {
         eyebrow="Terms of service"
         title="Terms & Conditions"
         description="Understand FareTransit's services, customer responsibilities, optional assistance products, payments, and travel-service limitations."
-        updated="August 2026"
+        updated="December 24, 2026"
         icon="fas fa-file-contract"
         toc={TOC}
         supportProps={{
@@ -47,7 +49,7 @@ function TermsAndConditions() {
         </InfoSection>
 
         <InfoSection number="04" id="payments-fees" title="Payments and Fees" icon="fas fa-credit-card">
-          <p>Consulting, service coordination, and optional service fees are disclosed during the inquiry or checkout process. Payment confirms acceptance of the agreed service scope. Optional services are separately identified in the price summary.</p>
+          <p>Consulting, service coordination, and optional service fees are disclosed during the inquiry or checkout process. Flight changes require separate express authorization before payment. Optional services are separately identified in the price summary.</p>
         </InfoSection>
 
         <InfoSection number="05" id="flex-assist" title="Flex Assist" icon="fas fa-route">
@@ -68,6 +70,10 @@ function TermsAndConditions() {
 
         <InfoSection number="08" id="legal-contact" title="Contact for Legal Requests" icon="fas fa-envelope-open-text">
           <p>For legal, billing, or compliance queries, contact us at <a href="mailto:support@faretransit.com">support@faretransit.com</a>.</p>
+        </InfoSection>
+        <InfoSection number="FT" id="flight-changes" title="Flight Change Payments" icon="fas fa-plane">
+          <p>Customer-requested changes · {version}</p>
+          {policy.map(([title,text])=><div key={title}><h3>{title}</h3><p>{text}</p></div>)}
         </InfoSection>
       </InfoPageShell>
     </>

@@ -1,3 +1,4 @@
+import {notice} from '../backoffice/change-policy.mjs';
 import { acceptedEvidence } from './accepted-evidence.mjs';
 import crypto from 'crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
@@ -239,6 +240,8 @@ Please review your complete flight itinerary, passenger details, fare breakdown,
 
 ${authUrl}
 
+${notice}
+
 NOTE: Your saved card ending in ${cardLast4} will NOT be charged from an email link click alone. You will review full flight segments, fare breakdown, and passenger names on our secure authorization page before confirming. This authorization link expires in 24 hours.
 
 Need assistance? Contact our 24/7 Support Desk:
@@ -329,7 +332,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       ${splitsHtml}
       ${itineraryHtml}
 
-      <a href="${authUrl}" class="cta-btn">Review and Authorize Booking &rarr;</a>
+      <p>${notice} <a href="https://www.faretransit.com/refund-policy#flight-changes">Flight change terms</a></p><a href="${authUrl}" class="cta-btn">Review and Authorize Booking &rarr;</a>
 
       <div class="notice">
         <strong>🔒 Security Notice:</strong> Your card ending in <strong>${cardLast4}</strong> will NOT be charged from an email link click alone. You will review full flight segments, fare breakdown, and passenger names on our secure authorization page before confirming. This authorization link expires in 24 hours.
@@ -865,4 +868,3 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
 };
 
 export default passengerAuthorizationService;
-

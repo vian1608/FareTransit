@@ -1,3 +1,4 @@
+import {notice} from '../../../shared/change-policy.mjs';
 import { passengerManifest } from '../../../shared/utils/passengerManifest';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -256,6 +257,7 @@ function PassengerAuthorizationPage() {
             </span>
           </div>
 
+          <p style={{fontSize:13,lineHeight:1.5}}>{notice} <a href="/refund-policy#flight-changes" target="_blank" rel="noopener noreferrer">Flight change terms</a></p>
           {/* Code Badge */}
           <div className="auth-code-badge">
             <span>Booking Reference: <strong>{authData.confirmationCode}</strong></span>
