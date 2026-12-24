@@ -23,7 +23,7 @@ export function sections(r,activityRows=[],mail=[]){
  block('Original itinerary',...(q.original||q.changes.map(v=>v.previous))),
  block('Proposed itinerary',...(q.revised||q.changes.map(v=>v.proposed))),
  block('Flight change payment summary','Additional fare and taxes · '+money(q.cents[0]+q.cents[3]),'Airline change penalty · '+money(q.cents[1]),q.cents[2]?'FareTransit service fee · '+money(q.cents[2]):'','Total payable (original quote) · '+money(q.total)),
- block('Payment authorization / customer decision',q.merchant,q.methodLabel||q.method,q.card?.match(/^.*?ending \d{4}/)?.[0],c?.action||'No decision recorded',c?.signature,c?.recipient,c?.at,c?.timezone,c?.currency&&'Authorized · '+money(c.amountCents),c?.methodRef&&'Method reference · '+c.methodRef,c?.last4&&'Ending '+c.last4,c?.ip,c?.browser,...(c?.statements||[])),
+ block('Payment authorization / customer decision',q.merchant,q.methodLabel||q.method,q.card?.match(/^.*?ending \d{4}/)?.[0],c?.action||'No decision recorded',c?.signature,c?.recipient,c?.at,c?.timezone,c?.currency&&'Authorized · '+money(c.amountCents),c?.methodRef&&'Method reference · '+c.methodRef,c?.last4&&'Ending '+c.last4,c?.ip,c?.browser,...(c?.statements||[]),...(c?.checkboxAcceptances||[]).map(v=>v.title+' · '+(v.accepted===true?'Accepted':'Not accepted')+' · '+v.acceptedAt+' · '+v.authorizationReference+' · '+v.termsVersion),c?.signatureDeclaration),
  block('Important payment & refund disclosure',...disclosures),
  block('Change and cancellation terms · '+(accepted?'Accepted terms':'Quoted conditions only'),c?.termsVersion||q.termsVersion,...terms),
  block('Important travel information',q.note),
@@ -139,12 +139,33 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  if(approved){
   pair('Electronic signature',c.signature);
   pair('Method',q.methodLabel||c.method);
-  pair('Recipient',c.recipient);
+  pair('Customer email',c.recipient);
  }
  pair('Terms version',termsAccepted?c.termsVersion:q.termsVersion);
  if(approved&&!acceptedAgreement)paragraph('Legacy authorization — only declarations and conditions actually saved with this record are evidence of acceptance. The current expanded wording has not been added.',9,false,muted);
  const recordedStatements=approved?c.statements:agreement?.declarations;
- if(recordedStatements?.length){
+ // Only the committed acceptance array is evidence of individual checkboxes;
+ // never derive a positive acceptance flag from a quoted or legacy declaration.
+ const checkboxRecords=approved&&Array.isArray(c.checkboxAcceptances)?c.checkboxAcceptances:null;
+ if(agreement?.paymentDisclosures?.length){
+  paragraph('Important payment & authorization information (original email disclosure)',10,true,wine);
+  for(const d of agreement.paymentDisclosures)paragraph(d.title+' — '+d.text,9);
+ }
+ if(checkboxRecords?.length){
+  paragraph('Mandatory checkbox acceptance records',10,true,wine);
+  for(const [i,v] of checkboxRecords.entries())card([
+   {text:'Checkbox '+(i+1)+' — '+v.title,bold:true,color:wine,size:10},
+   {text:v.text,size:9.5},
+   {text:'Accepted: '+(v.accepted===true?'Yes':'No / not recorded')+' · '+(v.accepted===true?utc(v.acceptedAt):'No acceptance timestamp'),bold:true,color:navy,size:9},
+   {text:'Authorization ref. '+(v.authorizationReference||'Not recorded')+' · Terms '+(v.termsVersion||'Not recorded'),color:muted,size:8.5}
+  ],true);
+  if(c.signatureDeclaration){paragraph('Electronic signature declaration',9,true,wine);paragraph(c.signatureDeclaration,9.5);}
+ }else if(agreement?.checkboxes?.length&&!approved){
+  paragraph('Mandatory checkboxes — quoted declarations only',10,true,wine);
+  for(const [i,v] of agreement.checkboxes.entries())card([{text:'Checkbox '+(i+1)+' — '+v.title,bold:true,color:wine,size:10},{text:v.text,size:9.5},{text:'Acceptance not recorded · No acceptance timestamp',color:muted,size:9}],true);
+ }
+ if(checkboxRecords?.length||agreement?.checkboxes?.length&&!approved){/* rendered above */}
+ else if(recordedStatements?.length){
   paragraph(approved?'Exact recorded customer declarations':'Quoted customer declarations — not accepted',10,true,wine);
   for(const [i,v] of recordedStatements.entries())card([{text:v,size:i===0?10:9.5}],i===0);
  }else paragraph(approved?'No customer declarations were stored.':'No signed customer declaration.',9,false,muted);

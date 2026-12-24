@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {evidencePDF,evidenceFilename} from '../src/modules/backoffice/change-record.mjs';
-import {evidence,declarations,reviewDigest,version,legacyVersion,conditions,buildPaymentAgreement,money} from '../src/modules/backoffice/change-authorization.mjs';
+import {evidence,declarations,reviewDigest,agreementVersion as version,legacyVersion,conditions,buildPaymentAgreement,money} from '../src/modules/backoffice/change-authorization.mjs';
 
 const when='2026-12-24T17:23:01.474Z';
 const original={carrier_code:'DL',flight_number:'1001',from:'BOS',to:'ATL',departure_date:'2027-12-10',arrival_date:'2027-12-10',departure_time:'09:00',arrival_time:'11:50',cabin:'Economy'};
