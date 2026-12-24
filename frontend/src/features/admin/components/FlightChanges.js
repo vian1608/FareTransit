@@ -61,16 +61,16 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  <details><summary>Archived text &amp; consent details</summary>
  {r.consent?.termsVersion&&<><p>{r.consent.recipient} · {r.consent.termsVersion} · {r.consent.currency} {(r.consent.amountCents/100).toFixed(2)} · {r.consent.timezone}</p>
  <p style={{overflowWrap:'anywhere'}}>Method reference · {r.consent.methodRef||q.method} · Snapshot SHA-256 · {r.consent.snapshotHash}</p>
- {r.consent.conditions.map((v,i)=><p key={i}>{v}</p>)}</>}
+ {r.consent.conditions?.map((v,i)=><p key={i} style={{whiteSpace:'pre-line'}}>{v}</p>)}</>}
  <p>{q.card}</p>
  {q.summary?q.summary.map((s,i)=><p key={i}>{s}</p>):<><p>{q.terms}</p>{q.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}</>}
- {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s}>{s}</p>)}</>}
+ {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s} style={{whiteSpace:'pre-line'}}>{s}</p>)}{r.consent.reviewConfirmations?.map(s=><p key={s}>{s}</p>)}</>}
  </details>
  {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference} {e.response&&" · Gateway code "+e.response} {e.type} {e.eventId}</p>)}
  <h4>Supporting records</h4>
  {r.activity?.map(a=><p key={a.id} style={{overflowWrap:'anywhere'}}>{labels[a.kind]} · {a.reference} · {a.actor} · {a.created_at}</p>)}
  <label>Record type<select value={kind} onChange={e=>choose(e.target.value)}>
- {Object.entries(labels||{}).filter(([v])=>v!=='sent'&&(v!=='remittance'||r.settlement)&&(v!=='reissue_failed'||(r.consent?.action==='approve'&&!r.reissue))).map(([v,label])=><option key={v} value={v}>{label}</option>)}
+ {Object.entries(labels||{}).filter(([v])=>v!=='sent'&&(v!=='remittance'||r.settlement)&&(v!=='airline_submitted'||r.consent?.action==='approve'&&(!q.total||r.settlement))&&(v!=='reissue_failed'||(r.consent?.action==='approve'&&!r.reissue))).map(([v,label])=><option key={v} value={v}>{label}</option>)}
  </select></label>
  <label>Receipt, case or message reference only · no card details<input value={reference} maxLength={180} onChange={e=>enter(e.target.value)}/></label>
  <button type="button" disabled={busy||!reference.trim()} onClick={record}>Save supporting reference</button>

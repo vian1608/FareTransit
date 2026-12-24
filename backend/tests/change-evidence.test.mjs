@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,randomUUID} from 'node:crypto';
-import {version,evidence,declarations,paymentStatus,status} from '../src/modules/backoffice/change-authorization.mjs';
+import {version,evidence,declarations,conditions,buildPaymentAgreement,reviewDigest,paymentStatus,status} from '../src/modules/backoffice/change-authorization.mjs';
 import {gatewayPatch,verifiedEvent} from '../src/modules/backoffice/change-gateway.mjs';
 import {resendBody,delivery} from '../src/modules/emails/change-resend.mjs';
 const q={code:'DEMO',passengers:[{name:'A',role:'adult'},{name:'B',role:'CHD'},{name:'C',role:'infant'},{name:'D'}],
  changes:[],termsVersion:version,terms:'Sample fare terms',total:120001,cents:[120000,1,0,0],method:'link',checkout:'https://collectcheckout.com/r/example',order:'FT-'+randomUUID()};
+q.policyText=conditions(q);q.paymentAgreement=buildPaymentAgreement(q);
 const r={quote:q,id:randomUUID(),recipient:'example@example.invalid',state:'pending',expires_at:'2099-01-01',events:[]};
 const link='https://www.faretransit.com/change-review.html#sample';
-const body={action:'approve',accepted:true,signature:'A Smith',ack:declarations(q),version};
+const body={action:'approve',accepted:true,signature:'A Smith',ack:declarations(q),reviewAck:q.paymentAgreement.reviewConfirmations,reviewDigest:reviewDigest(q),version};
 const approved={...r,state:'approved',consent:evidence(r,body)};
 test('approval captures exact terms, amount and recipient, no checkout secret',()=>{
  const c=approved.consent;
@@ -36,11 +37,12 @@ test('categorized manifest, quote-only or expired requests never provide checkou
 });
 test('stored method bound to holder and masked on email',()=>{
  const card={...q,method:'saved',checkout:null,card:'Visa ending 1234',last4:'1234',holder:'A Smith',billing:'••••, Rome, Italy',methodRef:randomUUID()};
+ card.paymentAgreement=buildPaymentAgreement(card);
  const row={...r,quote:card};
  const html=resendBody(row,link).html;
  assert.match(html,/Authorize payment of USD/);assert.match(html,/Rome, Italy/);
  assert.ok(!html.includes(card.methodRef));
- const ok={...body,ack:declarations(card)};
+ const ok={...body,ack:declarations(card),reviewAck:card.paymentAgreement.reviewConfirmations,reviewDigest:reviewDigest(card)};
  assert.equal(evidence(row,ok).methodRef,card.methodRef);
  assert.throws(()=>evidence(row,{...ok,signature:'Other Person'}));
  assert.doesNotMatch(resendBody(row,null).html,/Visa ending|A Smith|Rome, Italy/);
