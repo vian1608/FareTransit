@@ -79,7 +79,9 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  <button type="button" disabled={busy||!reference.trim()} onClick={record}>Save supporting reference</button>
  {r.reissue&&<p>Confirmed PNR · {r.reissue.pnr}</p>}
  </details>
- {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/></article>;
+ {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy||['sending','uncertain'].includes(r.delivery?.state)} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}{(!r.delivery||r.delivery.state==='sent')
+ ?<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/>
+ :<p>Initial email delivery must be reconciled before any separate resend.</p>}</article>;
 }
 export default function FlightChanges({id}){
  const [data,setData]=useState(),[draft,setDraft]=useState(null),[draftEvents,setDraftEvents]=useState([]),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
