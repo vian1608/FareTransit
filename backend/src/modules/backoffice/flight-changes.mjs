@@ -19,7 +19,21 @@ const read=async q=>{const {data,error}=await q;if(error)throw error;return data
 const run=fn=>async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{res.json({success:true,data:await fn(req)})}
- catch(e){res.status(409).json({success:false,error:{message:e.safe?e.message:'Request unavailable or changed. Refresh and check history before retrying.'}})}
+ catch(e){
+  const operation=req.body?.mode==='send'?'send':req.body?.mode==='preview'?'preview':req.method;
+  const code=typeof e?.code==='string'?e.code:'UNEXPECTED';
+  // Server-side evidence only. Never return database/SMTP details or stack traces to customers.
+  console.error('[FlightChanges] request failed',{
+   operation,bookingId:req.params.id,requestId:req.params.request||null,
+   code,dbMessage:String(e?.message||'Unknown failure').slice(0,500),
+   dbHint:String(e?.hint||'').slice(0,300)
+  });
+  const conflict=/(Booking changed|Itinerary changed|Invalid evidence update)/i.test(String(e?.message||''));
+  const message=e?.safe?e.message:conflict
+   ?'This flight-change request has been updated since your last review. Please review the latest itinerary and charges before submitting again.'
+   :'The flight-change request could not be submitted. No successful email dispatch has been confirmed. Check request history before retrying.';
+  res.status(conflict?409:e?.safe?422:500).json({success:false,error:{code:conflict?'CHANGE_CONFLICT':e?.safe?'CHANGE_VALIDATION':'CHANGE_SUBMISSION_FAILED',message}});
+ }
 };
 const person=p=>({id:p.id,role:p.role,primary:p.is_primary,name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' ')});
 const edit='bookings.flights.edit',manage='payments.authorization.manage';
