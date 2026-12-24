@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import {acceptance,version,policy} from '../src/modules/backoffice/change-policy.mjs';
-import {conditions,declarations,evidence,reviewDigest,paymentStatus} from '../src/modules/backoffice/change-authorization.mjs';
+import {conditions,declarations,evidence,reviewDigest,paymentStatus,changeConditionSections,money} from '../src/modules/backoffice/change-authorization.mjs';
 import {activity,sections} from '../src/modules/backoffice/change-record.mjs';
 import {resendBody} from '../src/modules/emails/change-resend.mjs';
+import {renderChangeProposal,renderChangeProposalText} from '../src/modules/emails/flight-change-proposal.mjs';
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
 const request=(cents=[12345,0,0,0])=>{
  const total=cents.reduce((a,b)=>a+b);
@@ -68,4 +70,86 @@ test('public policy, email, CRM, page and PDF use matching version and archived 
  r.state='approved';r.consent.conditions=['Frozen older conditions'];
  assert.match(resendBody(r,null).html,/Frozen older conditions/);
  assert.match(JSON.stringify(sections(r)),/Frozen older conditions/);
+});
+
+const ordered=(text,...parts)=>{
+ let cursor=-1;
+ for(const part of parts){const next=text.indexOf(part,cursor+1);assert.ok(next>cursor,'Missing or out of order: '+part);cursor=next;}
+};
+const visible=html=>html.replace(/<[^>]+>/g,'').replaceAll('&amp;','&');
+const example=()=>{
+ const r=request([157378,0,0,0]);
+ Object.assign(r.quote,{summary:['Please review your flights.','Review before departure.','FareTransit'],methodLabel:'Payment link',merchant:'FareTransit LLC',note:'Check passports and baggage.'});
+ return r;
+};
+test('preview, initial and resent HTML/text put authorization directly after the total with one disclosure',()=>{
+ const r=example(),q=r.quote,before=JSON.stringify(q),digest=reviewDigest(q);
+ const {html,text}=resendBody(r,url),preview=renderChangeProposal({...q,previewOnly:true},null,null);
+ const sent=renderChangeProposal(q,null,url),plain=renderChangeProposalText(q,url);
+ for(const output of [visible(preview),visible(sent),visible(html),text,plain,renderChangeProposalText({...q,previewOnly:true},null)]){
+  const disclosure=policy[1][1],total=money(q.total);
+  ordered(output,'Original itinerary','Proposed itinerary','FLIGHT CHANGE PAYMENT SUMMARY','Total payable',total,'Complete your payment authorization','Pay and authorize '+total,disclosure,'Change and cancellation terms',policy[0][1],'Important travel information',q.note,'Customer Support');
+  assert.equal(output.split(disclosure).length-1,1);
+  assert.match(output,/Total payable\s*(?:·\s*)?USD\s1,573\.78\s*Complete your payment authorization/);
+  for(const [,wording] of policy)assert.equal(output.split(wording).length-1,1);
+ }
+ for(const output of [sent,html,text,plain]){assert.equal(output.split(url).length-1,1);assert.ok(!output.includes(q.checkout));}
+ assert.ok(!preview.includes(url));assert.match(preview,/aria-disabled="true"/);
+ assert.equal(JSON.stringify(q),before);assert.equal(reviewDigest(q),digest);
+});
+test('saved, waiver, contact-only and read-only variants preserve ordering and do not introduce a payment link',()=>{
+ const r=example(),q=r.quote;
+ const saved={...q,method:'saved',methodLabel:'Card on file',checkout:null,holder:'Sample Traveler',card:'Visa ending 1234'};
+ const html=renderChangeProposal(saved,null,url),text=renderChangeProposalText(saved,url);
+ for(const out of [visible(html),text])ordered(out,'Total payable','Payment method & authorization','Visa ending 1234','Authorize payment of '+money(q.total),policy[1][1]);
+ const contact={...q,method:'contact',methodLabel:'Contact FareTransit',checkout:null};
+ for(const out of [visible(renderChangeProposal(contact,null,null)),renderChangeProposalText(contact,null)]){
+  ordered(out,'Total payable','Payment authorization','Contact FareTransit for a secure payment option',policy[1][1]);assert.ok(!out.includes(url));
+ }
+ const copy=resendBody({...r,state:'approved',quote:saved},null);
+ for(const out of [copy.html,copy.text]){assert.doesNotMatch(out,/change-review|Visa ending|collectcheckout/);assert.ok(out.includes(policy[1][1]));}
+ const waiver=request([0,0,0,0]);const free=resendBody(waiver,url);
+ for(const out of [visible(free.html),free.text]){ordered(out,'Total payable','Confirm your itinerary','Review & Authorize Changes','Change and cancellation terms');assert.doesNotMatch(out,/Pay and authorize|Your payment will be collected/);}
+});
+test('evidence PDF section order preserves the frozen consent and excludes actionable links',()=>{
+ const r=example(),q=r.quote;
+ r.consent=evidence(r,approve(q));r.state='approved';
+ const before=JSON.stringify(r),blocks=sections(r),headings=blocks.map(v=>v.heading);
+ assert.deepEqual(headings.slice(2,9),['Original itinerary','Proposed itinerary','Flight change payment summary','Payment authorization / customer decision','Important payment & refund disclosure','Change and cancellation terms · Accepted terms','Important travel information']);
+ assert.equal(blocks[4].lines.at(-1),'Total payable (original quote) · '+money(q.total));
+ assert.equal(blocks[5].lines.includes('Authorized · '+money(q.total)),true);
+ assert.deepEqual([...blocks[6].lines,...blocks[7].lines.slice(1)].sort(),r.consent.conditions.slice().sort());
+ assert.equal(JSON.stringify(r),before);assert.doesNotMatch(JSON.stringify(blocks),/collectcheckout|change-review.html/);
+});
+
+// Exercise the actual secure-page script without a live booking or payment gateway.
+class Element {
+ constructor(tag){this.tag=tag;this.children=[];this.text='';}
+ set textContent(v){this.text=String(v??'');this.children=[];}
+ get textContent(){return this.text+this.children.map(c=>typeof c==='string'?c:c.textContent).join(' ');}
+ append(...children){this.children.push(...children);}
+ replaceChildren(){this.children=[];this.text='';}
+ focus(){this.focused=true;}
+ find(tag){return [this,...this.children.flatMap(c=>typeof c==='string'?[]:c.find(tag))].filter(el=>el.tag===tag);}
+ checkValidity(){return this.find('input').every(c=>!c.required||(c.type==='checkbox'?c.checked:!!c.value));}
+}
+test('secure review and printable authorization maintain order; only signed consent releases checkout',async()=>{
+ const r=example(),q=r.quote,details=new Element('div'),msg=new Element('p'),requests=[];
+ const view={...q,passengers:q.passengers.map(p=>p.name),reference:r.id,available:true,version,until:r.expires_at,conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),statements:declarations(q),reviewDigest:reviewDigest(q),checkout:undefined};
+ const script=read('../../frontend/public/change-review.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+ await vm.runInNewContext(script,{location:{hash:'#'+'a'.repeat(64),pathname:'/change-review.html'},history:{replaceState(){}},document:{getElementById:id=>id==='details'?details:msg,createElement:tag=>new Element(tag)},fetch:async(_url,{body})=>{
+  const request=JSON.parse(body);requests.push(request);
+  if(request.action==='view')return {json:async()=>({success:true,data:view})};
+  assert.equal(request.action,'approve');assert.equal(request.signature,'Sample Traveler');assert.equal(request.accepted,true);assert.equal(request.reviewDigest,view.reviewDigest);assert.deepEqual(request.ack,view.statements);
+  return {json:async()=>({success:true,data:{reference:r.id,at:'2026-12-24T12:00:00Z',checkout:q.checkout}})};
+ }});
+ const total=money(q.total).replace(/\s/g,' '),review=details.find('button')[0];
+ ordered(details.textContent,'Original itinerary','Proposed itinerary','Flight change payment summary','Total payable','Complete your payment authorization','Review terms & authorize '+total,'Important payment & refund disclosure',policy[1][1],'Change and cancellation terms','Important travel information','AUTHORIZE PAYMENT OF '+total);
+ assert.equal(details.find('a').length,0);review.onclick();assert.equal(requests.length,1);assert.ok(details.find('h2').find(el=>el.textContent==='Important payment & refund disclosure').focused);
+ const f=details.find('form')[0];f.onsubmit({preventDefault(){}});assert.equal(requests.length,1);
+ for(const input of f.find('input'))if(input.type==='checkbox')input.checked=true;else input.value='Sample Traveler';
+ f.onsubmit({preventDefault(){}});await new Promise(setImmediate);
+ assert.equal(requests.length,2);assert.equal(details.find('a')[0].href,q.checkout);
+ ordered(details.textContent,'Total payable (original quote)','Payment authorization / customer decision','Continue to secure payment · '+total,'Important payment & refund disclosure','Change and cancellation terms','Important travel information');
+ assert.equal(details.textContent.split(policy[1][1]).length-1,1);assert.equal(details.find('form').length,0);
 });

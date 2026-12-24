@@ -151,7 +151,7 @@ function Wizard({data,path,refresh}){
  <details><summary>Edit email and fare conditions</summary>{input('subject','Subject')}{area('intro','Opening')}{area('terms','Refund, cancellation and fare conditions')}{area('note','Travel and baggage information')}</details>
  <label><input type="checkbox" checked={!!x.verified} onChange={e=>update({verified:e.target.checked})}/> I verified flight eligibility, passenger selection, connections, fees and fare conditions with the airline.</label></>}
  {step===3&&mail&&<><h3>{mail.subject}</h3><p>To · {mail.to} {mail.card}</p>
- {mail.html?<iframe sandbox="" title="Flight change email preview" srcDoc={mail.html} style={{border:0,width:'100%',height:'65vh'}}/>:<article>{mail.summary.map((s,i)=><p key={i}>{s}</p>)}<strong>{mail.canAuthorize?'Authorize & Confirm Changes':'Quote only'}</strong></article>}
+ {mail.html?<iframe sandbox="" title="Flight change email preview" srcDoc={mail.html} style={{border:0,width:'100%',height:'65vh'}}/>:<article>{(mail.text?mail.text.split('\n\n'):mail.summary).map((s,i)=><p key={i}>{s}</p>)}</article>}
  <p>Use Back to edit the email, charges or itinerary. {mail.canAuthorize?'Sending requests approval only.':'This email does not request authorization.'} Verify payment and airline reissue externally.</p></>}
  {error&&<p role="alert">{error}</p>}
  <footer>{step>0&&<button className="fcText" type="button" onClick={()=>{warn('');go(step-1)}}>Back</button>}
