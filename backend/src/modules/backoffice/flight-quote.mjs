@@ -18,7 +18,7 @@ export function quote(b,people,segments,input){
  });
  requireThat(Array.isArray(fees)&&fees.length===4&&fees.every(f=>/^\d{1,6}(\.\d{1,2})?$/.test(f)),'Enter four nonnegative USD amounts');
  const cents=fees.map(f=>Math.round(Number(f)*100)),total=cents.reduce((a,b)=>a+b,0);
- requireThat(total?['link','saved'].includes(method):method==='waiver','Check collection method and total');
+ requireThat(total?['link','saved','contact'].includes(method):method==='waiver','Check collection method and total');
  let checkout=null;
  if(method==='link'){
  requireThat(/^https:\/\/collectcheckout\.com\/r\/[a-zA-Z0-9_-]{6,100}$/.test(input.link),'Use a unique Collect Checkout payment link');

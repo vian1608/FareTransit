@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {delivery,resendBody} from '../src/modules/emails/change-resend.mjs';
-const q={code:'TEST',summary:['Hi','Deadline','Fare Transit'],passengers:[{name:'Test & Co'}],changes:[{previous:'old',proposed:'new'}],cents:[123,0,0,0],total:123,method:'link',checkout:'PRIVATE',terms:'Sample'};
+const q={code:'TEST',summary:['Hi','Deadline','Fare Transit'],passengers:[{name:'Test & Co'}],changes:[{previous:'old',proposed:'new'}],cents:[123,0,0,0],total:123,method:'link',checkout:'https://collectcheckout.com/r/PRIVATE',terms:'Sample'};
 const r={state:'pending',expires_at:'2099-01-01',quote:q};
 const to='client@example.com',alt='second@example.com';
 test('pending original and verified alternate',()=>{
@@ -11,7 +11,7 @@ test('pending original and verified alternate',()=>{
  for(const email of ['bad',to+','+alt,to+'\nBcc:'+alt])assert.throws(()=>delivery(r,to,email,true));
 });
 test('only billing recipient gets saved card link',()=>{
- const saved={...r,quote:{...q,method:'saved'}};
+ const saved={...r,quote:{...q,method:'saved',holder:'Tester',card:'Visa ending 1234'}};
  assert.ok(delivery(saved,to).approval);
  assert.equal(delivery(saved,to,alt,true).approval,false);
 });
@@ -41,7 +41,7 @@ test('older nine-passenger review email restores two outbound legs and distinct 
  const quote={...q,original,revised,passengers:Array.from({length:9},(_,i)=>({name:'Traveler '+i})),cents:[157378,0,0,0],total:157378};
  const {html}=resendBody({...r,state:'review',quote},null,()=> 'Delta Air Lines',{});
  assert.equal(html.split('<b>Segment ').length-1,6);
- for(const item of ['9 travelers','Traveler 8','OUTBOUND JOURNEY (CONNECTING FLIGHTS)','RETURN JOURNEY','LAYOVER 1h 27m','Dec 27, 2026','Dec 29, 2026','Flight DL 1823','/airlines/dl.png','Needs review','FLIGHT CHANGE BREAKDOWN'])assert.ok(html.includes(item),item);
+ for(const item of ['9 travelers','Traveler 8','OUTBOUND JOURNEY (CONNECTING FLIGHTS)','RETURN JOURNEY','LAYOVER 1h 27m','Monday, December 21, 2026','Tuesday, December 29, 2026','Dec 27, 2026','Dec 29, 2026','Updated','Unchanged','Flight DL 1823','/airlines/dl.png','Needs review','FLIGHT CHANGE PAYMENT SUMMARY'])assert.ok(html.includes(item),item);
  assert.match(html,/USD\s1,573\.78/);
  assert.doesNotMatch(html,/Outbound · Outbound|change-review|PRIVATE|Authorize Changes|undefined/);
 });

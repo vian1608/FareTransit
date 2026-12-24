@@ -17,7 +17,7 @@ const render=(override={})=>{
 test('all current and replacement segments, connections, airline fallbacks and one authorization URL',()=>{
  const html=render();
  assert.equal(html.split('<b>Segment ').length-1,7);
- for(const item of ['1h 27m','1h 45m','Baggage · 1PC','TEST12','Morgan Lee','ZZ 222','Delta Air Lines','/airlines/dl.png','Review &amp; Authorize Changes'])assert.ok(html.includes(item),item);
+ for(const item of ['1h 27m','1h 45m','Baggage · 1PC','TEST12','Morgan Lee','ZZ 222','Delta Air Lines','/airlines/dl.png','Pay and authorize USD'])assert.ok(html.includes(item),item);
  assert.equal(html.split(link).length-1,1);
  assert.doesNotMatch(html,/collectcheckout|Other Passenger|DL DL|<script|onclick|undefined/);
  assert.match(html,/USD\s1,023.05/);assert.match(html,/USD\s1,085.10/);

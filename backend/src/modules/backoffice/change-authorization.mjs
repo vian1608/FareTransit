@@ -1,0 +1,52 @@
+import crypto from 'node:crypto';
+import {isIP} from 'node:net';
+import {field, requireThat as check} from './flight-quote.mjs';
+
+export const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',currencyDisplay:'code'}).format(n/100);
+export const version='FT-change-2026-12-v2';
+export const digest=v=>crypto.createHash('sha256').update(v).digest('hex');
+export function available(q){
+ if(q.total===0)return q.method==='waiver';
+ if(q.method==='link')return typeof q.checkout==='string'&&/^https:\/\/collectcheckout\.com\/r\/[a-zA-Z0-9_-]{6,100}$/.test(q.checkout);
+ return q.method==='saved'&&!!q.holder&&!!q.card?.match(/ending \d{4}\b/);
+}
+export function conditions(q){
+ return [
+ 'Check all passenger names, airports, dates, local times and connections. Contact FareTransit before signing if any detail is incorrect.',
+ 'Only the listed changes are requested. Airline availability, approval and schedule changes may affect reissue. A different itinerary or price requires new consent.',
+ q.total?'The total includes the listed fare difference, taxes, airline penalties and FareTransit service fee. Payment is subject to the payment provider’s applicable terms. Approval alone does not confirm payment or ticketing.':'No additional payment is required for this change.',
+ 'Cancellation, refund and future change options depend on the applicable fare rules below. Your applicable refund rights remain unaffected.',
+ q.terms
+ ].filter(Boolean);
+}
+export function declarations(q){
+ return ['I confirm the proposed flights and passenger details for booking '+q.code+'.',
+ q.total?'I am the cardholder and authorize FareTransit LLC to charge '+money(q.total)+' '+(q.method==='saved'?'to '+q.card:'through secure checkout')+' once for this flight change.':'I acknowledge there is no additional collection.',
+ 'I accept the displayed terms, including fare, fee and cancellation conditions, and agree to sign electronically.'];
+}
+export function evidence(r,body,meta={}){
+ const q=r.quote,yes=body.action==='approve',statements=declarations(q);
+ check(['approve','decline'].includes(body.action));
+ if(yes){
+  check(available(q),'Please contact FareTransit for a secure payment option.');
+  check(body.accepted===true&&Array.isArray(body.ack)&&body.ack.length===statements.length&&statements.every((v,i)=>body.ack[i]===v)&&body.version===version,'Review the current terms and accept each declaration.');
+  check(field(body.signature,100).length>=2&&(!q.holder||q.holder.trim().toLowerCase()===body.signature.trim().toLowerCase()),'Type the cardholder’s full name.');
+ }
+ return {action:body.action,at:new Date().toISOString(),timezone:'UTC',reference:r.id,booking:q.code,
+ recipient:r.recipient||q.billingRecipient||null,method:q.method,methodRef:q.methodRef||(q.checkout?digest(q.checkout):null),last4:q.last4||null,
+ ...(yes?{signature:body.signature.trim(),statements,termsVersion:version,conditions:conditions(q),amountCents:q.total,currency:'USD',
+ snapshotHash:digest(JSON.stringify(q))}:{}),
+ ...(meta.enabled?{ip:isIP(meta.ip||'')?meta.ip:null,browser:String(meta.ua||'').slice(0,256)}:{})};
+}
+export function paymentStatus(r){
+ if(!r.quote.total)return 'No balance';
+ if(r.settlement?.cents===r.quote.total)return 'Payment Successful';
+ const last=r.events?.filter(e=>['failed','processing'].includes(e.state)).at(-1);
+ if(last)return last.state==='failed'?'Payment Failed':'Payment Processing';
+ return r.consent?.action==='approve'?'Authorized':'Quoted';
+}
+export function status(r){
+ if(r.state==='pending'&&(Date.parse(r.expires_at)<=Date.now()||r.quote.deadline<=Date.now()))return 'Expired';
+ if(r.state==='pending'&&r.quote.method==='contact')return 'Quote only';
+ return ({pending:'Awaiting Customer Authorization',approved:'Authorized',paid:'Payment Successful',recorded:'Changes completed',review:'Needs review',void:'Closed',declined:'Authorization Declined'})[r.state];
+}

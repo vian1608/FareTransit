@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Flight change | Fare Transit</title>
-<style>body{background:#f3f6fa;color:#153050;font:16px/1.55 system-ui;margin:0}main{margin:4vh auto;max-width:620px;padding:5%;background:white;border-radius:18px}b{color:#046d71}h1{line-height:1.2}h2{font-size:18px;border-top:1px solid #dae2ea;padding-top:20px}p{overflow-wrap:anywhere}label{display:block;margin:16px 0}button,a,input[type=text]{font:inherit;box-sizing:border-box;border:1px solid #ccd6e0;border-radius:8px;background:white;padding:12px;width:100%}button,a{cursor:pointer;margin:5px 0}button[type=submit],a{display:block;background:#104da2;color:white;text-align:center}button:disabled{opacity:.6}</style></head>
-<body><main><b>FARE TRANSIT</b><h1>Review your flight change</h1><div id="details"></div><p role="status" id="msg">Opening your request…</p></main>
+<style>body{background:#f8f5f6;color:#153050;font:16px/1.55 system-ui;margin:0}main{margin:4vh auto;max-width:620px;padding:5%;background:white;border-radius:18px}b{color:#8b1236}h1{line-height:1.2}h2{font-size:18px;border-top:1px solid #dae2ea;padding-top:20px}p{overflow-wrap:anywhere}label{display:block;margin:16px 0}button,a,input[type=text]{font:inherit;box-sizing:border-box;border:1px solid #ccd6e0;border-radius:8px;background:white;padding:12px;width:100%}button,a{cursor:pointer;margin:5px 0}button[type=submit],a{display:block;background:#8b1236;color:white;text-align:center}button:disabled{opacity:.6}</style></head>
+<body><main><b>FareTransit · FLIGHT CHANGE SUMMARY</b><h1>Review your flight change</h1><div id="details"></div><p role="status" id="msg">Opening your request…</p></main>
 <script>
 const token=location.hash.slice(1),details=document.getElementById('details'),msg=document.getElementById('msg');
 history.replaceState(null,'',location.pathname);
@@ -9,7 +9,7 @@ async function call(action,extra={}){
  const res=await fetch('/api/backoffice/flight-change-response',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra})});
  const r=await res.json();if(!r.success)throw Error(r.error?.message||'Request unavailable');return r.data;
 }
-const money=n=>'USD '+(n/100).toFixed(2);
+const money=n=>'USD '+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 async function show(){
  if(!/^[a-f0-9]{64}$/.test(token))throw Error('Open the full link from your email.');
  const q=await call('view');msg.textContent='';
@@ -24,18 +24,19 @@ async function show(){
  add('p',q.note);
  }else for(const c of q.changes){add('h2','Current flight');add('p',c.previous);add('b','Proposed replacement');add('p',c.proposed)}
  add('h2','Additional charges');
- q.cents.forEach((n,i)=>!(q.revised&&i===3)&&add('p',[q.revised?'Fare and taxes':'Fare difference','Airline penalty','Agency fee','Taxes'][i]+' — '+money(n)));
+ q.cents.forEach((n,i)=>(i!==3||n!==0)&&add('p',[q.revised?'Fare and taxes':'Fare difference','Airline penalty','Agency fee','Taxes'][i]+' — '+money(n)));
  add('b','Total due · '+money(q.total));add('p',q.merchant);
- if(q.card)add('p',q.holder+' · '+q.card);
- add('h2','Conditions');add('p',q.terms);
+ if(q.card)add('p',[q.holder,q.card,q.billing].filter(Boolean).join(' · '));
+ add('h2','Terms · '+q.version);q.conditions.forEach(v=>add('p',v));
  add('p','Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact Fare Transit for corrections.');
+ if(!q.available){add('p','Contact support@faretransit.com for a secure payment option.');return}
  const f=add('form','');for(const statement of q.statements){const l=add('label','',f),c=add('input','',l);c.type='checkbox';c.required=true;l.append(' '+statement)}
  const sig=add('input','',add('label','Full legal name as electronic signature',f));sig.type='text';sig.required=true;sig.maxLength=100;
- const ok=add('button','Authorize & Confirm Changes',f);ok.type='submit';
+ const ok=add('button',q.total?'Authorize '+money(q.total)+' & confirm changes':'Authorize & Confirm Changes',f);ok.type='submit';
  const no=add('button','Decline change',f);no.type='button';
  async function submit(action){
  ok.disabled=no.disabled=true;
- try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity(),ack:q.statements});details.replaceChildren();if(action==='approve'){add('h2','Authorized · '+q.code);add('p',r.reference+' · '+new Date(r.at).toLocaleString());(q.summary||[]).forEach(v=>{if(!v.startsWith('Please review and sign'))add('p',v)});add('button','Print authorization').onclick=()=>window.print()}
+ try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity(),ack:q.statements,version:q.version});details.replaceChildren();if(action==='approve'){add('h2','Authorized · '+q.code);add('p',r.reference+' · '+new Date(r.at).toLocaleString());(q.summary||[]).forEach(v=>{if(!v.startsWith('Please review and sign'))add('p',v)});q.statements.forEach(v=>add('p',v));add('p',q.version);add('button','Print authorization').onclick=()=>window.print()}
  msg.textContent=action==='decline'?'Request declined.':'Approval recorded. This is not a payment receipt or ticket confirmation.';
  if(r.checkout)add('a','Continue to secure payment · '+money(q.total)).href=r.checkout;
  }catch(e){msg.textContent=e.message;ok.disabled=no.disabled=false}

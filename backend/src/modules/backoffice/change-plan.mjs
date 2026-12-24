@@ -77,13 +77,13 @@ export function build(b,people,legs,x,lookup,onJourney){
  const q=quote(b,people,legs,{...x,legs:p.targets,fees,method:amount?x.method:'waiver',reason:'Proposed flight change',eligibility:'Staff verified',merchant:x.merchant||'Fare Transit LLC'});
  const pnr=(x.pnr||'').trim().toUpperCase();
  check(!pnr||/^[A-Z0-9]{4,12}$/.test(pnr),'Check the airline confirmation number.');
- const method={link:'Payment link',saved:'Card on file',waiver:'No payment required'}[q.method];
+ const method={contact:'Contact FareTransit for secure payment',link:'Payment link',saved:'Card on file',waiver:'No payment required'}[q.method];
  const intro=field(x.intro,500),note=field(x.note,600);
  for(const v of [intro,note,q.terms,q.merchant])check(!/https?:|www\.|collectcheckout/i.test(v),'Keep links out of the email. Checkout is released after approval.');
  const summary=[intro,'Booking '+q.code+' · '+q.passengers.map(p=>p.name).join(', '),pnr?'Proposed airline reference · '+pnr:'',
  'Current itinerary',...p.original,'Proposed itinerary · airport local times',...p.revised,
- 'Total payable · '+usd(amount)+' · '+method+' · '+(amount?'Payment pending':'No balance'),
+ 'Total payable · '+usd(amount)+' · '+method+' · '+(amount?'Quoted':'No balance'),
  'Fare and taxes '+usd(q.cents[0])+' | Airline penalty '+usd(penalty)+' | Agency fee '+usd(agency),q.merchant,
- 'Change and cancellation terms',q.terms,note,'Please review and sign within 30 minutes or before departure, whichever comes first. Your flights remain subject to airline confirmation.','Fare Transit LLC'].filter(Boolean);
+ 'Change and cancellation terms',q.terms,note,q.method==='contact'?'Contact FareTransit for a secure payment option. This quote cannot be used for authorization.':'Please review and sign within 30 minutes or before departure, whichever comes first. Your flights remain subject to airline confirmation.','Fare Transit LLC'].filter(Boolean);
  return {...q,original:p.original,revised:p.revised,pnr,methodLabel:method,subject:field(x.subject,140),summary,note,deadline:Math.min(...legs.filter(l=>x.groups.includes(l.group)).map(l=>l.start),...x.groups.map(g=>parseBlock(x.commands[g])[0].start))};
 }
