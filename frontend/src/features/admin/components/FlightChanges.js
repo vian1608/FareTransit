@@ -158,6 +158,7 @@ function Wizard({data,path,refresh,savedDraft}){
    boPost(path+'/draft/resume',{draftId:saved.id}).catch(e=>warn(e.message));
  }
  async function startNew(){
+   if(!window.confirm('Archive the saved draft and start a new flight change? The previous draft will remain in audit history.'))return;
    wait(true);warn('');
    try{
      if(saved)await boPost(path+'/draft/reset',{draftId:saved.id,revision:saved.revision});
