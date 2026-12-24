@@ -21,9 +21,14 @@ test('booking evidence layout and isolation',async t=>{
   assert.ok(!alpha.includes('Bravo') && !bravo.includes('Alpha'));
   assert.match(alpha,/JFK → PUJ/);
   assert.match(alpha,/García/);
-  assert.match(alpha,/Delta Air Lines\s+1609\.32 +USD/);
-  assert.match(alpha,/Merchant split sum +2688\.96 +USD/);
-  assert.match(alpha,/Page 1 of 1/);
+  assert.match(alpha,/Delta Air Lines\s+1,609\.32 +USD/);
+  assert.match(alpha,/Merchant split sum +2,688\.96 +USD/);
+  assert.match(alpha,/Page 1 of [2-9]/);
+  assert.match(alpha,/BOOKING AUTHORIZATION EVIDENCE/);
+  assert.match(alpha,/Customer payment authorization & consent/);
+  assert.match(alpha,/Electronic authorization recorded/);
+  assert.match(alpha,/Individual payment checkbox events/);
+  assert.ok(!alpha.includes('abcdef01234567890123456789'));
   assert.equal(long.match(/García/g).length,90);
   assert.ok(long.split('\f').filter(Boolean).every(page=>page.trim().length>300));
   const bad=data();
@@ -31,4 +36,76 @@ test('booking evidence layout and isolation',async t=>{
   assert.match(await extract(bad),/REVIEW REQUIRED/);
   bad.authorization_snapshot.consent_text+='edited';
   await assert.rejects(render(bad),/HASH_MISMATCH/);
+});
+
+test('immutable original booking evidence and operational statuses remain distinct',async t=>{
+  t.mock.method(validator,'validateBookingIntegrity',async()=>({valid:true}));
+  const e=data();
+  const s=e.authorization_snapshot;
+  s.policies={authorizationScope:'Original saved scope only.',reauthorization:'Original saved reauthorization condition.'};
+  s.paymentMethod={brand:'Visa',last4:'4321'};
+  e.authorization.cardLast4='9876';
+  e.booking={...e.booking,status:'TICKETED',paymentStatus:'PENDING',customerEmail:'new@example.org',totalAmount:9999};
+  e.consentText='REPLACEMENT TERMS MUST NEVER APPEAR';
+  e.passengers=[{firstName:'Wrong',lastName:'Passenger'}];
+  e.payments=[{booking_id:'unrelated',amount:9999,payment_status:'PAID'},{booking_id:e.booking.id,amount:'50.00',currency:'USD',payment_status:'PENDING',payment_provider:'TEST',provider_order_id:'fixture_txn_01'}];
+  const result=await extract(e);
+  assert.match(result,/AMOUNT AUTHORIZED: USD 2,688\.96/);
+  assert.match(result,/Visa · Ending in 4321/);
+  assert.match(result,/Original saved scope only\./);
+  assert.match(result,/Original saved reauthorization condition\./);
+  assert.match(result,/Payment status +PENDING/);
+  assert.match(result,/Booking status +TICKETED/);
+  assert.match(result,/not independent proof/);
+  assert.ok(!result.includes('REPLACEMENT TERMS')&&!result.includes('9999')&&!result.includes('Wrong Passenger')&&!result.includes('9876'));
+  assert.match(result,/not independently linked/);
+  assert.match(result,/fixture_txn_01/);
+  const changed={...e,booking:{...e.booking,id:'unrelated'}};
+  await assert.rejects(render(changed),/EVIDENCE_MISMATCH/);
+});
+
+test('multi-city canonical itinerary retains all segments in saved order',async t=>{
+  t.mock.method(validator,'validateBookingIntegrity',async()=>({valid:true}));
+  const e=data(),f=e.authorization_snapshot.itinerary_snapshot.outboundSegments[0];
+  e.authorization_snapshot.itinerary={journeys:[
+    {role:'OUTBOUND',label:'Trip 1',segments:[{...f,destinationCode:'ATL',flightNumber:'1001'},{...f,originCode:'ATL',flightNumber:'1002'}]},
+    {role:'RETURN',label:'Trip 2',segments:[{...f,originCode:'PUJ',destinationCode:'MIA',flightNumber:'1003'}]},
+    {role:'OTHER',label:'Trip 3',segments:[{...f,originCode:'MIA',destinationCode:'JFK',flightNumber:'1004'}]}
+  ]};
+  const text=await extract(e);
+  assert.match(text,/TRIP 3/);
+  assert.ok(text.indexOf('1001')<text.indexOf('1002') && text.indexOf('1002')<text.indexOf('1003') && text.indexOf('1003')<text.indexOf('1004'));
+  assert.ok(!text.includes('2974'));
+});
+
+test('legacy original terms, missing consent and zero balance do not invent evidence',async t=>{
+  t.mock.method(validator,'validateBookingIntegrity',async()=>({valid:true}));
+  const e=data();
+  const s=e.authorization_snapshot;
+  delete s.authorization_status;
+  e.authorization.status='ACCEPTED';
+  const legacy=await extract(e);
+  assert.match(legacy,/RECORDED CUSTOMER CONSENT/);
+  assert.match(legacy,/No separate policy text was archived/);
+  delete s.consent_text; delete s.consent_hash; delete s.accepted_at;
+  s.authorization_status='PENDING';
+  s.authorized_amount=0;
+  s.payment_splits=[];
+  const pending=await extract(e);
+  assert.match(pending,/CUSTOMER ACCEPTANCE NOT ESTABLISHED/);
+  assert.match(pending,/No payment amount authorized/);
+  assert.match(pending,/Original consent text unavailable/);
+  assert.doesNotMatch(pending,/RECORDED CUSTOMER CONSENT/);
+});
+
+test('long frozen consent wraps across pages without losing content',async t=>{
+  t.mock.method(validator,'validateBookingIntegrity',async()=>({valid:true}));
+  const e=data(),s=e.authorization_snapshot;
+  s.consent_text=Array.from({length:100},(_,i)=>'Clause '+String(i).padStart(3,'0')+' — The original payment consent is preserved as recorded.').join('\n');
+  s.consent_hash=createHash('sha256').update(s.consent_text).digest('hex');
+  const pdf=await render(e);
+  const output=execFileSync('pdftotext',['-layout','-','-'],{input:pdf}).toString();
+  for(let i=0;i<100;i++)assert.equal((output.match(new RegExp('Clause '+String(i).padStart(3,'0'),'g'))||[]).length,1);
+  assert.ok(output.split('\f').filter(v=>v.trim()).every(page=>page.includes('BOOKING AUTHORIZATION EVIDENCE')&&page.includes('Confidential authorization evidence')&&page.trim().length>300));
+  assert.match(output,/Page 1 of [3-9]/);
 });
