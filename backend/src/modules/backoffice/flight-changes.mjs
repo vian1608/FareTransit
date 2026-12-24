@@ -200,10 +200,18 @@ changes.post('/:id/:request',requirePermission(manage),run(async req=>{
 export const respond=run(async req=>{
  const {token,action}=req.body;
  check(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token));
- const r=await read(table().select('id,booking_id,quote,expires_at,recipient').eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).single());
+ const r=await read(table().select('id,booking_id,quote,expires_at,recipient,source_digest').eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).single());
  const q=r.quote;
  check(!q.deadline||q.deadline>Date.now(),'This proposal expired. Please contact Fare Transit.');
- await read(db.from('bookings').select('id').eq('id',r.booking_id).eq('updated_at',q.revision).is('deleted_at',null).eq('status','TICKETED').single());
+ let bookingCheck=db.from('bookings').select('id').eq('id',r.booking_id)
+   .is('deleted_at',null).eq('status','TICKETED');
+ if(!r.source_digest)bookingCheck=bookingCheck.eq('updated_at',q.revision);
+ await read(bookingCheck.single());
+ if(r.source_digest){
+   const current=await read(db.rpc('ft_current_change_source_digest',{p_booking_id:r.booking_id}));
+   check(current===r.source_digest,
+    'Passenger or original itinerary details changed. Request a new, reviewed authorization.');
+ }
  if(q.method==='saved'&&action!=='decline'){
   const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,card_last4,cardholder_name,billing_email,card_exp_year,card_exp_month').eq('booking_id',r.booking_id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
   check(card.id===q.methodRef&&hash(card.provider_payment_method_id)===q.providerHash&&card.card_last4===q.last4&&card.cardholder_name.trim()===q.holder&&card.billing_email===r.recipient&&Date.UTC(Number(card.card_exp_year),Number(card.card_exp_month),1)>Date.now(),'The saved method needs a new proposal. Please contact FareTransit.');
