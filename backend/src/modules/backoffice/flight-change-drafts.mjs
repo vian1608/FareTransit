@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import db from '../../integrations/supabase/supabase.client.mjs';
+import {requirePermission} from './backoffice.middleware.mjs';
 import env from '../../config/env.mjs';
 import {getAirlineName} from '../../shared/utils/airline-lookup.mjs';
 import {build} from './change-plan.mjs';
@@ -63,7 +64,8 @@ function saveError(e){
   throw e;
 }
 export function installFlightChangeDraftRoutes(router,{context,run}){
-  // All routes inherit the booking and payment management permissions on the parent router.
+  // Drafts include payment links and sensitive authorization content: payment-management privilege required.
+  router.use('/:id/draft',requirePermission('payments.authorization.manage'));
   router.get('/:id/draft',run(async req=>{
     const c=await context(req),current=sourceFields(c);
     const d=await activeDraft(c.b.id);
