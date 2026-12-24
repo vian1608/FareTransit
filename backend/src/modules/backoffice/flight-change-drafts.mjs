@@ -139,8 +139,15 @@ export function installFlightChangeDraftRoutes(router,{context,run}){
   }));
 
   router.post('/:id/draft/send',run(async req=>{
-    const c=await context(req),b=c.b,d=await activeDraft(b.id);
-    if(!d||d.id!==req.body.draftId)crash('DRAFT_NOT_FOUND','Your saved draft could not be found.');
+    const c=await context(req),b=c.b;
+    const d=await read(draftTable().select('*').eq('booking_id',b.id)
+      .eq('id',req.body.draftId).maybeSingle());
+    if(!d)crash('DRAFT_NOT_FOUND','Your saved draft could not be found.');
+    if(d.state==='sent'){
+      const sent=await read(db.from('ft_change_dispatches')
+        .select('request_id,sent_at,provider_id').eq('draft_id',d.id).maybeSingle());
+      return {status:'sent',requestId:sent?.request_id,sentAt:sent?.sent_at,providerId:sent?.provider_id};
+    }
     if(d.revision!==req.body.revision)crash('DRAFT_REVISION_CONFLICT','A newer draft exists. Review it before sending.');
     const changes=changesBetween(d.snapshot?.source,sourceFields(c));
     if(changes.length)crash('BOOKING_CHANGED','The booking changed: '+changes.join(', ')+'. Review the updated booking before sending.');
