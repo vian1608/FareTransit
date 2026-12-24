@@ -1,4 +1,5 @@
 import {activity,labels,sections,evidencePDF} from './change-record.mjs';
+import {installFlightChangeDraftRoutes} from './flight-change-drafts.mjs';
 import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal,renderChangeProposalText} from '../emails/flight-change-proposal.mjs';
@@ -28,11 +29,19 @@ const run=fn=>async(req,res)=>{
    code,dbMessage:String(e?.message||'Unknown failure').slice(0,500),
    dbHint:String(e?.hint||'').slice(0,300)
   });
+  const checkoutReused=code==='23505'&&/ft_change_checkout/.test(String(e?.message)+' '+String(e?.details||''));
+  const orderReused=code==='23505'&&/ft_change_order/.test(String(e?.message)+' '+String(e?.details||''));
   const conflict=/(Booking changed|Itinerary changed|Invalid evidence update)/i.test(String(e?.message||''));
-  const message=e?.safe?e.message:conflict
-   ?'This flight-change request has been updated since your last review. Please review the latest itinerary and charges before submitting again.'
-   :'The flight-change request could not be submitted. No successful email dispatch has been confirmed. Check request history before retrying.';
-  res.status(conflict?409:e?.safe?422:500).json({success:false,error:{code:conflict?'CHANGE_CONFLICT':e?.safe?'CHANGE_VALIDATION':'CHANGE_SUBMISSION_FAILED',message}});
+  const message=checkoutReused
+    ?'This payment checkout link was used on a previous flight-change request. Use a new, unique payment link.'
+    :orderReused?'This payment order reference was used before. Generate a new order reference.'
+    :e?.safe?e.message:conflict
+    ?'This flight-change request has been updated since your last review. Please review the latest itinerary and charges before submitting again.'
+    :'The flight-change request could not be submitted. No successful email dispatch has been confirmed. Check request history before retrying.';
+  const publicCode=checkoutReused?'PAYMENT_LINK_ALREADY_USED':orderReused?'ORDER_ALREADY_USED'
+    :e?.code&&e?.safe?e.code:conflict?'CHANGE_CONFLICT':e?.safe?'CHANGE_VALIDATION':'CHANGE_SUBMISSION_FAILED';
+  res.status(checkoutReused||orderReused||conflict?409:e?.safe?422:500)
+    .json({success:false,error:{code:publicCode,message}});
  }
 };
 const person=p=>({id:p.id,role:p.role,primary:p.is_primary,name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' ')});
@@ -50,6 +59,7 @@ async function context(req){
  const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class,stops').eq('booking_id',b.id));
  return {b,people:people.map(person),legs:normalize(source),history};
 }
+installFlightChangeDraftRoutes(changes,{context,run});
 changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
  const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
