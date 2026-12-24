@@ -1,93 +1,193 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Flight change | Fare Transit</title>
-<style>body{background:#f8f5f6;color:#153050;font:16px/1.55 system-ui;margin:0}main{margin:4vh auto;max-width:620px;padding:5%;background:white;border-radius:18px}b{color:#8b1236}h1{line-height:1.2}h2{font-size:18px;border-top:1px solid #dae2ea;padding-top:20px}p{overflow-wrap:anywhere}label{display:block;margin:16px 0}button,a,input[type=text]{font:inherit;box-sizing:border-box;border:1px solid #ccd6e0;border-radius:8px;background:white;padding:12px;width:100%}button,a{cursor:pointer;margin:5px 0}button[type=submit],.primary,a{display:block;background:#8b1236;color:white;text-align:center;font-weight:600}button:disabled{opacity:.6}.payment,.authorization,.disclosure{border:1px solid #d6dce2;border-radius:12px;padding:16px;margin:12px 0}.payment{background:#f8fafc}.payment h2,.authorization h2,.disclosure h2{border:0;padding:0;margin:0 0 10px;color:#8b1236}.payment p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:9px 0;border-top:1px solid #dae2ea}.payment p:last-child{border-top:2px solid #8b1236;color:#8b1236;font-weight:bold}.payment span:last-child{white-space:nowrap}.disclosure{border-left:4px solid #8b1236;background:#fff3f7}.authorization p:last-child,.disclosure p:last-child{margin-bottom:0}footer{border-top:1px solid #dae2ea;margin-top:24px;padding-top:12px;font-size:14px;color:#52657b}@media print{button,a{display:none}main{margin:0;padding:0}h2{break-after:avoid}p{break-inside:avoid}}</style></head>
-<body><main><b>FareTransit · FLIGHT CHANGE SUMMARY</b><h1>Review your flight change</h1><div id="details"></div><p role="status" id="msg">Opening your request…</p><footer>FareTransit LLC · Customer Support<br>+1 (800) 952-3332 · support@faretransit.com</footer></main>
-<script>
-const token=location.hash.slice(1),details=document.getElementById('details'),msg=document.getElementById('msg');
-history.replaceState(null,'',location.pathname);
-const add=(tag,text,parent=details)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
-async function call(action,extra={}){
- const res=await fetch('/api/backoffice/flight-change-response',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra})});
- const r=await res.json();if(!r.success)throw Error(r.error?.message||'Request unavailable');return r.data;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Flight change authorization | FareTransit</title>
+<style>
+:root{color-scheme:light;--wine:#8b1236;--wine-dark:#710d2a;--ink:#172b46;--muted:#52657b;--line:#dce3ea;--surface:#f4f6f8;--rose:#fbf2f5;--white:#fff;--radius:16px}
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:var(--ink);font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,input{font:inherit}button,a,input{ -webkit-tap-highlight-color:transparent}a{color:var(--wine);text-underline-offset:3px}button,a{transition:background-color .18s,border-color .18s,box-shadow .18s}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #b35d7a;outline-offset:3px}button:disabled{cursor:not-allowed;opacity:.65}h1,h2,h3,p{margin:0}p+ p{margin-top:9px}h1,h2,h3{line-height:1.26}h1{font-size:clamp(28px,4.2vw,42px);letter-spacing:-.035em}h2{font-size:clamp(20px,2.5vw,25px);letter-spacing:-.02em}h3{font-size:16px}img{display:block;max-width:100%}
+.site-header{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 10px #172b4607}
+.header-inner,.footer-inner{max-width:1120px;margin:0 auto;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:25px;letter-spacing:-.9px;font-weight:760;color:var(--wine);line-height:1.2}.brand img{width:34px;height:34px;border-radius:8px;object-fit:contain}
+.header-help{display:flex;align-items:center;gap:18px;font-size:13px;color:var(--muted)}.header-help a{font-weight:650;text-decoration:none}.secure-label{display:flex;align-items:center;gap:6px;font-weight:650;color:#365468}.secure-label::before{content:"";width:8px;height:8px;background:#42775c;border-radius:50%}
+main{max-width:1120px;margin:auto;padding:32px 28px 48px}
+.hero{background:var(--white);border:1px solid var(--line);border-top:4px solid var(--wine);border-radius:var(--radius);padding:28px 30px;box-shadow:0 6px 22px #172b4608;margin-bottom:24px}
+.eyebrow{font-size:12px;letter-spacing:.11em;text-transform:uppercase;font-weight:750;color:var(--wine);margin-bottom:8px}.hero-description{max-width:730px;color:var(--muted);margin-top:10px;font-size:16px}
+.greeting{margin-top:22px;border-top:1px solid var(--line);padding-top:20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:24px;align-items:start}.greeting h2{font-size:18px;letter-spacing:0}.greeting p{margin-top:5px}.booking-box{background:var(--rose);border:1px solid #eddae1;border-radius:12px;padding:15px 18px}.booking-box .label{font-size:11px;color:var(--wine);font-weight:750;letter-spacing:.08em;text-transform:uppercase}.booking-code{font-size:clamp(19px,2.4vw,24px);font-weight:740;letter-spacing:.015em;overflow-wrap:anywhere;margin:3px 0}.booking-passengers{font-size:13px;overflow-wrap:anywhere}
+.overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:20px}.overview-item{padding:14px 16px;background:var(--surface)}.overview-item .label{display:block;color:var(--muted);font-size:12px}.overview-value{display:block;font-weight:720;font-size:16px;margin-top:3px;overflow-wrap:anywhere}.overview-value.amount{color:var(--wine)}
+.section{margin-top:26px}.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}.section-heading p{color:var(--muted);font-size:13px;text-align:right}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:0 3px 14px #172b4606}.journey{border:1px solid var(--line);background:#fff;border-radius:var(--radius);margin:0 0 12px;overflow:hidden;box-shadow:0 3px 14px #172b4606}
+.journey.changed{border-color:#e1b7c5;border-left:4px solid var(--wine)}.journey-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#f0f3f6;border-bottom:1px solid var(--line)}.changed .journey-head{background:var(--rose)}
+.journey-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}.journey-title{font-size:13px;font-weight:780;letter-spacing:.07em;text-transform:uppercase}.journey-date{font-weight:720;font-size:17px;color:var(--ink)}.changed .journey-date{color:var(--wine)}
+.badge{display:inline-flex;align-items:center;font-size:11px;line-height:1.35;border:1px solid #cbd5df;border-radius:6px;padding:4px 8px;background:#fff;color:#41546b;font-weight:700;white-space:nowrap}.badge.changed,.badge.new{border-color:#ecc2d0;background:#f9e5ed;color:var(--wine)}.badge.unchanged{background:#eef2f5;color:#42546a}.badge.review{background:#fff4de;color:#795711;border-color:#efdcb3}
+.leg{padding:19px 22px}.leg+.leg{border-top:1px solid var(--line)}.airline-row{display:flex;align-items:center;gap:10px;min-width:0}.airline-logo{width:44px;height:30px;object-fit:contain}.airline-text{min-width:0;flex:1}.airline-name{font-weight:700;overflow-wrap:anywhere;font-size:14px}.flight-number{font-size:12px;color:var(--muted)}
+.flight-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,1.05fr) minmax(0,1fr);gap:15px;align-items:center;margin:19px 0 17px}.flight-point:last-child{text-align:right}.point-label{color:var(--muted);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.08em}.point-time{font-size:clamp(19px,3.1vw,30px);font-weight:760;letter-spacing:-.04em;line-height:1.15;white-space:nowrap;margin-top:4px}.airport-code{font-size:clamp(25px,3.7vw,36px);font-weight:780;letter-spacing:.015em;line-height:1.05;margin-top:5px}.airport-name{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.point-date{color:var(--muted);font-size:12px;margin-top:6px}.route-mid{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--muted);font-size:12px;text-align:center}.route-line{width:100%;display:flex;align-items:center;gap:7px;color:var(--wine);font-size:20px;line-height:1}.route-line::before,.route-line::after{content:"";border-top:1px dashed #98a8b9;flex:1}.route-line::after{border-top-style:solid}.duration{font-weight:680;color:var(--ink)}
+.leg-meta{display:flex;flex-wrap:wrap;gap:8px 16px;border-top:1px solid #e8edf2;padding-top:12px;color:var(--muted);font-size:13px}.leg-meta strong{color:var(--ink);font-weight:650}.connection{margin:0 22px;display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px dashed #cdd7e1;border-radius:8px;background:#f5f7f9;color:#41546b;font-size:12px;font-weight:650}.connection::before{content:"↳";color:var(--wine);font-size:16px}.raw-leg{font-size:14px;overflow-wrap:anywhere}
+.notice{border:1px solid #e4c4d0;border-left:4px solid var(--wine);background:var(--rose);border-radius:12px;padding:18px 20px}.notice h3{color:var(--wine);margin-bottom:8px}.notice p{font-size:14px}.changes-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}.changes-list li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f9fafb}.changes-list li.changed{background:var(--rose);border-color:#eddae1}.changes-list li p{overflow-wrap:anywhere}.changes-list .badge{margin-top:1px;flex-shrink:0}
+.passenger-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.passenger{display:flex;gap:12px;align-items:center;min-width:0;background:var(--surface);border:1px solid #e4e9ee;border-radius:11px;padding:13px}.avatar{flex:0 0 40px;width:40px;height:40px;border:1px solid #e8cfd9;background:var(--rose);color:var(--wine);display:grid;place-items:center;border-radius:50%;font-size:14px;font-weight:750}.passenger-name{font-weight:720;overflow-wrap:anywhere}.passenger-type{font-size:12px;color:var(--muted)}
+.payment-card{padding:0;overflow:hidden}.charge-lines{padding:9px 24px 0}.charge-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e6ebf0}.charge-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}.total-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--rose);border-top:2px solid var(--wine);padding:19px 24px;color:var(--wine);font-weight:780}.total-row strong{font-size:clamp(21px,3vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}.method{padding:13px 24px;font-size:13px;color:var(--muted)}.method strong{color:var(--ink)}
+.terms-version{font-size:12px;color:var(--muted);margin:0 0 13px}.terms-list{display:grid;gap:13px}.term{border-top:1px solid #e4e9ee;padding-top:14px}.term h3{font-size:14px;margin-bottom:5px}.term p{font-size:14px;color:#354b63;overflow-wrap:anywhere}.travel-info{margin-top:12px;color:var(--muted);font-size:14px}.travel-info h3{margin-bottom:6px;color:var(--ink)}
+.authorization-card{border-top:4px solid var(--wine)}.authorization-intro{color:var(--muted);margin-bottom:16px}.review-checks{display:grid;gap:8px;background:var(--surface);border-radius:10px;padding:13px 15px;margin-bottom:15px}.consent-checks{display:grid;gap:9px;margin:0 0 18px}.check-row{display:flex;align-items:flex-start;gap:11px;font-size:14px;cursor:pointer;line-height:1.55}.check-row input{width:19px;height:19px;flex:0 0 19px;accent-color:var(--wine);margin:2px 0 0}.consent-checks .check-row{padding:12px;border:1px solid var(--line);border-radius:9px}.signature-label{display:block;font-weight:720;font-size:14px;margin-bottom:7px}.signature{display:block;margin-top:7px;width:100%;max-width:520px;border:1px solid #adbdca;padding:13px 14px;border-radius:9px;color:var(--ink);background:#fff}.signature-hint{font-size:12px;color:var(--muted);margin-top:6px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.primary,.secondary,.quiet{min-height:46px;border-radius:9px;padding:12px 20px;display:inline-flex;align-items:center;justify-content:center;font-weight:720;text-decoration:none;cursor:pointer;border:1px solid var(--wine);text-align:center}.primary{background:var(--wine);color:#fff;flex:1}.primary:not(:disabled):hover{background:var(--wine-dark)}.secondary{color:var(--wine);background:white}.secondary:hover{background:var(--rose)}.quiet{border-color:transparent;background:none;color:var(--muted);padding-left:0}.quiet:hover{color:var(--wine)}.amount-reminder{margin:16px 0 0;color:var(--muted);font-size:13px}.form-error{color:#972747;font-weight:650;margin-top:12px}.status-card{margin:20px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}.status-card:empty{display:none}.status-card.error{border-left:4px solid var(--wine)}.success-card{padding:18px;border:1px solid #c1d8c9;background:#f0f8f2;border-radius:12px;color:#244b36;margin-bottom:16px}.success-card h3{font-size:19px;margin-bottom:8px}.receipt-statements{margin:12px 0 0;padding:0 0 0 19px;color:var(--muted);font-size:13px}
+.site-footer{background:#73102e;color:white}.footer-inner{align-items:flex-start;padding-top:24px;padding-bottom:25px}.footer-brand{font-size:23px;font-weight:750}.footer-copy{font-size:13px;color:#f5dce5;max-width:420px}.footer-support{text-align:right;font-size:13px}.footer-support a{color:#fff;display:inline-block;margin:4px 0}.footer-links{margin-top:4px}.footer-divider{border-top:1px solid #ffffff35;margin-top:10px;padding-top:10px;font-size:12px;color:#f5dce5}
+@media(max-width:680px){
+ .header-inner,.footer-inner{padding:15px 16px}.brand{font-size:22px}.brand img{width:30px;height:30px}.header-help{gap:0}.secure-label{display:none}.header-help a{font-size:12px}
+ main{padding:17px 12px 28px}.hero{padding:20px 17px;margin-bottom:20px}.hero-description{font-size:14px}.greeting{grid-template-columns:1fr;gap:14px;margin-top:17px;padding-top:17px}.overview{grid-template-columns:1fr 1fr}.overview-item{padding:11px 12px}.overview-item:last-child{grid-column:1/-1}.overview-value{font-size:15px}.section{margin-top:22px}.section-heading{align-items:flex-start;flex-direction:column;gap:3px}.section-heading p{text-align:left}.card{padding:17px 15px}.journey-head{padding:12px 14px}.journey-heading{gap:4px 8px}.journey-date{font-size:15px}.leg{padding:16px 14px}.flight-route{grid-template-columns:minmax(0,1fr) minmax(48px,.55fr) minmax(0,1fr);gap:9px;margin:15px 0}.point-time{font-size:clamp(17px,5vw,23px)}.point-label{font-size:10px}.point-date{font-size:11px}.route-mid{font-size:11px}.connection{margin:0 14px}.leg-meta{font-size:12px;gap:6px 12px}.passenger-list{grid-template-columns:1fr}.changes-list li{gap:8px;padding:10px}.changes-list li p{font-size:13px}.payment-card{padding:0}.charge-lines{padding:4px 15px 0}.charge-row{font-size:14px}.total-row{padding:16px 15px}.method{padding:12px 15px}.notice{padding:15px}.actions{flex-direction:column}.actions>*{width:100%}.signature{max-width:none}.footer-inner{flex-direction:column;gap:21px}.footer-support{text-align:left}
 }
+@media(max-width:355px){.flight-route{gap:5px}.point-time{font-size:16px}.airport-code{font-size:23px}.route-line{gap:2px}.total-row strong{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:#fff;color:#172b46;font-size:12px}main{max-width:none;padding:0}.site-header,.site-footer,.hero,.card,.journey{box-shadow:none}.hero{margin-top:12px}.site-header,.site-footer{background:#fff;color:var(--ink)}.site-footer a,.footer-copy,.footer-divider{color:var(--ink)}.header-help,.actions,.quiet,.form-error{display:none!important}.section,.journey{break-inside:auto}.journey-head,h2,h3{break-after:avoid}.leg,.term,.charge-row,.total-row,.passenger,.notice{break-inside:avoid}.card,.hero{padding:14px}.payment-card{padding:0}}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="header-inner"><div class="brand"><img src="/favicon.png" alt="" width="34" height="34">FareTransit</div><div class="header-help"><span class="secure-label">Secure review</span><a href="tel:+18009523332">Customer support</a></div></div></header>
+<main id="main"><div id="details"></div><div id="msg" class="status-card" role="status">Opening your flight change request…</div></main>
+<footer class="site-footer"><div class="footer-inner"><div><div class="footer-brand">FareTransit LLC</div><p class="footer-copy">Your trusted partner for a smoother travel experience.</p><p class="footer-divider">Authorization requests are confidential and intended for the recipient.</p></div><div class="footer-support"><strong>Customer Support</strong><div><a href="tel:+18009523332">+1 (800) 952-3332</a></div><div><a href="mailto:support@faretransit.com">support@faretransit.com</a></div><div class="footer-links"><a href="https://www.faretransit.com/">faretransit.com</a> · <a href="https://www.faretransit.com/refund-policy#flight-changes">Current flight change terms</a></div></div></div></footer>
+<script>
+'use strict';
+const token=location.hash.slice(1),details=document.getElementById('details'),msg=document.getElementById('msg');
+// Keep the existing bearer token in memory only; do not put it into links,
+// printable records, browser storage or referrers.
+history.replaceState(null,'',location.pathname);
+const add=(tag,text,parent=details,className='')=>{const el=document.createElement(tag);el.textContent=text??'';if(className)el.className=className;parent.append(el);return el};
+const block=(parent,className)=>add('div','',parent,className);
 const money=n=>'USD '+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const date=v=>{if(!v)return '';const d=new Date(v+'T00:00:00Z');return Number.isFinite(+d)?d.toLocaleDateString('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}):String(v)};
+const time=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d\d)(?::\d\d)?$/);return m&&+m[1]<24&&+m[2]<60?(+m[1]%12||12)+':'+m[2]+(+m[1]<12?' AM':' PM'):v||'Not recorded'};
+const contact=(parent,label='Request Assistance',className='secondary')=>{const a=add('a',label,parent,className);a.href='mailto:support@faretransit.com';return a};
+const badge=(parent,state)=>{const label={changed:'Changed',unchanged:'Unchanged',new:'New flight',review:'Review details'}[state];if(label)add('span',label,parent,'badge '+state)};
+const section=(title,subtitle='')=>{const s=add('section','',details,'section'),h=block(s,'section-heading');add('h2',title,h);if(subtitle)add('p',subtitle,h);return s};
+const fallback=q=>{
+ // Graceful compatibility if an earlier API instance is briefly serving the
+ // new frontend. Preserve recorded text; never reconstruct missing segments.
+ const original=(q.original||q.changes?.map(c=>c.previous)||[]).map(raw=>({raw}));
+ const proposed=(q.revised||q.changes?.map(c=>c.proposed)||[]).map(raw=>({raw}));
+ return {firstName:String(q.passengers?.[0]||'').split(' ')[0],passengers:(q.passengers||[]).map(name=>({name,type:'Category not recorded'})),journeys:[{name:'Flight',state:'review',original,proposed,changes:['Review the recorded itinerary details.']}],
+ paymentRows:[{label:'Additional fare and taxes',cents:q.cents[0]},{label:'Airline change penalty',cents:q.cents[1]},...(q.cents[2]?[{label:'FareTransit service fee',cents:q.cents[2]}]:[]),...(q.cents[3]?[{label:'Other applicable charges',cents:q.cents[3]}]:[])]};
+};
+async function call(action,extra={}){
+ let r;try{const res=await fetch('/api/backoffice/flight-change-response',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra})});r=await res.json()}catch{throw Error('We could not reach FareTransit. Please try again or contact customer support.')}
+ if(!r.success)throw Error(r.error?.message||'This request is unavailable. Please contact FareTransit.');return r.data;
+}
 function policySections(q){
- // Fallback for a frontend deploy that briefly precedes the backend deploy.
  if(q.conditionSections)return q.conditionSections;
  const disclosures=[],terms=[];
- for(const line of q.conditions)(/^Important payment (?:and|&) refund disclosure\s+—\s+/i.test(line)?disclosures:terms).push(line);
+ for(const line of q.conditions||[])(/^Important payment (?:and|&) refund disclosure\s+—\s+/i.test(line)?disclosures:terms).push(line);
  return {disclosures,terms};
 }
-function renderDetails(q,decision=null){
- details.replaceChildren();
- add('p','Dear '+(q.passengers[0]?.split(' ')[0]||'traveler')+',');
- add('p',q.code+' · '+q.passengers.join(', '));add('p',q.reason);
- add('p','Authorization '+q.reference);
- if(q.pnr)add('p','Airline reference · '+q.pnr);
- add('h2','Original itinerary');(q.original||q.changes.map(c=>c.previous)).forEach(v=>add('p',v));
- add('h2','Proposed itinerary');(q.revised||q.changes.map(c=>c.proposed)).forEach(v=>add('p',v));
- const payment=add('section','');payment.className='payment';
- add('h2','Flight change payment summary',payment);
- const cost=(label,n)=>{const row=add('p','',payment);add('span',label,row);add('span',money(n),row)};
- cost('Additional fare and taxes',q.cents[0]+q.cents[3]);cost('Airline change penalty',q.cents[1]);
- if(q.cents[2])cost('FareTransit service fee',q.cents[2]);
- cost(decision?'Total payable (original quote)':'Total payable',q.total);
- const authorization=add('section','');authorization.className='authorization';
- add('h2',decision?'Payment authorization / customer decision':q.total?'Complete your payment authorization':'Confirm your itinerary',authorization);
- if(q.methodLabel||q.merchant)add('p',[q.methodLabel,q.merchant].filter(Boolean).join(' · '),authorization);
- if(q.card)add('p',[q.holder,q.card,q.billing].filter(Boolean).join(' · '),authorization);
- let review;
- if(decision){
-  add('p','Authorized · '+q.code+' · '+decision.reference,authorization);
-  add('p','Signed by '+decision.signature+' · '+decision.at+' UTC',authorization);
-  add('p','Review reference '+q.reviewDigest,authorization);
-  q.statements.forEach(v=>add('p',v,authorization));
-  const notice=add('p','Approval recorded. This is not a payment receipt or ticket confirmation.',authorization);notice.tabIndex=-1;
-  notice.focus();
-  if(decision.checkout)add('a','Continue to secure payment · '+money(q.total),authorization).href=decision.checkout;
- }else if(q.available){
-  add('p','Review the flight change details and payment conditions before signing and authorizing.',authorization);
-  review=add('button',q.total?'Review terms & authorize '+money(q.total):'Review terms & confirm changes',authorization);
-  review.type='button';review.className='primary';
- }else add('p','Contact support@faretransit.com for a secure payment option.',authorization);
- const {disclosures,terms}=policySections(q);
- let firstTerms;
- if(disclosures.length){
-  const disclosure=add('section','');disclosure.className='disclosure';
-  firstTerms=add('h2','Important payment & refund disclosure',disclosure);
-  disclosures.forEach(v=>add('p',v.replace(/^.*? — /,''),disclosure));
- }
- const termsHeading=add('h2','Change and cancellation terms · '+q.version);
- terms.forEach(v=>add('p',v));
- add('h2','Important travel information');
- if(q.note)add('p',q.note);
- if(!decision)add('p','Respond by '+new Date(q.until).toLocaleString()+' (your local time). Flight times use airport local time.');
- add('p','Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact Fare Transit for corrections.');
- if(review){
-  const target=firstTerms||termsHeading;target.tabIndex=-1;
-  // This first CTA navigates to the terms; it cannot authorize or charge.
-  review.onclick=()=>target.focus();
- }
- if(decision)add('button','Print authorization').onclick=()=>window.print();
- return authorization;
+function point(parent,label,code,name,stamp,day){
+ const p=block(parent,'flight-point');add('div',label,p,'point-label');add('div',time(stamp),p,'point-time');add('div',code||'—',p,'airport-code');
+ if(name)add('div',name,p,'airport-name');add('div',date(day)||'Date not recorded',p,'point-date');
 }
-async function show(){
- if(!/^[a-f0-9]{64}$/.test(token))throw Error('Open the full link from your email.');
- const q=await call('view');msg.textContent='';
- renderDetails(q);
- if(!q.available)return;
- // The final signature and submit remain after the complete disclosures.
- // The review CTA above the terms never bypasses these required fields.
- const f=add('form','');for(const statement of q.statements){const l=add('label','',f),c=add('input','',l);c.type='checkbox';c.required=true;l.append(' '+statement)}
- const sig=add('input','',add('label','Full legal name as electronic signature',f));sig.type='text';sig.required=true;sig.maxLength=100;
- const ok=add('button',q.total?'AUTHORIZE PAYMENT OF '+money(q.total):'Authorize & Confirm Changes',f);ok.type='submit';
- const no=add('button','Decline change',f);no.type='button';
+function renderLeg(s,parent,index,count,proposed){
+ const c=s.connection;if(c){const name=c.airport===c.nextAirport?'Connection in '+c.airport:'Connection: '+c.airport+' → '+c.nextAirport;add('div',name+(c.duration?' · Layover '+c.duration:''),parent,'connection')}
+ const leg=block(parent,'leg');
+ if(s.raw){add('p',s.raw,leg,'raw-leg');return}
+ const top=block(leg,'airline-row');
+ if(s.logo&&/^https:\/\/www\.faretransit\.com\/assets\/airlines\/[a-z0-9]+\.png(?:\?v=[a-z0-9-]+)?$/.test(s.logo)){
+  const img=add('img','',top,'airline-logo');img.src=s.logo.replace('https://www.faretransit.com','');img.alt='';img.width=44;img.height=30;img.onerror=()=>img.style.display='none';
+ }
+ const air=block(top,'airline-text');add('div',s.airline||s.carrier||'Airline not recorded',air,'airline-name');
+ add('div',[count>1?'Segment '+(index+1):'',s.flightNumber?'Flight '+s.flightNumber:'Flight number not recorded'].filter(Boolean).join(' · '),air,'flight-number');
+ if(proposed)badge(top,s.state);
+ const route=block(leg,'flight-route');point(route,'Departure',s.origin,s.originName,s.departureTime,s.departureDate);
+ const mid=block(route,'route-mid');if(s.duration)add('span',s.duration,mid,'duration');add('span','→',mid,'route-line');add('span','Airport local time',mid);
+ point(route,'Arrival',s.destination,s.destinationName,s.arrivalTime,s.arrivalDate);
+ if(s.cabin||s.baggage){const meta=block(leg,'leg-meta');if(s.cabin){const v=add('span','Cabin: ',meta);add('strong',s.cabin,v)}if(s.baggage){const v=add('span','Baggage: ',meta);add('strong',s.baggage,v)}}
+}
+function itinerary(v,key,title){
+ const proposed=key==='proposed',s=section(title,'All times shown in airport local time');
+ for(const g of v.journeys){
+  const legs=g[key]||[];if(!legs.length)continue;
+  const journey=add('article','',s,'journey'+(proposed&&g.state==='changed'?' changed':''));
+  const head=block(journey,'journey-head'),heading=block(head,'journey-heading');
+  add('h3',g.name+(g.name.startsWith('Journey')?'':' journey'),heading,'journey-title');
+  if(legs[0].departureDate)add('span',date(legs[0].departureDate),heading,'journey-date');
+  if(proposed)badge(head,g.state);
+  legs.forEach((leg,i)=>renderLeg(leg,journey,i,legs.length,proposed));
+ }
+}
+function confirmRow(parent,wording){const l=add('label','',parent,'check-row'),c=add('input','',l);c.type='checkbox';c.required=true;add('span',wording,l);return c}
+function renderDetails(q,decision=null){
+ details.replaceChildren();msg.textContent='';
+ const v=q.reviewView||fallback(q),hero=add('section','',details,'hero');
+ add('div','Flight change authorization',hero,'eyebrow');add('h1','Review your flight change',hero);
+ add('p','Please review your updated flight itinerary and payment details carefully before authorizing your requested flight change.',hero,'hero-description');
+ const greeting=block(hero,'greeting'),intro=block(greeting,'');
+ add('h2','Dear '+(v.firstName||'traveler')+',',intro);
+ add('p',q.summary?.[0]||'Your requested flight change is ready for review.',intro);
+ const booking=block(greeting,'booking-box');add('div','Booking reference',booking,'label');add('div',q.code,booking,'booking-code');
+ add('div',(v.passengers.length===1?'Passenger: ':'Passengers: ')+v.passengers.map(p=>p.name).join(', '),booking,'booking-passengers');
+ if(q.pnr)add('p','Airline reference: '+q.pnr,booking,'booking-passengers');
+ const overview=block(hero,'overview');
+ const changed=v.journeys.filter(g=>g.state==='changed').length,unknown=v.journeys.some(g=>g.state==='review');
+ const overviewItem=(label,value,cl='')=>{const item=block(overview,'overview-item');add('span',label,item,'label');add('strong',value,item,'overview-value '+cl)};
+ overviewItem('Flight change overview',changed?changed+' '+(changed===1?'journey':'journeys')+' changed':unknown?'Review itinerary':'No recorded schedule change');
+ overviewItem('Total payable',money(q.total),'amount');
+ overviewItem(decision?'Request status':'Respond by',decision?'Authorization recorded':q.until?new Date(q.until).toLocaleString()+' (your local time)':'Contact support');
+ itinerary(v,'original','Original itinerary');itinerary(v,'proposed','Proposed itinerary');
+ const comparisons=section("What's changed?"),changeCard=add('div','',comparisons,'card'),list=add('ul','',changeCard,'changes-list');
+ for(const g of v.journeys){const li=add('li','',list,g.state);badge(li,g.state);const content=block(li,'');for(const text of g.changes||[])add('p',text,content)}
+ const passengerSection=section('Passenger details',v.passengers.length+' '+(v.passengers.length===1?'traveler':'travelers')),passengerCard=add('div','',passengerSection,'card'),people=block(passengerCard,'passenger-list');
+ for(const p of v.passengers){const person=block(people,'passenger'),initials=String(p.name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();add('div',initials||'•',person,'avatar');const info=block(person,'');add('div',p.name,info,'passenger-name');add('div',p.type,info,'passenger-type')}
+ const paymentSection=section('Flight change payment summary'),payment=add('div','',paymentSection,'card payment-card'),rows=block(payment,'charge-lines');
+ for(const item of v.paymentRows){const r=block(rows,'charge-row');add('span',item.label,r);add('strong',money(item.cents),r)}
+ const total=block(payment,'total-row');add('span',decision?'TOTAL PAYABLE (ORIGINAL QUOTE)':'TOTAL PAYABLE',total);add('strong',money(q.total),total);
+ const method=block(payment,'method');add('strong',q.methodLabel||(q.total?'Quoted amount':'No payment required'),method);
+ if(q.merchant)add('span',' · '+q.merchant,method);
+ if(q.card)add('p',[q.holder,q.card,q.billing].filter(Boolean).join(' · '),method);
+ const {disclosures,terms}=policySections(q);
+ if(disclosures.length){
+  const disclosure=section('Important payment & refund disclosure'),notice=add('div','',disclosure,'notice');
+  disclosures.forEach(v=>add('p',v.replace(/^.*? — /,''),notice));
+ }else if(!q.total){const disclosure=section('Payment information'),notice=add('div','',disclosure,'notice');add('p','No additional payment is required for this request.',notice)}
+ const termsSection=section('Change and cancellation terms'),termCard=add('div','',termsSection,'card');
+ add('p','Applicable terms version: '+q.version,termCard,'terms-version');
+ const termsList=block(termCard,'terms-list');for(const line of terms){const part=block(termsList,'term'),sep=line.indexOf(' — ');if(sep>=0){add('h3',line.slice(0,sep),part);add('p',line.slice(sep+3),part)}else add('p',line,part)}
+ const travel=block(termCard,'travel-info');add('h3','Important travel information',travel);
+ if(q.note)add('p',q.note,travel);
+ add('p','Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact FareTransit for corrections.',travel);
+ const authorizationSection=section(decision?'Your authorization':'Confirm your flight change'),authorization=add('div','',authorizationSection,'card authorization-card');
+ if(decision){
+  const result=block(authorization,'success-card');const h=add('h3','Authorization recorded',result);h.tabIndex=-1;h.focus();
+  add('p','Signed by '+decision.signature+' · '+new Date(decision.at).toLocaleString()+' (your local time)',result);
+  add('p','Approval recorded. This is not a payment receipt or ticket confirmation.',result);
+  const statements=add('ul','',authorization,'receipt-statements');(q.statements||[]).forEach(s=>add('li',s,statements));
+  const actions=block(authorization,'actions');
+  if(decision.checkout){const a=add('a','Continue to secure payment · '+money(q.total),actions,'primary');a.href=decision.checkout}
+  const print=add('button','Print authorization',actions,'secondary');print.type='button';print.onclick=()=>window.print();contact(actions);
+  return;
+ }
+ if(!q.available){add('p','Contact FareTransit for a secure payment option or further assistance.',authorization);contact(block(authorization,'actions'));return}
+ add('p','Review the itinerary, payment amount and all applicable conditions above, then confirm and sign below.',authorization,'authorization-intro');
+ const f=add('form','',authorization),checks=block(f,'review-checks');
+ for(const wording of ['I have reviewed the original itinerary.','I have reviewed the proposed itinerary.','I have reviewed the total payable of '+money(q.total)+'.'])confirmRow(checks,wording);
+ const consents=block(f,'consent-checks');for(const statement of q.statements||[])confirmRow(consents,statement);
+ const label=add('label','Full legal name as electronic signature',f,'signature-label');
+ const sig=add('input','',label,'signature');sig.type='text';sig.required=true;sig.minLength=2;sig.maxLength=100;sig.autocomplete='name';sig.placeholder='Enter your full legal name';
+ add('p',q.holder?'Enter the cardholder’s full name as displayed above.':'By signing, you confirm your acceptance of the displayed declarations.',f,'signature-hint');
+ const actions=block(f,'actions'),ok=add('button','Authorize Flight Change',actions,'primary');ok.type='submit';contact(actions);
+ const no=add('button','Decline change',f,'quiet');no.type='button';
+ add('p','Authorization requests approval only. FareTransit will verify payment and airline reissue separately.',f,'amount-reminder');
+ const error=add('p','',f,'form-error');error.setAttribute('role','alert');
  async function submit(action){
- if(ok.disabled||(action==='approve'&&!f.checkValidity()))return;ok.disabled=no.disabled=true;
- try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity(),ack:q.statements,version:q.version,reviewDigest:q.reviewDigest});if(action==='approve')renderDetails(q,{...r,signature:sig.value});else details.replaceChildren();
- msg.textContent=action==='decline'?'Request declined.':'';
- }catch(e){msg.textContent=e.message;ok.disabled=no.disabled=false}
+  if(ok.disabled||(action==='approve'&&(!f.checkValidity()||!sig.value.trim())))return;
+  ok.disabled=no.disabled=true;error.textContent='';const previous=ok.textContent;ok.textContent='Submitting…';
+  try{
+   const r=await call(action,{signature:sig.value,accepted:f.checkValidity(),ack:q.statements,version:q.version,reviewDigest:q.reviewDigest});
+   if(action==='approve')renderDetails(q,{...r,signature:sig.value});
+   else{details.replaceChildren();const card=add('section','',details,'hero');add('h1','Flight change declined',card);add('p','Your decision has been recorded. Contact FareTransit if you need help with your booking.',card);contact(block(card,'actions'));}
+  }catch(e){error.textContent=e.message;ok.disabled=no.disabled=false;ok.textContent=previous;error.tabIndex=-1;error.focus()}
  }
  f.onsubmit=e=>{e.preventDefault();submit('approve')};no.onclick=()=>{if(confirm('Decline this change request?'))submit('decline')};
 }
-show().catch(e=>msg.textContent=e.message);
-</script></body></html>
+async function show(){
+ if(!/^[a-f0-9]{64}$/.test(token))throw Error('Open the full flight change review link from your email.');
+ const q=await call('view');renderDetails(q);
+}
+show().catch(e=>{msg.replaceChildren();msg.className='status-card error';add('h2','Unable to open your flight change',msg);add('p',e.message,msg);add('p','The link may have expired or already been used. Contact FareTransit for assistance.',msg);contact(block(msg,'actions'))});
+</script>
+</body>
+</html>
