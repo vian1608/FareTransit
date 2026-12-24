@@ -11,7 +11,7 @@ export function delivery(r,email,alternate,confirmed,now=Date.now()){
  return {to,approval};
 }
 export function resendBody(r,link,lookup,env){
- const q={...r.quote,policyText:r.consent?.conditions||r.quote.policyText,paymentStatus:paymentStatus(r),requestStatus:status(r)};
+ const q={...r.quote,policyText:r.consent?.conditions||r.quote.policyText,paymentAgreement:r.consent?.paymentAgreement||r.quote.paymentAgreement,paymentStatus:paymentStatus(r),requestStatus:status(r)};
  if(!available(q)||r.state!=='pending'||q.requestStatus==='Expired')link=null;
  const label=link?'Flight Change Proposal':'Flight Change • '+q.requestStatus;
  const notice=link?'Please review by '+new Date(r.expires_at).toUTCString()+'. This link replaces the previous link.':'For your records only. This copy does not request approval or payment.';

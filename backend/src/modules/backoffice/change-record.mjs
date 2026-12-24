@@ -2,10 +2,11 @@ import {money,paymentStatus,status,changeConditionSections} from './change-autho
 import {field,requireThat as check} from './flight-quote.mjs';
 import {changeReviewView} from './change-review-view.mjs';
 
-export const labels={sent:'Initial email submitted',remittance:'Airline remittance',reissue_failed:'Reissue failed',cancellation:'Cancellation requested',dispute:'Payment disputed',unauthorized:'Unauthorized payment reported',communication:'Customer communication',resolution:'Resolution'};
+export const labels={sent:'Initial email submitted',remittance:'Airline remittance',airline_submitted:'Airline change submitted',reissue_failed:'Reissue failed',cancellation:'Cancellation requested',dispute:'Payment disputed',unauthorized:'Unauthorized payment reported',communication:'Customer communication',resolution:'Resolution'};
 export function activity(r,kind,reference){
  check(Object.hasOwn(labels,kind)&&kind!=='sent','Unknown event');
  if(kind==='remittance')check(r.quote.total>0&&r.settlement?.cents===r.quote.total,'Verify payment collection first.');
+ if(kind==='airline_submitted')check(r.consent?.action==='approve'&&(!r.quote.total||r.settlement?.cents===r.quote.total),'Verify approval, payment if required, and the airline submission first.');
  if(kind==='reissue_failed')check(r.consent?.action==='approve'&&!r.reissue,'Check current reissue status.');
  const value=field(reference,180);
  check(!/^\d{3,4}$/.test(value)&&!/https?:|\b(cvv|cvc|pan|card number|security code)\b/i.test(value),'Use a reference only. Do not include credentials or links.');
@@ -72,7 +73,10 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  const submittedAt=dispatch?.provider_id&&dispatch.accepted_at?dispatch.accepted_at:initial?.created_at;
  const initialReference=dispatch?.provider_id||initial?.reference?.split(' · SHA-256 ')[0];
  const approved=c?.action==='approve';
- const termsAccepted=approved&&Array.isArray(c.conditions);
+ const termsAccepted=approved&&Array.isArray(c.conditions)&&c.conditions.length>0;
+ const acceptedAgreement=approved?c.paymentAgreement:null;
+ const agreement=acceptedAgreement||(!approved?q.paymentAgreement:null);
+ const paymentState=paymentStatus(r)==='Authorized'?'Payment pending — authorization only':paymentStatus(r);
  const {disclosures,terms}=changeConditionSections(termsAccepted?c.conditions:q.policyText||[q.terms]);
  const {createEvidenceLayout}=await import('../authorizations/evidence-layout.mjs');
  const layout=createEvidenceLayout({ref:q.code||'Not recorded',title:'FLIGHT CHANGE AUTHORIZATION EVIDENCE',size:'A4',supportFooter:true});
@@ -81,7 +85,7 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  paragraph('FareTransit LLC',10,true,navy);
  paragraph('Generated '+utc(generatedAt),8.5,false,muted);
  heading('Authorization summary',105);
- card([{text:status(r)||'Status not recorded',size:13,bold:true,color:wine},{text:q.total===0?'No payment required':join(paymentStatus(r),'Quoted total '+money(q.total)),size:10,bold:true,color:navy}]);
+ card([{text:status(r)||'Status not recorded',size:13,bold:true,color:wine},{text:q.total===0?'No payment required':join(paymentState,'Quoted total '+money(q.total)),size:10,bold:true,color:navy}]);
  pair('Booking reference',q.code);
  pair('Authorization ref.',r.id);
  pair('Customer',q.passengers?.find(v=>v.primary)?.name||passengers[0]?.name);
@@ -99,7 +103,7 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  heading('Flight change payment summary',100);
  for(const item of paymentRows)row(item.label,money(item.cents).replace(/^USD\s*/,''),'USD');
  row('TOTAL PAYABLE (original quote)',money(q.total).replace(/^USD\s*/,''),'USD',true);
- pair('Payment status',q.total===0?'No payment required':paymentStatus(r));
+ pair('Payment status',q.total===0?'No payment required':paymentState);
  if(q.total>0){
   pair('Payment method',q.methodLabel||({saved:'Card on file',link:'Payment link',contact:'Contact FareTransit'})[q.method]);
   if(q.card?.match(/^.*?ending \d{4}\b/i))pair('Saved card',q.card.match(/^.*?ending \d{4}\b/i)[0]);
@@ -109,20 +113,45 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
    pair('Payment reference',p.reference);
   }else paragraph('No verified payment recorded.',9,false,muted);
  }
- heading('Customer authorization & consent',80);
- pair('Decision',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
+ heading('Customer payment authorization & consent',90);
+ card([{text:approved?'CUSTOMER AUTHORIZATION RECORDED':c?.action==='decline'?'CUSTOMER DECLINED':'NO CUSTOMER AUTHORIZATION RECORDED',size:10,bold:true,color:wine},
+  {text:approved&&Number.isInteger(c.amountCents)?'AMOUNT AUTHORIZED: '+money(c.amountCents):'QUOTED AMOUNT: '+money(q.total),size:13,bold:true,color:navy},
+  {text:approved?'Authorization is not proof of payment capture or airline ticket reissue.':'The quoted wording below is not evidence of customer acceptance.',size:9,color:muted}],true);
+ pair('Customer',q.passengers?.find(v=>v.primary)?.name||passengers[0]?.name);
+ pair('Booking reference',q.code);
+ pair('Authorization ref.',r.id);
+ pair('Consent status',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
+ pair('Authorization date',approved?utc(c.at):'Not recorded');
+ pair('Amount currency',approved?c.currency||'Not recorded':agreement?.currency||'USD (quoted)');
+ if(agreement?.merchant){
+  pair(approved?'Merchant of record':'Merchant of record (quoted)',agreement.merchant.legalName);
+  pair('Payment collector',agreement.merchant.legalName);
+  if(agreement.merchant.statementDescriptor)pair('Statement descriptor',agreement.merchant.statementDescriptor+' (quoted; where applicable)');
+ }else if(q.total>0){
+  pair('Archived merchant / descriptor',q.merchant);
+  if(approved)paragraph('A separate merchant identity snapshot was not stored for this legacy authorization.',9,false,muted);
+ }
+ pair('Payment status',q.total===0?'No payment required':paymentState);
+ const attempt=(r.events||[]).filter(e=>['processing','failed'].includes(e.state)).at(-1);
+ if(p?.reference)pair('Payment transaction ref.',p.reference);
+ else if(attempt?.reference)pair('Payment attempt ref.',join(attempt.reference,attempt.state));
+ else if(q.total>0)pair('Payment transaction ref.','Not recorded');
  if(approved){
   pair('Electronic signature',c.signature);
-  pair('Authorized at',utc(c.at));
-  if(Number.isInteger(c.amountCents))pair('Authorized amount',money(c.amountCents));
   pair('Method',q.methodLabel||c.method);
   pair('Recipient',c.recipient);
-  if(c.statements?.length){
-   paragraph('Recorded customer declarations',9,true,navy);
-   for(const v of c.statements)paragraph(v);
-  }
  }
  pair('Terms version',termsAccepted?c.termsVersion:q.termsVersion);
+ if(approved&&!acceptedAgreement)paragraph('Legacy authorization — only declarations and conditions actually saved with this record are evidence of acceptance. The current expanded wording has not been added.',9,false,muted);
+ const recordedStatements=approved?c.statements:agreement?.declarations;
+ if(recordedStatements?.length){
+  paragraph(approved?'Exact recorded customer declarations':'Quoted customer declarations — not accepted',10,true,wine);
+  for(const [i,v] of recordedStatements.entries())card([{text:v,size:i===0?10:9.5}],i===0);
+ }else paragraph(approved?'No customer declarations were stored.':'No signed customer declaration.',9,false,muted);
+ if(approved&&c.reviewConfirmations?.length){
+  paragraph('Recorded itinerary and amount confirmations',9,true,navy);
+  for(const v of c.reviewConfirmations)paragraph(v);
+ }
  if(!termsAccepted)paragraph(approved?'Accepted terms were not stored in this record. Any quoted terms below are not proof of acceptance.':'Quoted terms only — no acceptance recorded.',9,true,wine);
  else paragraph('Exact accepted terms from the archived authorization.',9,true,navy);
  if(disclosures.length){
@@ -131,8 +160,22 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  }
  paragraph('Change and cancellation terms',9,true,wine);
  if(!terms.length)paragraph('Terms not recorded in the saved snapshot.');
- for(const v of terms)paragraph(v);
- if(q.note){paragraph('Important travel information',9,true,wine);paragraph(q.note);}
+ for(const v of terms){
+  if(/^Non-refundable payment & transaction dispute terms — /i.test(v)){
+   paragraph('NON-REFUNDABLE PAYMENT & TRANSACTION DISPUTE TERMS',9,true,wine);
+   card([{text:v.slice(v.indexOf(' — ')+3),size:9.5}],true);
+  }else paragraph(v);
+ }
+ const travel=agreement?.travelInformation||[q.note].filter(Boolean);
+ if(travel.length){paragraph('Important travel information',9,true,wine);for(const v of travel)paragraph(v);}
+ heading('Payment, remittance & airline completion',75);
+ pair('Customer authorization',approved?'Recorded':c?.action==='decline'?'Declined':'Not recorded');
+ pair('Payment capture',q.total===0?'No payment required':paymentState);
+ if(p)pair('Recorded payment',join(money(p.cents),p.source,utc(p.at),p.reference));
+ const remit=activityRows.filter(a=>a.kind==='remittance'),airline=activityRows.filter(a=>a.kind==='airline_submitted');
+ pair('Airline remittance',remit.length?remit.map(a=>join(a.reference,utc(a.created_at))).join(' | '):'No remittance reference recorded');
+ pair('Airline change submission',airline.length?airline.map(a=>join(a.reference,utc(a.created_at))).join(' | '):'No separate airline submission recorded');
+ pair('Ticket reissuance',r.reissue?join('Confirmed',r.reissue.reference,r.reissue.pnr&&'PNR '+r.reissue.pnr,utc(r.reissue.at)):activityRows.some(a=>a.kind==='reissue_failed')?'Reissue failure recorded — no confirmed ticket':'No confirmed reissue recorded');
  heading('Supporting evidence & audit trail',95);
  pair('Internal authorization',r.id);
  pair('Created',join(utc(r.created_at),r.actor));
@@ -144,6 +187,8 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  if(dispatch&&!dispatch.provider_id)pair('Dispatch attempts',String(dispatch.attempts??0));
  if(c?.snapshotHash)pair('Quote SHA-256',c.snapshotHash);
  if(c?.reviewDigest)pair('Review SHA-256',c.reviewDigest);
+ if(c?.itineraryHash)pair('Itinerary SHA-256',c.itineraryHash);
+ if(c?.consentEvent)pair('Consent event',c.consentEvent);
  if(c?.methodRef)pair('Method reference',c.methodRef);
  if(c?.ip||c?.browser)pair('Client / device',join(c.ip,c.browser));
  if(q.order&&q.total>0)pair('Provider order ref.',q.order);

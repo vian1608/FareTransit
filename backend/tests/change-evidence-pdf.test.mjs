@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {evidencePDF,evidenceFilename} from '../src/modules/backoffice/change-record.mjs';
-import {evidence,declarations,reviewDigest,version} from '../src/modules/backoffice/change-authorization.mjs';
+import {evidence,declarations,reviewDigest,version,legacyVersion,conditions,buildPaymentAgreement,money} from '../src/modules/backoffice/change-authorization.mjs';
 
 const when='2026-12-24T17:23:01.474Z';
 const original={carrier_code:'DL',flight_number:'1001',from:'BOS',to:'ATL',departure_date:'2027-12-10',arrival_date:'2027-12-10',departure_time:'09:00',arrival_time:'11:50',cabin:'Economy'};
 const connect={...original,flight_number:'1002',from:'ATL',to:'MCO',departure_time:'13:05',arrival_time:'14:40'};
 const inbound={...original,flight_number:'1003',from:'MCO',to:'BOS',departure_date:'2027-12-17',arrival_date:'2027-12-17'};
-const q=(total=0)=>({code:'FT-TEST-20261224',passengers:[{name:'Alicia García',role:'adult',primary:true},{name:'Mateo García',role:'CHD'},{name:'Mia García',role:'infant'}],original:[],revised:[],changes:[],mailJourneys:[{group:'Outbound',chosen:true,current:[original,connect],proposed:[{...original,flight_number:'2001',departure_date:'2027-12-11',arrival_date:'2027-12-11'},{...connect,flight_number:'2002',departure_date:'2027-12-11',arrival_date:'2027-12-11'}]},{group:'Inbound',chosen:false,current:[inbound],proposed:[inbound]}],cents:total?[150000,3000,4378,0]:[0,0,0,0],total,method:total?'link':'waiver',methodLabel:total?'Payment link':'No payment required',merchant:total?'FareTransit LLC':'No charge',checkout:total?'https://collectcheckout.com/r/SECRET123':null,termsVersion:version,policyText:['Important payment & refund disclosure — Frozen disclosure.','Frozen terms v1 (including lawful dispute rights).'],terms:'Frozen terms v1',note:'Airport local times.',subject:'Review your flight change',deadline:Date.parse('2027-12-10')});
+const q=(total=0)=>{const quote={code:'FT-TEST-20261224',passengers:[{name:'Alicia García',role:'adult',primary:true},{name:'Mateo García',role:'CHD'},{name:'Mia García',role:'infant'}],original:[],revised:[],changes:[],mailJourneys:[{group:'Outbound',chosen:true,current:[original,connect],proposed:[{...original,flight_number:'2001',departure_date:'2027-12-11',arrival_date:'2027-12-11'},{...connect,flight_number:'2002',departure_date:'2027-12-11',arrival_date:'2027-12-11'}]},{group:'Inbound',chosen:false,current:[inbound],proposed:[inbound]}],cents:total?[150000,3000,4378,0]:[0,0,0,0],total,method:total?'link':'waiver',methodLabel:total?'Payment link':'No payment required',merchant:total?'FareTransit LLC':'No charge',checkout:total?'https://collectcheckout.com/r/SECRET123':null,termsVersion:version,policyText:['Important payment & refund disclosure — Frozen disclosure.','Frozen terms v1 (including lawful dispute rights).'],terms:'Frozen terms v1',note:'Airport local times.',subject:'Review your flight change',deadline:Date.parse('2027-12-10')};quote.policyText=conditions({...quote,policyText:undefined});quote.paymentAgreement=buildPaymentAgreement(quote);return quote;};
 const record=(total=0)=>({id:'00000000-0000-4000-8000-000000000001',quote:q(total),state:'pending',expires_at:'2020-12-24T17:50:00Z',created_at:when,actor:'staff@example.invalid',recipient:'qa@example.invalid',events:[]});
 const dispatch={provider_id:'MAIL-REF-001',accepted_at:when,attempts:1};
 const support=[{kind:'sent',reference:'MAIL-REF-001 · SHA-256 '+ 'a'.repeat(64),actor:'staff@example.invalid',created_at:when},{kind:'communication',reference:'CASE-01',actor:'staff@example.invalid',created_at:when}];
@@ -36,7 +36,7 @@ const render=async(r,rows=support,m=dispatch)=>{
  });
  return {pdf,text,pages};
 };
-const approve=r=>({...r,state:'approved',consent:evidence(r,{action:'approve',accepted:true,signature:'Alicia García',version,reviewDigest:reviewDigest(r.quote),ack:declarations(r.quote)})});
+const approve=r=>({...r,state:'approved',consent:evidence(r,{action:'approve',accepted:true,signature:'Alicia García',version,reviewDigest:reviewDigest(r.quote),ack:declarations(r.quote),reviewAck:r.quote.paymentAgreement.reviewConfirmations})});
 
 test('expired zero-payment record: categories, both journeys, connecting segments, submission not delivery',async()=>{
  const r=record();
@@ -55,8 +55,10 @@ test('paid, authorized, and failed records keep exact quoted amounts, frozen ter
  assert.match(failed,/Payment Failed/);assert.match(failed,/Electronic authorization recorded/);
  assert.match(failed,/TOTAL PAYABLE \(original quote\)\s+1,573\.78\s+USD/);
  assert.match(failed,/FareTransit service fee\s+43\.78\s+USD/);
- assert.match(failed,/Exact accepted terms/);assert.match(failed,/Frozen terms v1 \(including lawful dispute rights\)/);
- assert.match(failed,/No verified payment recorded/);assert.doesNotMatch(failed,/SECRET123|Payment Successful/);
+ assert.match(failed,/Exact accepted terms/);assert.match(failed,/Frozen terms v1/);
+ assert.match(failed,/No verified payment recorded/);
+ const normalized=failed.replace(/\s+/g,' ');for(const text of r.consent.statements[0].split('\n\n'))assert.ok(normalized.includes(text.replace(/\s+/g,' ')),text);
+ assert.match(failed,/NON-REFUNDABLE PAYMENT & TRANSACTION DISPUTE TERMS/);assert.match(failed,/Merchant of record\s+FareTransit LLC/);assert.doesNotMatch(failed,/SECRET123|Payment Successful/);
  const paid={...r,state:'paid',settlement:{cents:157378,reference:'TX-01',source:'Verified gateway',at:when}};
  const {text}=await render(paid);
  assert.match(text,/Payment Successful/);assert.match(text,/TX-01/);
@@ -87,4 +89,14 @@ test('declined and incomplete dispatch records do not invent consent, payment or
  assert.match(text,/Quoted terms only/);
  assert.match(text,/Dispatch attempts\s+2/);
  assert.doesNotMatch(text,/Electronic signature|Electronic authorization recorded|Payment Successful|Provider submission recorded/);
+});
+
+test('historical v3 and pre-version consent never gain new accepted wording; unsigned v4 remains quoted',async()=>{
+ const r=record(157378);r.quote.termsVersion=legacyVersion;delete r.quote.paymentAgreement;r.quote.policyText=['Archived terms v3 only.'];
+ r.consent=evidence(r,{action:'approve',accepted:true,signature:'Alicia García',version:legacyVersion,reviewDigest:reviewDigest(r.quote),ack:declarations(r.quote)});r.state='approved';
+ const {text}=await render(r);assert.match(text,/Archived terms v3 only/);assert.match(text,/Legacy authorization/);assert.doesNotMatch(text,/I expressly authorize|NON-REFUNDABLE PAYMENT & TRANSACTION DISPUTE TERMS/);
+ const old={...r,consent:{...r.consent,conditions:undefined,termsVersion:undefined},quote:{...r.quote,termsVersion:undefined}};
+ const {text:incomplete}=await render(old);assert.match(incomplete,/Accepted terms were not stored/);assert.doesNotMatch(incomplete,/Exact accepted terms from the archived authorization/);
+ const unsigned=record(157378);const {text:unaccepted}=await render(unsigned);
+ assert.match(unaccepted,/Quoted customer declarations/);assert.match(unaccepted,/Quoted terms only/);assert.doesNotMatch(unaccepted,/^\s*CUSTOMER AUTHORIZATION RECORDED|AMOUNT AUTHORIZED:|Electronic signature/m);
 });

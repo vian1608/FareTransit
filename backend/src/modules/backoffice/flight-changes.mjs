@@ -1,7 +1,7 @@
 import {changeReviewView} from './change-review-view.mjs';
 import {activeStates,draftInput,draftIdentity,publicDraft,changeError,submissionResult} from './change-draft.mjs';
 import {activity,labels,evidenceFilename,evidencePDF} from './change-record.mjs';
-import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
+import {version,legacyVersion,buildPaymentAgreement,supportedQuote,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal,renderChangeProposalText} from '../emails/flight-change-proposal.mjs';
 import env from '../../config/env.mjs';
@@ -80,10 +80,11 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  const q=build(b,people,legs,x,getAirlineName,j=>journeys.push(j));
  check(!history.some(h=>h.state==='recorded'&&h.quote.changes.some(c=>q.changes.some(d=>c.id===d.id))&&h.quote.passengers.some(p=>q.passengers.some(v=>v.id===p.id))),'Reconcile previously reissued segments with current airline records before quoting again.');
  check(process.env.RESEND_API_KEY&&b.email,'Email delivery unavailable');
- q.termsVersion=version;
+ // Already-claimed dispatches must stay bound to their archived agreement and idempotency key.
+ q.termsVersion=d?.request_id&&d.snapshot.quote.termsVersion===legacyVersion?legacyVersion:version;
  q.policyText=conditions(q);
  if(x.order){check(/^FT-[a-f0-9-]{36}$/.test(x.order));q.order=x.order}
- q.summary.splice(-2,0,'Terms '+version,...q.policyText.slice(0,-1));
+ q.summary.splice(-2,0,'Terms '+q.termsVersion,...q.policyText.slice(0,-1));
  let to=b.email;
  if(q.method==='saved'){
  const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,billing_address_line1,card_brand,card_last4,card_exp_month,card_exp_year,billing_city,billing_country,billing_email,cardholder_name').eq('booking_id',b.id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
@@ -96,6 +97,7 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  q.holder=field(card.cardholder_name,100); to=card.billing_email;
  }
  check(/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(to),'Verify recipient');
+ if(q.termsVersion===version)q.paymentAgreement=buildPaymentAgreement(q);
  const fingerprint=hash(JSON.stringify([q,to,journeys]));
  if(x.mode==='preview'){
   const previous=await read(drafts().select('id,revision,fingerprint,state').eq('booking_id',b.id).in('state',activeStates).maybeSingle());
@@ -192,7 +194,7 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  }
  check(!alternate||typeof req.body.email==='string'&&req.body.email.trim(),'Enter the alternate address.');
  const {to,approval}=delivery(r,recipient,alternate?req.body.email:null,req.body.confirmed);
- check(!approval||r.quote.termsVersion===version,'Close and replace the outdated proposal.');
+ check(!approval||supportedQuote(r.quote),'Close and replace the outdated proposal.');
  check(req.body.approval===approval,'Request status changed. Refresh before sending.');
  const token=approval?crypto.randomBytes(32).toString('hex'):null;
  const body=resendBody(r,token?'https://www.faretransit.com/change-review.html#'+token:null,getAirlineName,env);
@@ -248,12 +250,12 @@ export const respond=run(async req=>{
   const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,card_last4,cardholder_name,billing_email,card_exp_year,card_exp_month').eq('booking_id',r.booking_id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
   check(card.id===q.methodRef&&hash(card.provider_payment_method_id)===q.providerHash&&card.card_last4===q.last4&&card.cardholder_name.trim()===q.holder&&card.billing_email===r.recipient&&Date.UTC(Number(card.card_exp_year),Number(card.card_exp_month),1)>Date.now(),'The saved method needs a new proposal. Please contact FareTransit.');
  }
- check(q.termsVersion===version,'This quote needs refreshed terms. Please contact FareTransit.');
+ check(supportedQuote(q),'This quote needs refreshed terms. Please contact FareTransit.');
  const statements=declarations(q);
- if(action==='view')return {...q,reviewView:changeReviewView(q,getAirlineName),conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),reviewDigest:reviewDigest(q),version,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
+ if(action==='view')return {...q,reviewView:changeReviewView(q,getAirlineName),conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),reviewDigest:reviewDigest(q),version:q.termsVersion,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
  const consent=evidence(r,req.body,{enabled:process.env.FT_CHANGE_DEVICE_EVIDENCE==='true',ip:req.get('x-vercel-forwarded-for'),ua:req.get('user-agent')});
- await read(table().update({state:yes?'approved':'declined',consent}).eq('id',r.id).eq('token_hash',hash(token)).eq('state','pending').select('id').single());
+ await read(table().update({state:yes?'approved':'declined',consent}).eq('id',r.id).eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).select('id').single());
  return {reference:r.id,at:consent.at,checkout:yes&&q.method==='link'?q.checkout:null};
 });

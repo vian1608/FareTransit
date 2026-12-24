@@ -2,19 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
 import {acceptance,version,policy} from '../src/modules/backoffice/change-policy.mjs';
-import {conditions,declarations,evidence,reviewDigest,paymentStatus,changeConditionSections,money} from '../src/modules/backoffice/change-authorization.mjs';
-import {activity,sections} from '../src/modules/backoffice/change-record.mjs';
+import {conditions,buildPaymentAgreement,declarations,evidence,reviewDigest,paymentStatus,changeConditionSections,money} from '../src/modules/backoffice/change-authorization.mjs';
+import {activity,sections,evidencePDF} from '../src/modules/backoffice/change-record.mjs';
 import {resendBody} from '../src/modules/emails/change-resend.mjs';
 import {renderChangeProposal,renderChangeProposalText} from '../src/modules/emails/flight-change-proposal.mjs';
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
 const request=(cents=[12345,0,0,0])=>{
  const total=cents.reduce((a,b)=>a+b);
  const q={code:'DEMO',passengers:[{name:'Sample Traveler'}],terms:'Specific fare terms',changes:[],original:['Original flight'],revised:['Proposed flight'],total,cents,method:total?'link':'waiver',checkout:total?'https://collectcheckout.com/r/sample':null,termsVersion:version};
- q.policyText=conditions(q);
+ q.policyText=conditions(q);q.paymentAgreement=buildPaymentAgreement(q);
  return {id:'sample',recipient:'test@example.invalid',state:'pending',expires_at:'2099-01-01',quote:q,events:[]};
 };
-const approve=q=>({action:'approve',accepted:true,signature:'Sample Traveler',version,ack:declarations(q),reviewDigest:reviewDigest(q)});
+const approve=q=>({action:'approve',accepted:true,signature:'Sample Traveler',version,ack:declarations(q),reviewAck:q.paymentAgreement.reviewConfirmations,reviewDigest:reviewDigest(q)});
 const url='https://www.faretransit.com/change-review.html#example';
 test('fare only and fare plus penalty hide absent service fees and preserve exact total',()=>{
  for(const cents of [[12345,0,0,0],[12000,345,0,0]]){
@@ -53,8 +54,8 @@ test('payment, remittance, failed reissue, completed ticket, cancellation and di
  assert.equal(JSON.stringify(r),before);
  assert.throws(()=>activity(r,'reissue_failed','ERR-1'));
  assert.throws(()=>activity(r,'communication','CVV 123'));
- const pdf=JSON.stringify(sections(r,rows));
- for(const word of ['Airline remittance','TICKET-1','TXN-1','Cancellation requested','Payment disputed','Unauthorized payment reported',acceptance])assert.ok(pdf.includes(word),word);
+ const pdf=sections(r,rows).flatMap(b=>b.lines).join('\n');
+ for(const word of ['Airline remittance','TICKET-1','TXN-1','Cancellation requested','Payment disputed','Unauthorized payment reported',r.consent.statements[0]])assert.ok(pdf.includes(word),word);
  assert.doesNotMatch(pdf,/collectcheckout/);
 });
 test('public policy, email, CRM, page and PDF use matching version and archived records retain prior wording',()=>{
@@ -62,7 +63,7 @@ test('public policy, email, CRM, page and PDF use matching version and archived 
  for(const name of ['RefundPolicyPage','TermsAndConditionsPage'])assert.match(read('../../frontend/src/shared/pages/'+name+'.js'),/policy.map/);
  const r=request(),mail=resendBody(r,url);
  r.consent=evidence(r,approve(r.quote));
- const pdf=JSON.stringify(sections(r));
+ const pdf=sections(r).flatMap(b=>b.lines).join('\n');
  for(const [,v] of policy)for(const output of [mail.text,pdf,r.consent.conditions.join(' ')])assert.ok(output.includes(v));
  assert.ok(mail.html.includes(version));
  assert.match(read('../../frontend/public/change-review.html'),/Authorize Flight Change/);
@@ -80,7 +81,7 @@ const visible=html=>html.replace(/<[^>]+>/g,'').replaceAll('&amp;','&');
 const example=()=>{
  const r=request([157378,0,0,0]);
  Object.assign(r.quote,{summary:['Please review your flights.','Review before departure.','FareTransit'],methodLabel:'Payment link',merchant:'FareTransit LLC',note:'Check passports and baggage.'});
- return r;
+ r.quote.paymentAgreement=buildPaymentAgreement(r.quote);return r;
 };
 test('preview, initial and resent HTML/text put authorization directly after the total with one disclosure',()=>{
  const r=example(),q=r.quote,before=JSON.stringify(q),digest=reviewDigest(q);
@@ -135,13 +136,15 @@ class Element {
  checkValidity(){return this.find('input').every(c=>!c.required||(c.type==='checkbox'?c.checked:!!c.value));}
 }
 test('secure review and printable authorization maintain the redesigned order; only signed consent releases checkout',async()=>{
- const r=example(),q=r.quote,details=new Element('div'),msg=new Element('p'),requests=[];
+ const r=example(),q=r.quote,details=new Element('div'),msg=new Element('p'),requests=[];let savedConsent;
+ const email=resendBody(r,url);assert.ok(email.text.includes(q.paymentAgreement.declarations[0]));assert.ok(!email.html.includes(q.checkout));
+ assert.ok(email.html.includes('Non-refundable payment &amp; transaction dispute terms'));
  const view={...q,passengers:q.passengers.map(p=>p.name),reference:r.id,available:true,version,until:r.expires_at,conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),statements:declarations(q),reviewDigest:reviewDigest(q),checkout:undefined};
  const script=read('../../frontend/public/change-review.html').match(/<script>([\s\S]*?)<\/script>/)[1];
  await vm.runInNewContext(script,{location:{hash:'#'+'a'.repeat(64),pathname:'/change-review.html'},history:{replaceState(){}},document:{getElementById:id=>id==='details'?details:msg,createElement:tag=>new Element(tag)},fetch:async(_url,{body})=>{
   const request=JSON.parse(body);requests.push(request);
   if(request.action==='view')return {json:async()=>({success:true,data:view})};
-  assert.equal(request.action,'approve');assert.equal(request.signature,'Sample Traveler');assert.equal(request.accepted,true);assert.equal(request.reviewDigest,view.reviewDigest);assert.deepEqual(request.ack,view.statements);
+  assert.equal(request.action,'approve');assert.equal(request.signature,'Sample Traveler');assert.equal(request.accepted,true);assert.equal(request.reviewDigest,view.reviewDigest);assert.deepEqual(request.ack,view.statements);assert.deepEqual(request.reviewAck,q.paymentAgreement.reviewConfirmations);savedConsent=evidence(r,request);assert.deepEqual(savedConsent.conditions,q.policyText);assert.deepEqual(savedConsent.paymentAgreement,q.paymentAgreement);
   return {json:async()=>({success:true,data:{reference:'technical-uuid',at:'2026-12-24T12:00:00Z',checkout:q.checkout}})};
  }});
  const total=money(q.total).replace(/\s/g,' ');
@@ -155,4 +158,26 @@ test('secure review and printable authorization maintain the redesigned order; o
  assert.equal(requests.length,2);assert.equal(details.find('a').filter(a=>a.href===q.checkout).length,1);
  ordered(details.textContent,'TOTAL PAYABLE (ORIGINAL QUOTE)','Important payment & refund disclosure','Change and cancellation terms','Important travel information','Authorization recorded','Continue to secure payment · '+total);
  assert.equal(details.textContent.split(policy[1][1]).length-1,1);assert.equal(details.find('form').length,0);assert.doesNotMatch(details.textContent,/technical-uuid/);
+ // The same consent returned by the actual server validator is consumed by the real PDF renderer.
+ const pdf=await evidencePDF({...r,state:'approved',consent:savedConsent},[{kind:'sent',reference:'SIMULATED-MAIL-ID',created_at:'2026-12-24T12:00:00Z',actor:'QA'}]);
+ const extracted=execFileSync('pdftotext',['-layout','-','-'],{input:pdf}).toString();
+ const normalized=extracted.split(/\r?\n/).filter(line=>!(/FLIGHT CHANGE AUTHORIZATION EVIDENCE|FareTransit\s+Booking reference|FareTransit(?: LLC)? \/ Confidential authorization evidence|Customer payment authorization & consent\s+\/\s+Continued|^\s*\+1 \(800\) 952-3332/.test(line))).join(' ').replace(/\s+/g,' ');
+ for(const clause of [...savedConsent.statements,...savedConsent.conditions].flatMap(v=>v.split('\n\n'))){
+  // Renderer uses an uppercase section heading and original clause body for this special policy.
+  const wording=clause.replace(/^Non-refundable payment & transaction dispute terms — /,'').replace(/\s+/g,' ');
+  assert.ok(normalized.includes(wording),wording);
+ }
+ assert.match(extracted,/AMOUNT AUTHORIZED: USD\s+1,573\.78/);
+ assert.match(extracted,/Payment pending — authorization only/);
+ assert.match(extracted,/No confirmed reissue recorded/);
+ assert.doesNotMatch(extracted,/Payment Successful|collectcheckout/);
+});
+
+test('v4 approval cannot accept old, changed or incomplete browser acknowledgements',()=>{
+ const r=example(),q=r.quote,body=approve(q);
+ for(const patch of [{reviewAck:[]},{reviewAck:q.paymentAgreement.reviewConfirmations.slice(1)},{version:'FT-change-2026-12-v3'},{reviewDigest:'a'.repeat(64)},{ack:body.ack.slice(1)}])assert.throws(()=>evidence(r,{...body,...patch}));
+ for(const patch of [{paymentAgreement:{...q.paymentAgreement,amountCents:1}},{paymentAgreement:{...q.paymentAgreement,merchant:{legalName:'Different merchant'}}},{paymentAgreement:{...q.paymentAgreement,travelInformation:['Different terms']}},{mailJourneys:[{group:'Outbound',current:[],proposed:[]}] }])assert.throws(()=>evidence({...r,quote:{...q,...patch}},body));
+ assert.throws(()=>activity({...r,state:'approved',consent:evidence(r,body)},'airline_submitted','AIRLINE-QA'));
+ const paid={...r,state:'paid',consent:evidence(r,body),settlement:{cents:q.total,reference:'SIMULATED-TXN'}};
+ assert.equal(activity(paid,'airline_submitted','AIRLINE-QA').kind,'airline_submitted');
 });

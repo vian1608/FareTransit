@@ -1,9 +1,10 @@
 // Mirrored across the independently deployed frontend and backend. Parity is tested.
-export const version='FT-change-2026-12-v3';
+export const legacyVersion='FT-change-2026-12-v3';
+export const version='FT-change-2026-12-v4';
 export const notice='A later flight change requires separate approval of its itinerary and exact amount. FareTransit LLC collects the payment as merchant and may remit airline charges to the airline. Fare differences and penalties are generally non-refundable once processed, subject to airline rules and applicable law.';
 export const disclosure='Your payment will be collected by FareTransit LLC and may be remitted directly to the airline to process your requested flight change. Airline fare differences and change penalties are generally non-refundable once processed, subject to applicable airline rules and legal requirements.';
 export const retention='FareTransit LLC may retain electronic authorizations, accepted terms, booking details, communications, payment and airline records as transaction evidence. Where permitted, necessary records may be shared with payment processors, acquiring banks, card networks, airlines or other authorized parties to verify a transaction or respond to a dispute. Applicable privacy, security and retention requirements apply.';
-export const policy=[
+export const legacyPolicy=[
  ['Payment collection and airline remittance',
  'FareTransit LLC is the merchant collecting payment for your requested flight change. The total may include airline-imposed fare differences, change penalties, additional taxes and other disclosed charges. FareTransit collects payment through its payment provider and remits applicable charges to the airline or its authorized distribution channel. Some or all of the payment may be payable to the airline. No separate FareTransit service fee is included unless expressly identified in the payment breakdown.'],
  ['Important payment and refund disclosure',disclosure],
@@ -18,3 +19,19 @@ export const policy=[
  ['Authorization evidence',retention]
 ];
 export const acceptance='I confirm that I have reviewed the proposed flight changes, passenger details, travel dates, and applicable payment conditions. I understand that FareTransit LLC is collecting the displayed amount as the merchant and may remit the applicable airline charges to the airline. I acknowledge that airline fare differences and change penalties are generally non-refundable once processed, subject to applicable airline rules and legal requirements. I authorize FareTransit LLC to charge the displayed amount to my selected payment method.';
+
+// The legacy policy and acceptance above are kept verbatim for outstanding and historical v3 requests.
+export const disputeTerms=[
+ 'Once the authorized flight change has been processed and the applicable airline charges have been incurred or remitted, the associated payment is generally final and non-refundable, subject to applicable airline fare rules and mandatory legal requirements.',
+ 'I understand that airline fare differences, change penalties, additional taxes, and other applicable airline charges may be non-refundable once processed.',
+ 'I agree not to initiate an unjustified payment dispute or chargeback solely because I subsequently change my mind, become dissatisfied with an otherwise correctly processed transaction, or no longer wish to proceed with the authorized flight change.',
+ 'If a transaction is unauthorized, duplicated, incorrectly charged, or not completed as agreed, I retain the right to raise the matter through the appropriate channels. Nothing in this authorization waives any mandatory consumer, banking, or card-network rights.'
+].join('\n\n');
+export const policy=[...legacyPolicy.slice(0,-1),['Non-refundable payment & transaction dispute terms',disputeTerms],legacyPolicy.at(-1)];
+export const paymentDeclaration=amount=>[
+ 'I expressly authorize FareTransit LLC to charge my selected payment method for the total amount of '+amount+' in connection with my requested flight change.',
+ 'I acknowledge that FareTransit LLC is the merchant responsible for collecting this payment. I understand that the collected funds may subsequently be remitted to the airline or its authorized ticketing or distribution channel to process my requested flight modification.',
+ 'I understand that this payment may include airline-imposed fare differences, change penalties, additional taxes, and other applicable charges. The amount collected is not necessarily revenue retained by FareTransit LLC.',
+ 'I have reviewed and approved the proposed flight itinerary, passenger details, and payment breakdown before authorizing this transaction.'
+].join('\n\n');
+export const travelConfirmation='Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact FareTransit for corrections.';
