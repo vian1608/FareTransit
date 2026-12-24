@@ -82,12 +82,14 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/></article>;
 }
 export default function FlightChanges({id}){
- const [data,setData]=useState(),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
+ const [data,setData]=useState(),[draft,setDraft]=useState(null),[draftEvents,setDraftEvents]=useState([]),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
  const path='/flight-changes/'+id;
  async function run(action){
   if(busy)return;
   setBusy(true);setMsg('');
-  try{if(action)await action();const [booking,saved]=await Promise.all([boGet(path),boGet(path+'/draft')]);setData(booking);setDraft(saved)}
+  try{if(action)await action();const [booking,saved,events]=await Promise.all([
+    boGet(path),boGet(path+'/draft'),boGet(path+'/draft/history')
+   ]);setData(booking);setDraft(saved);setDraftEvents(events||[])}
   catch(e){setMsg(e.message)}finally{setBusy(false)}
  }
  function transition(row,state){
@@ -102,6 +104,9 @@ export default function FlightChanges({id}){
  <summary>Changes &amp; reissues</summary>
  <div className="fcBody">
  {data&&<>{draft&&<p className="fcDraftIndicator" role="status">Saved flight-change progress · {draft.state} · Updated {new Date(draft.updatedAt).toLocaleString()}</p>}
+ {!!draftEvents.length&&<details><summary>Flight-change draft history ({draftEvents.length})</summary>
+   {draftEvents.map(e=><p key={e.id}>{new Date(e.created_at).toLocaleString()} · {e.event.replaceAll('_',' ')} · Revision {e.revision} · {e.actor}</p>)}
+ </details>}
  {data.history.map(r=><Record key={r.id} r={r} labels={data.evidenceLabels} run={run} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
  {(!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))||draft&&draft.state!=='sent')&&
   <Wizard key={draft?.id||data.history.length} data={data} path={path} savedDraft={draft} refresh={()=>run()}/>}</>}
