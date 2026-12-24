@@ -9,7 +9,6 @@ export function delivery(r,email,alternate,confirmed,now=Date.now()){
  const approval=active&&!(alternate&&r.quote.method==='saved');
  return {to,approval};
 }
-const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function resendBody(r,link,lookup,env){
  const q=r.quote;
  const state={review:'Needs review',paid:'Payment completed',recorded:'Changes completed',approved:'Authorized',pending:'Pending approval',void:'Closed',declined:'Declined'}[r.state];
@@ -22,12 +21,7 @@ export function resendBody(r,link,lookup,env){
  'Quoted total · USD '+(q.total/100).toFixed(2),q.methodLabel,q.merchant,q.terms,q.note].filter(Boolean);
  const text=summary.join('\n\n')+(link?'\n\nReview & Authorize Changes: '+link:'')+'\n\nFareTransit · support@faretransit.com';
  const subject=link?q.subject||'Review your flight change':label+' · '+q.code;
- if(q.mailJourneys?.length){
-  const lines=[...q.summary];lines[lines.length-2]=notice;
-  return {subject,text,html:renderChangeProposal({...q,summary:lines},q.mailJourneys,link,lookup,env,link?null:label)};
- }
- const html='<div style="max-width:640px;margin:auto;font:15px/1.5 Arial;color:#172b46"><h2 style="color:#8b1236"><img src="https://www.faretransit.com/favicon.png" width="32" alt=""> FareTransit</h2>'+
- summary.map((v,i)=>'<div style="padding:12px;border-bottom:1px solid #dce4ec;'+(i<2||v.startsWith('Quoted total')?'background:#eef4fa;font-weight:bold':'')+'">'+escape(v)+'</div>').join('')+
- (link?'<a style="display:block;background:#8b1236;padding:15px;color:white;text-align:center" href="'+link+'">Review &amp; Authorize Changes</a>':'')+'<p>FareTransit · support@faretransit.com</p></div>';
+ const lines=[q.summary?.[0]||'Please review your proposed flight changes.',notice,'FareTransit'];
+ const html=renderChangeProposal({...q,summary:lines},q.mailJourneys,link,lookup,env,link?null:label);
  return {subject,text,html};
 }

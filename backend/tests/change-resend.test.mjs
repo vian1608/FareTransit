@@ -35,3 +35,13 @@ test('structured copy keeps itinerary with no CTA',()=>{
  const body=resendBody({...r,state:'review',quote:{...q,mailJourneys:[{group:'Outbound',current:[leg],proposed:[leg]}]}},null,()=>null,{});
  assert.match(body.html,/Needs review/);assert.match(body.html,/Flight DL 1/);assert.doesNotMatch(body.html,/Review &amp; Authorize|Total payable|Payment pending/);
 });
+test('older nine-passenger review email restores two outbound legs and distinct returns',()=>{
+ const original=['Outbound · Outbound DL 695 BOS → ATL 2026-12-21 06:45 to 2026-12-21 09:53 Economy','Outbound · Outbound DL 1801 ATL → MBJ 2026-12-21 11:20 to 2026-12-21 14:15 Economy','Inbound · Inbound DL 1823 MBJ → BOS 2026-12-27 16:15 to 2026-12-27 20:26 Economy'];
+ const revised=[...original.slice(0,2).map(v=>v.replace(' · ',' · Unchanged · ')),'Inbound · Delta Air Lines · DL 1823 · MBJ 2026-12-29 16:15 → BOS 2026-12-29 20:26 · 4h 11m · ECONOMY'];
+ const quote={...q,original,revised,passengers:Array.from({length:9},(_,i)=>({name:'Traveler '+i})),cents:[157378,0,0,0],total:157378};
+ const {html}=resendBody({...r,state:'review',quote},null,()=> 'Delta Air Lines',{});
+ assert.equal(html.split('<b>Segment ').length-1,6);
+ for(const item of ['9 travelers','Traveler 8','OUTBOUND JOURNEY (CONNECTING FLIGHTS)','RETURN JOURNEY','LAYOVER 1h 27m','Dec 27, 2026','Dec 29, 2026','Flight DL 1823','/airlines/dl.png','Needs review','FLIGHT CHANGE BREAKDOWN'])assert.ok(html.includes(item),item);
+ assert.match(html,/USD\s1,573\.78/);
+ assert.doesNotMatch(html,/Outbound · Outbound|change-review|PRIVATE|Authorize Changes|undefined/);
+});
