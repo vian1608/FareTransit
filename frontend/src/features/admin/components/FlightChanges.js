@@ -146,12 +146,13 @@ function Wizard({data,path,refresh,savedDraft}){
    return queueRef.current;
  }
  useEffect(()=>{
-   if(resumePrompt||sent)return;
+   // Never race the final send's saved revision or mutate a reserved dispatch.
+   if(resumePrompt||sent||busy||savedRef.current?.requestId)return;
    if(skipInitialAutoSave.current){skipInitialAutoSave.current=false;return;}
    setSaveState('saving');
    const timer=setTimeout(()=>{persist().catch(()=>{});},900);
    return ()=>clearTimeout(timer);
- },[x,step,preview,mail,resumePrompt,sent]);
+ },[x,step,preview,mail,resumePrompt,sent,busy]);
  function resume(){
    if(!saved)return;
    const snapshot=saved.snapshot||{};
