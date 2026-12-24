@@ -1,11 +1,12 @@
-import {scheduledInstant} from '../../shared/utils/flight-schedule-details.mjs';
+import {getAirlineName} from '../../shared/utils/airline-lookup.mjs';
+import {normalize,plan,build} from './change-plan.mjs';
 import express from 'express';
 import crypto from 'node:crypto';
 import {Resend} from 'resend';
 import db from '../../integrations/supabase/supabase.client.mjs';
 import {applyScope,requirePermission} from './backoffice.middleware.mjs';
 import staff from './backoffice.service.mjs';
-import {quote,field,describe,requireThat as check} from './flight-quote.mjs';
+import {field,describe,requireThat as check} from './flight-quote.mjs';
 const table=()=>db.from('ft_flight_changes');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const stamp=()=>new Date().toISOString();
@@ -25,19 +26,21 @@ async function context(req){
  const b=await read(q.single());
  const [people,legs,history]=await Promise.all([
  read(db.from('travellers').select('id,first_name,middle_name,last_name').eq('booking_id',b.id)),
- read(db.from('booking_itinerary_segments').select('id,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
+ read(db.from('booking_itinerary_segments').select('id,journey_index,journey_direction,trip_type,arrival_at_utc,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
  read(table().select('id,state,quote,actor,created_at,expires_at,consent,settlement,reissue,events').eq('booking_id',b.id).order('created_at',{ascending:false}))]);
- for(const s of legs)if(!s.departure_at_utc){const ms=scheduledInstant(s.departure_date,s.departure_time,s.origin_airport);if(Number.isFinite(ms))s.departure_at_utc=new Date(ms).toISOString()}
- return {b,people:people.map(person),legs,history};
+ const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class').eq('booking_id',b.id));
+ return {b,people:people.map(person),legs:normalize(source),history};
 }
 changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
- return {people,email:b.email,legs:legs.map(s=>({id:s.id,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,quote:{...r.quote,checkout:undefined}}))};
+ return {code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,quote:{...r.quote,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
  const {b,people,legs,history}=await context(req);
- const x=req.body,q=quote(b,people,legs,x);
+ const x=req.body;
+ if(x.mode==='parse')return plan(legs,x,getAirlineName);
+ const q=build(b,people,legs,x,getAirlineName);
  check(!history.some(h=>h.state==='recorded'&&h.quote.changes.some(c=>q.changes.some(d=>c.id===d.id))&&h.quote.passengers.some(p=>q.passengers.some(v=>v.id===p.id))),'Reconcile previously reissued segments with current airline records before quoting again.');
  check(process.env.RESEND_API_KEY&&b.email,'Email delivery unavailable');
  let to=b.email;
@@ -48,12 +51,16 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  q.holder=card.cardholder_name; to=card.billing_email;
  }
  check(/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(to),'Verify recipient');
+ const fingerprint=hash(JSON.stringify([q,to]));
+ if(x.mode==='preview')return {fingerprint,to,summary:q.summary,subject:q.subject,card:q.card};
+ check(x.mode==='send'&&x.fingerprint===fingerprint,'Details changed. Review the updated proposal.');
  const token=crypto.randomBytes(32).toString('hex');
- const until=new Date(Date.now()+30*60000).toISOString();
+ const until=new Date(Math.min(q.deadline,Date.now()+30*60000)).toISOString();
  const row=await read(table().insert({booking_id:b.id,quote:q,actor:actor(req),expires_at:until,token_hash:hash(token)}).select('id').single());
  const link='https://www.faretransit.com/change-review.html#'+token;
- const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:'Review flight change • '+b.confirmation_code,
- text:['Please review your proposed flight change.',q.passengers.map(p=>p.name).join(', '),...q.changes.map(c=>'Current: '+c.previous+'\nProposed: '+c.proposed),'Additional amount: USD '+(q.total/100).toFixed(2),'Review and respond within 30 minutes: '+link,'A change is confirmed only after airline verification. If you did not request this, contact us.','Fare Transit LLC'].join('\n\n')});
+ const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,
+ text:q.summary.join('\n\n')+'\n\nAuthorize & Confirm Changes: '+link,
+ html:'<main style="font:16px/1.6 Arial;color:#18344a;max-width:670px;margin:auto"><h2>Fare Transit · Flight change</h2>'+q.summary.map(t=>'<p>'+String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</p>').join('')+'<a style="display:inline-block;padding:14px 20px;background:#174978;color:white;border-radius:8px" href="'+link+'">Authorize &amp; Confirm Changes</a></main>'});
  check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
  return row.id;
 }));
@@ -65,11 +72,11 @@ changes.post('/:id/:request',requirePermission(manage),run(async req=>{
  const patch={state,events:[...r.events,event]};
  check(['review','void','paid','recorded'].includes(state));
  if(state==='paid'){
- check(r.quote.total>0&&!r.settlement&&req.body.confirmed===true,'Verify the full external payment first');
+ check(r.consent?.action==='approve'&&r.quote.total>0&&!r.settlement&&req.body.confirmed===true,'Verify the full external payment first');
  patch.settlement={...event,cents:r.quote.total,source:'Staff verified externally'};
  }
  if(state==='recorded'){
- check(req.body.confirmed===true&&r.quote.changes.every(c=>legsFuture(c)),'Verify the new airline documents and flight times');
+ check(r.consent?.action==='approve'&&(!r.quote.total||r.settlement?.cents===r.quote.total)&&req.body.confirmed===true&&r.quote.changes.every(c=>legsFuture(c)),'Verify the new airline documents and flight times');
  patch.reissue={...event,pnr:field(req.body.pnr,12),source:'Staff verified externally'};
  }
  if(state==='void'&&r.state==='review')check(req.body.confirmed===true,'Reconcile payment and airline status first');
@@ -81,13 +88,15 @@ export const respond=run(async req=>{
  check(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token));
  const r=await read(table().select('id,booking_id,quote,expires_at').eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).single());
  const q=r.quote;
+ check(!q.deadline||q.deadline>Date.now(),'This proposal expired. Please contact Fare Transit.');
  await read(db.from('bookings').select('id').eq('id',r.booking_id).eq('updated_at',q.revision).is('deleted_at',null).eq('status','TICKETED').single());
  const statements=['I approve these flight changes for the listed passengers.',q.total?'I am the cardholder and authorize the disclosed USD '+(q.total/100).toFixed(2)+' payment'+(q.card?' on '+q.card:' through secure checkout')+'.':'I acknowledge there is no additional collection.','I accept the displayed fare, service fee and refund conditions and agree to sign electronically.'];
- if(action==='view')return {...q,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
+ if(action==='view')return {...q,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
+ if(yes&&q.revised)check(statements.every((v,i)=>req.body.ack?.[i]===v),'Please review all three declarations.');
  if(yes)check(accepted===true&&field(signature,100).length>=2&&(!q.holder||q.holder.trim().toLowerCase()===signature.trim().toLowerCase()),'Confirm all statements and type the cardholder’s full name.');
  const consent={action,at:stamp(),...(yes?{signature:signature.trim(),statements}:{})};
  await read(table().update({state:yes?'approved':'declined',consent}).eq('id',r.id).eq('token_hash',hash(token)).eq('state','pending').select('id').single());
- return {checkout:yes?q.checkout:null};
+ return {reference:r.id,at:consent.at,checkout:yes?q.checkout:null};
 });

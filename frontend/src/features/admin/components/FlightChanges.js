@@ -2,23 +2,30 @@ import React,{useState} from 'react';
 import {boGet,boPost} from '../../backoffice/backofficeApi';
 import './FlightChanges.css';
 
+const status={pending:'Pending approval',approved:'Authorized',paid:'Payment completed',recorded:'Changes completed',review:'Needs review',void:'Closed',declined:'Declined'};
+const steps=['Flights','Itinerary','Collection','Review'];
+function Record({r,busy,transition}){
+ const q=r.quote;
+ const actions={pending:['void'],approved:q.total?['paid','review']:['recorded','review'],paid:['recorded','review'],review:[r.settlement||!q.total?'recorded':'paid','void']};
+ return <article><strong>{r.state==='pending'&&Date.parse(r.expires_at)<Date.now()?'Expired · close to replace':status[r.state]} · USD {(q.total/100).toFixed(2)}</strong>
+ <details><summary>Authorization record · {r.id}</summary>
+ <p>Booking {q.code} · Created by {r.actor} · {new Date(r.created_at).toLocaleString()}</p>
+ <p>{q.passengers.map(p=>p.name).join(', ')} · {q.methodLabel||q.method} {q.card}</p>
+ {q.summary?q.summary.map((s,i)=><p key={i}>{s}</p>):<><p>{q.terms}</p>{q.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}</>}
+ {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s}>{s}</p>)}</>}
+ {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference}</p>)}
+ {r.reissue&&<p>Confirmed PNR · {r.reissue.pnr}</p>}
+ </details>
+ {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}</article>;
+}
 export default function FlightChanges({id}){
- const [data,setData]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[method,setMethod]=useState('link');
+ const [data,setData]=useState(),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
  const path='/flight-changes/'+id;
  async function run(action){
   if(busy)return;
   setBusy(true);setMsg('');
-  try{
-   if(action){await action();setData(null)}
-   setData(await boGet(path));
-   if(action)setMsg('Saved. Review the updated history below.');
-  }catch(e){setMsg(e.message);setData(null)}
-  finally{setBusy(false)}
- }
- function create(e){
-  e.preventDefault();const form=new FormData(e.currentTarget);
-  const body={...Object.fromEntries(form),method,verified:form.has('verified'),reuse:form.has('reuse'),ids:form.getAll('passenger'),fees:form.getAll('fee'),legs:form.getAll('leg').map(key=>({id:key,proposed:form.get(key)}))};
-  if(window.confirm('Email this request to the '+(method==='saved'?'saved billing contact':'booking contact')+'?'))run(()=>boPost(path,body));
+  try{if(action)await action();setData(await boGet(path))}
+  catch(e){setMsg(e.message)}finally{setBusy(false)}
  }
  function transition(row,state){
   const reference=window.prompt(state==='paid'?'External transaction reference for the full amount':state==='recorded'?'Reissued ticket number or airline reference':'Resolution or reason (no card details)');
@@ -29,39 +36,68 @@ export default function FlightChanges({id}){
   run(()=>boPost(path+'/'+row.id,{state,reference,pnr,confirmed:true}));
  }
  return <details className="abx-panel ftchanges" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open&&!data&&!busy)run()}}>
- <summary><strong>Changes &amp; reissues</strong> · Flight servicing</summary>
- <div className="abx-panel-body">
- <p>External payment and ticketing. Verify airline status and update operational records and reminders separately.</p>
- <button disabled={busy} type="button" onClick={()=>run()}>Refresh changes</button>
- <span role="status">{busy?' Loading…':msg}</span>
- {data&&<>
- {data.history.map(r=><article key={r.id}>
- <strong>{r.state.toUpperCase()} · USD {(r.quote.total/100).toFixed(2)} · {r.quote.method}</strong>
- <p>{r.id} · {r.actor} · {new Date(r.created_at).toLocaleString()}</p>
- {r.state==='pending'&&<p>Approval expires {new Date(r.expires_at).toLocaleString()}. Void expired requests before replacing them.</p>}
- <p>{r.quote.passengers.map(p=>p.name).join(', ')}</p>
- {r.quote.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}
- <details><summary>Evidence and history</summary><pre>{JSON.stringify(r,null,2)}</pre></details>
- {({pending:['void'],approved:r.quote.total?['paid','review']:['recorded','review'],paid:['recorded','review'],review:[r.settlement||!r.quote.total?'recorded':'paid','void']}[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{paid:'Record external payment',recorded:'Record verified reissue',review:'Needs review',void:'Close after reconciliation'}[s]}</button>)}
- </article>)}
- {!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))&&<form onSubmit={create}>
- <fieldset disabled={busy}><legend>New change request</legend>
- <p>Booking contact · {data.email}</p>
- {data.people.map(p=><label key={p.id}><input type="checkbox" name="passenger" value={p.id}/> {p.name}</label>)}
- <h4>Select affected flights</h4>
- {data.legs.map(s=><div key={s.id}><label><input type="checkbox" name="leg" disabled={s.locked} value={s.id}/> {s.label} {s.locked?' · Locked — past or unverified':''}</label>
- {!s.locked&&<input name={s.id} placeholder="Replacement airline, flight, airports, dates, local times and cabin"/>}</div>)}
- {(!data.people.length||!data.legs.length)&&<p>Passenger or segment records unavailable. Reconcile the booking first.</p>}
- <label>Reason<input required name="reason" placeholder="Customer request or airline schedule change"/></label>
- <label>Airline eligibility reference (internal)<input required name="eligibility"/></label>
- <label><input required type="checkbox" name="verified"/> I verified every selected passenger and coupon, connections, check-in status, linked flights, fare rules and any required PNR split. No flown segments selected.</label>
- <div className="fcfees">{['Fare difference','Airline penalty','Agency fee','Taxes'].map(name=><label key={name}>{name} (USD)<input required type="number" name="fee" min="0" step=".01" defaultValue="0"/></label>)}</div>
- <label>Collection<select value={method} onChange={e=>setMethod(e.target.value)}><option value="link">Hosted checkout</option><option value="saved">Saved card authorization</option><option value="waiver">No charge</option></select></label>
- {method==='link'&&<label>Unique amount-matched Collect Checkout URL<input required type="url" name="link"/></label>}
- {method==='saved'&&<label><input required type="checkbox" name="reuse"/> Verified saved-card reuse consent, passenger approval and billing recipient</label>}
- {method!=='waiver'&&<label>Merchant descriptors and amounts<input name="merchant" required/></label>}
- <label>Customer terms including refunds, fees, baggage, seats and alternatives<textarea required name="terms" maxLength="1200"/></label>
- <button type="submit">Email approval request · valid 30 min</button></fieldset></form>}
- </>}
+ <summary>Changes &amp; reissues</summary>
+ <div className="fcBody">
+ {data&&<>{data.history.map(r=><Record key={r.id} r={r} busy={busy} transition={transition}/>)}
+ {!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))&&<Wizard key={data.history.length} data={data} path={path} refresh={()=>run()}/>}</>}
+ <div role="status">{busy?'Loading…':msg}</div>
+ <button type="button" className="fcText" disabled={busy} onClick={()=>run()}>Refresh history</button>
  </div></details>;
+}
+
+function Wizard({data,path,refresh}){
+ const [step,go]=useState(0),[busy,wait]=useState(false),[error,warn]=useState(''),[preview,show]=useState(null),[mail,review]=useState(null),[sent,done]=useState(false);
+ const [x,set]=useState({groups:[],ids:data.people.map(p=>p.id),commands:{},method:'link',merchant:'Fare Transit LLC',subject:'Please review your flight change • '+data.code,intro:'Thank you for contacting Fare Transit. Please review the proposed itinerary and charges below.',terms:'Changes are subject to availability and airline approval. Future changes, cancellations and refunds depend on the applicable fare rules. Contact us before departure if your plans change. Your applicable refund rights remain unaffected.',note:'Check passenger names, dates, local times, airports and connections. Seat assignments and baggage may change. Verify travel documents and check-in requirements before departure.'});
+ const update=patch=>{set({...x,...patch});review(null);warn('')};
+ const groups=[...new Set(data.legs.map(l=>l.group))];
+ const multi=groups.some(g=>g.startsWith('Journey'));
+ const options=multi?groups:['Outbound','Inbound','Both'];
+ const toggle=(arr,v)=>arr.includes(v)?arr.filter(a=>a!==v):[...arr,v];
+ const input=(k,label,props={})=><label>{label}<input value={x[k]||''} onChange={e=>update({[k]:e.target.value})} {...props}/></label>;
+ const area=(k,label)=><label>{label}<textarea rows={3} value={x[k]} onChange={e=>update({[k]:e.target.value})}/></label>;
+ async function next(){
+  wait(true);warn('');
+  try{
+   if(step===0){if(!x.groups.length||!x.ids.length)throw Error('Choose flights and at least one passenger.');go(1)}
+   if(step===1){show(await boPost(path,{...x,mode:'parse'}));go(2)}
+   if(step===2){review(await boPost(path,{...x,mode:'preview'}));go(3)}
+   if(step===3&&window.confirm('Send the reviewed proposal to '+mail.to+'?')){
+    await boPost(path,{...x,mode:'send',fingerprint:mail.fingerprint});done(true);refresh();
+   }
+  }catch(e){warn(e.message)}finally{wait(false)}
+ }
+ if(sent)return <p>Request submitted. Refresh history to check the response.</p>;
+ return <fieldset disabled={busy}>
+ <div className="fcSteps">{steps.map((s,i)=><span key={s} aria-current={i===step?'step':undefined}>{s}</span>)}</div>
+ {step===0&&<>
+ <h3>Which flights are changing?</h3>
+ <div className="fcGrid">{options.map(o=>{
+ const list=o==='Both'?['Outbound','Inbound']:[o];
+ const locked=list.some(g=>!groups.includes(g)||data.legs.some(l=>l.group===g&&l.locked));
+ return <button type="button" key={o} className="fcChoice" disabled={locked} aria-pressed={multi?x.groups.includes(o):x.groups.join()===list.join()} onClick={()=>update({groups:multi?toggle(x.groups,o):list})}>{multi?o:o==='Both'?'Change Both Flights':'Change '+o+' Flight'}</button>
+ })}</div>
+ {data.legs.map(s=><p key={s.id} className="fcLine">{s.label}{s.locked?' · Past or unverified — locked':''}</p>)}
+ {!data.legs.length&&<p>No saved flights found. Check the booking itinerary.</p>}
+ <details><summary>Passengers · {x.ids.length} of {data.people.length} selected</summary>
+ {data.people.map(p=><label key={p.id}><input type="checkbox" checked={x.ids.includes(p.id)} onChange={()=>update({ids:toggle(x.ids,p.id)})}/> {p.name}</label>)}</details></>}
+ {step===1&&<><h3>Paste your new GDS itinerary</h3><p>One flight per line, in local time. Use +1 for overnight arrival. Add CABIN and BAG when known.</p><code>SS DL 695 Y 25DEC2027 BOS ATL 0645 0953 CABIN=ECONOMY BAG=1PC</code>
+ {x.groups.map(g=><label key={g}>{g}<textarea rows={4} value={x.commands[g]||''} onChange={e=>{update({commands:{...x.commands,[g]:e.target.value}});show(null)}}/></label>)}
+ {preview&&preview.revised.map((l,i)=><p className="fcLine" key={i}>{l}</p>)}</>}
+ {step===2&&<><h3>Proposed itinerary</h3>
+ {preview.revised.map((l,i)=><p className="fcLine" key={i}>{l}</p>)}
+ <div className="fcGrid">{input('amount','Amount to collect (USD)',{inputMode:'decimal',placeholder:'0.00'})}{input('pnr','New PNR (optional)')}</div>
+ {Number(x.amount)>0&&<>
+ <div className="fcGrid">{['link','saved'].map(m=><button type="button" key={m} className="fcChoice" aria-pressed={x.method===m} onClick={()=>update({method:m})}>{m==='link'?'Payment Link':'Card on File'}</button>)}</div>
+ {x.method==='link'?input('link','Amount-matched payment link',{placeholder:'https://collectcheckout.com/r/…'}):<label><input type="checkbox" checked={!!x.reuse} onChange={e=>update({reuse:e.target.checked})}/> I verified saved-card consent and the billing contact.</label>}
+ <details><summary>Included fees and statement name · USD {((Number(x.penalty)||0)+(Number(x.agency)||0)).toFixed(2)} in fees</summary>
+ <div className="fcGrid">{input('penalty','Airline penalty included')}{input('agency','Agency fee included')}</div>{input('merchant','Statement name and split amounts')}</details></>}
+ <details><summary>Edit email and fare conditions</summary>{input('subject','Subject')}{area('intro','Opening')}{area('terms','Refund, cancellation and fare conditions')}{area('note','Travel and baggage information')}</details>
+ <label><input type="checkbox" checked={!!x.verified} onChange={e=>update({verified:e.target.checked})}/> I verified flight eligibility, passenger selection, connections, fees and fare conditions with the airline.</label></>}
+ {step===3&&mail&&<><h3>{mail.subject}</h3><p>To · {mail.to} {mail.card}</p>
+ <article>{mail.summary.map((s,i)=><p key={i}>{s}</p>)}<strong>Authorize &amp; Confirm Changes</strong></article>
+ <p>Use Back to edit the email, charges or itinerary. Sending requests approval only. Verify payment and airline reissue externally.</p></>}
+ {error&&<p role="alert">{error}</p>}
+ <footer>{step>0&&<button className="fcText" type="button" onClick={()=>{warn('');go(step-1)}}>Back</button>}
+ <button type="button" onClick={next}>{busy?'Working…':['Continue','Preview itinerary','Review email','Confirm & send request'][step]}</button></footer>
+ </fieldset>;
 }

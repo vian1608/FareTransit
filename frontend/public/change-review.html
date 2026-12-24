@@ -15,20 +15,27 @@ async function show(){
  const q=await call('view');msg.textContent='';
  add('p',q.code+' · '+q.passengers.join(', '));add('p',q.reason);
  add('p','Respond by '+new Date(q.until).toLocaleString()+' (your local time). Flight times use airport local time.');
- for(const c of q.changes){add('h2','Current flight');add('p',c.previous);add('b','Proposed replacement');add('p',c.proposed)}
+ if(q.revised){
+ add('p','Authorization '+q.reference);
+ if(q.pnr)add('p','Airline reference · '+q.pnr);
+ add('h2','Current itinerary');q.original.forEach(v=>add('p',v));
+ add('h2','Proposed itinerary');q.revised.forEach(v=>add('p',v));
+ add('p',q.methodLabel+(q.total?' · Payment pending':''));
+ add('p',q.note);
+ }else for(const c of q.changes){add('h2','Current flight');add('p',c.previous);add('b','Proposed replacement');add('p',c.proposed)}
  add('h2','Additional charges');
- q.cents.forEach((n,i)=>add('p',['Fare difference','Airline penalty','Agency fee','Taxes'][i]+' — '+money(n)));
+ q.cents.forEach((n,i)=>!(q.revised&&i===3)&&add('p',[q.revised?'Fare and taxes':'Fare difference','Airline penalty','Agency fee','Taxes'][i]+' — '+money(n)));
  add('b','Total due · '+money(q.total));add('p',q.merchant);
  if(q.card)add('p',q.holder+' · '+q.card);
  add('h2','Conditions');add('p',q.terms);
  add('p','Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact Fare Transit for corrections.');
  const f=add('form','');for(const statement of q.statements){const l=add('label','',f),c=add('input','',l);c.type='checkbox';c.required=true;l.append(' '+statement)}
  const sig=add('input','',add('label','Full legal name as electronic signature',f));sig.type='text';sig.required=true;sig.maxLength=100;
- const ok=add('button',q.method==='link'?'Approve & continue to checkout':q.total?'Authorize '+money(q.total)+' on saved card':'Approve change',f);ok.type='submit';
+ const ok=add('button','Authorize & Confirm Changes',f);ok.type='submit';
  const no=add('button','Decline change',f);no.type='button';
  async function submit(action){
  ok.disabled=no.disabled=true;
- try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity()});details.replaceChildren();
+ try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity(),ack:q.statements});details.replaceChildren();if(action==='approve'){add('h2','Authorized · '+q.code);add('p',r.reference+' · '+new Date(r.at).toLocaleString());(q.summary||[]).forEach(v=>{if(!v.startsWith('Please review and sign'))add('p',v)});add('button','Print authorization').onclick=()=>window.print()}
  msg.textContent=action==='decline'?'Request declined.':'Approval recorded. This is not a payment receipt or ticket confirmation.';
  if(r.checkout)add('a','Continue to secure payment · '+money(q.total)).href=r.checkout;
  }catch(e){msg.textContent=e.message;ok.disabled=no.disabled=false}
