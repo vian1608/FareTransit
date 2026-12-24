@@ -12,6 +12,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 const dashboard = read('frontend/src/features/admin/pages/AdminDashboardPageV2.js');
 const dashboardWrapper = read('frontend/src/features/admin/pages/AdminDashboardPage.js');
+const evidenceHook = read('frontend/src/features/admin/useEvidenceDownload.js');
 const api = read('frontend/src/shared/api/api.js');
 const gdsShim = read('frontend/src/features/admin/components/AdminGdsImportModalV2.js');
 const gdsAdapter = read('frontend/src/features/admin/components/AdminEditBookingGdsImporter.js');
@@ -81,7 +82,8 @@ test('Admin dashboard button reliability contract', async t => {
   });
 
   await t.test('7. Authorization PDF and bulk delete native fetch calls use AbortController and finally', () => {
-    expectRegex(dashboard, /const downloadAuthorizationPdf[\s\S]*?new AbortController\(\)[\s\S]*?setTimeout\(\(\) => controller\.abort\(\), 20000\)[\s\S]*?finally/, 'PDF must be abortable');
+    expectRegex(dashboard, /const downloadAuthorizationPdf\s*=\s*useEvidenceDownload\(/, 'Dashboard must use evidence download hook');
+    expectRegex(evidenceHook, /new AbortController\(\)[\s\S]*?setTimeout\(\(\) => controller\.abort\(\), 20000\)[\s\S]*?finally[\s\S]*?setBusy\('pdf',false\)/, 'Evidence download hook must be abortable and release busy state');
     expectRegex(dashboard, /const confirmDelete[\s\S]*?new AbortController\(\)[\s\S]*?setTimeout\(\(\) => controller\.abort\(\), 35000\)[\s\S]*?finally[\s\S]*?setDeleteBusy\(false\)/, 'Delete must be abortable and release busy state');
   });
 

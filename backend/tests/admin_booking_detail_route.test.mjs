@@ -93,7 +93,8 @@ test('admin booking route is a dedicated compact booking workspace', async t => 
 
     assert.match(management, /AdminGdsImportModalV2/, 'Itinerary editor must support the existing GDS/JSON importer.');
     assert.match(management, /AdminEmailPreviewModal/, 'Email actions must retain preview support.');
-    assert.match(management, /authorization-pdf/, 'Authorization evidence download must remain available.');
+    assert.match(management, /useEvidenceDownload/, 'Authorization evidence download must delegate to the bounded evidence hook.');
+    assert.match(read('frontend/src/features/admin/useEvidenceDownload.js'), /authorization-pdf/, 'Evidence hook must request authorization PDF from its booking endpoint.');
     assert.match(management, /Safe card metadata only/, 'Billing editor must explicitly explain that only safe card metadata is stored.');
     assert.doesNotMatch(
       management,

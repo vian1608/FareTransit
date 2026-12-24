@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {boGet,boPost,backofficeBlobFetch} from '../../backoffice/backofficeApi';
 import './FlightChanges.css';
 
@@ -53,6 +53,13 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  if(q.total&&r.consent?.action==='approve'&&!r.settlement&&['approved','review'].includes(r.state))actions[r.state].push('processing','failed');
  return <article><strong>{r.requestStatus||status[r.state]}{r.paymentStatus&&r.paymentStatus!==r.requestStatus?' · '+r.paymentStatus:''} · USD {(q.total/100).toFixed(2)}</strong>
  {q.order&&q.total>0&&q.method!=='contact'&&<p>Provider order ID · {q.order}</p>}
+ {r.delivery&&<p role="status" className="fcDeliveryStatus">
+   {r.delivery.state==='sent'?'Email Sent · '+new Date(r.delivery.sent_at).toLocaleString()
+     :r.delivery.state==='sending'?'Sending authorization email...'
+     :r.delivery.state==='uncertain'?'Email delivery uncertain. Review dispatch history before retrying.'
+     :'Email provider did not confirm delivery. The saved draft can be retried.'}
+   {r.delivery.provider_id?' · Provider reference: '+r.delivery.provider_id:''}
+ </p>}
  <details><summary>Authorization record · {r.id}</summary>
  {r.consent?.termsVersion&&<><p>{r.consent.recipient} · {r.consent.termsVersion} · {r.consent.currency} {(r.consent.amountCents/100).toFixed(2)} · {r.consent.timezone}</p>
  <p style={{overflowWrap:'anywhere'}}>Method reference · {r.consent.methodRef||q.method} · Snapshot SHA-256 · {r.consent.snapshotHash}</p>
@@ -72,15 +79,19 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  <button type="button" disabled={busy||!reference.trim()} onClick={record}>Save supporting reference</button>
  {r.reissue&&<p>Confirmed PNR · {r.reissue.pnr}</p>}
  </details>
- {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/></article>;
+ {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy||['sending','uncertain'].includes(r.delivery?.state)} onClick={()=>transition(r,s)}>{{processing:'Record processing',failed:'Record failed payment',paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}{(!r.delivery||r.delivery.state==='sent')
+ ?<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/>
+ :<p>Initial email delivery must be reconciled before any separate resend.</p>}</article>;
 }
 export default function FlightChanges({id}){
- const [data,setData]=useState(),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
+ const [data,setData]=useState(),[draft,setDraft]=useState(null),[draftEvents,setDraftEvents]=useState([]),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
  const path='/flight-changes/'+id;
  async function run(action){
   if(busy)return;
   setBusy(true);setMsg('');
-  try{if(action)await action();setData(await boGet(path))}
+  try{if(action)await action();const [booking,saved,events]=await Promise.all([
+    boGet(path),boGet(path+'/draft'),boGet(path+'/draft/history')
+   ]);setData(booking);setDraft(saved);setDraftEvents(events||[])}
   catch(e){setMsg(e.message)}finally{setBusy(false)}
  }
  function transition(row,state){
@@ -94,17 +105,78 @@ export default function FlightChanges({id}){
  return <details className="abx-panel ftchanges" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open&&!data&&!busy)run()}}>
  <summary>Changes &amp; reissues</summary>
  <div className="fcBody">
- {data&&<>{data.history.map(r=><Record key={r.id} r={r} labels={data.evidenceLabels} run={run} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
- {!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))&&<Wizard key={data.history.length} data={data} path={path} refresh={()=>run()}/>}</>}
+ {data&&<>{draft&&<p className="fcDraftIndicator" role="status">Saved flight-change progress · {draft.state} · Updated {new Date(draft.updatedAt).toLocaleString()}</p>}
+ {!!draftEvents.length&&<details><summary>Flight-change draft history ({draftEvents.length})</summary>
+   {draftEvents.map(e=><p key={e.id}>{new Date(e.created_at).toLocaleString()} · {e.event.replaceAll('_',' ')} · Revision {e.revision} · {e.actor}</p>)}
+ </details>}
+ {data.history.map(r=><Record key={r.id} r={r} labels={data.evidenceLabels} run={run} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
+ {(!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))||draft&&draft.state!=='sent')&&
+  <Wizard key={draft?.id||data.history.length} data={data} path={path} savedDraft={draft} refresh={()=>run()}/>}</>}
  <div role="status">{busy?'Loading…':msg}</div>
  <button type="button" className="fcText" disabled={busy} onClick={()=>run()}>Refresh history</button>
  </div></details>;
 }
 
-function Wizard({data,path,refresh}){
+function Wizard({data,path,refresh,savedDraft}){
  const [step,go]=useState(0),[busy,wait]=useState(false),[error,warn]=useState(''),[preview,show]=useState(null),[mail,review]=useState(null),[sent,done]=useState(false);
+ const [saved,setSaved]=useState(savedDraft),[resumePrompt,setResumePrompt]=useState(!!savedDraft),[saveState,setSaveState]=useState(''),[manualNotice,setManualNotice]=useState('');
+ const [sourceReviewed,setSourceReviewed]=useState(false);
+ const savedRef=useRef(savedDraft),queueRef=useRef(Promise.resolve()),skipInitialAutoSave=useRef(true);
  const [x,set]=useState({groups:[],ids:data.people.map(p=>p.id),commands:{},method:'link',merchant:'FareTransit LLC',subject:'Please review your flight change • '+data.code,intro:'We’ve prepared your requested flight changes. Please compare your original and proposed flights, check the passenger details and review the charges before signing.',terms:'Contact FareTransit before departure for voluntary changes or cancellations. Applicable airline fare rules and mandatory refund rights apply.',note:'Check passenger names, dates, local times, airports and connections. Seat assignments and baggage may change. Verify travel documents and check-in requirements before departure.'});
- const update=patch=>{set({...x,...patch});review(null);warn('')};
+ const update=patch=>{set({...x,...patch});review(null);warn('');setManualNotice('')};
+ async function persist(overrides={},manual=false){
+   const task=async()=>{
+     setSaveState('saving');
+     const s=savedRef.current;
+     try{
+       const result=await boPost(path+'/draft',{
+         draftId:s?.id||null,revision:s?.revision||null,
+         x:overrides.x||x,step:overrides.step??step,
+         preview:overrides.preview===undefined?preview:overrides.preview,
+         mail:overrides.mail===undefined?mail:overrides.mail,
+         confirmSourceChanges:sourceReviewed===true
+       });
+       savedRef.current=result;setSaved(result);setSaveState('saved');
+       if(manual)setManualNotice('Your flight-change progress has been saved successfully. You can safely leave this page and resume later.');
+       return result;
+     }catch(e){setSaveState('error');if(manual)warn(e.message);throw e;}
+   };
+   // Serializing autosaves prevents same-tab revisions from racing.
+   queueRef.current=queueRef.current.catch(()=>{}).then(task);
+   return queueRef.current;
+ }
+ useEffect(()=>{
+   // Never race the final send's saved revision or mutate a reserved dispatch.
+   if(resumePrompt||sent||busy||savedRef.current?.requestId)return;
+   if(skipInitialAutoSave.current){skipInitialAutoSave.current=false;return;}
+   setSaveState('saving');
+   const timer=setTimeout(()=>{persist().catch(()=>{});},900);
+   return ()=>clearTimeout(timer);
+ },[x,step,preview,mail,resumePrompt,sent,busy]);
+ function resume(){
+   if(!saved)return;
+   const snapshot=saved.snapshot||{};
+   set(snapshot.x||x);show(snapshot.preview||null);review(snapshot.mail||null);go(saved.step||0);
+   setSaveState('saved');setResumePrompt(false);setManualNotice('');
+   boPost(path+'/draft/resume',{draftId:saved.id}).catch(e=>warn(e.message));
+ }
+ async function startNew(){
+   if(!window.confirm('Archive the saved draft and start a new flight change? The previous draft will remain in audit history.'))return;
+   wait(true);warn('');
+   try{
+     if(saved)await boPost(path+'/draft/reset',{draftId:saved.id,revision:saved.revision});
+     savedRef.current=null;setSaved(null);setResumePrompt(false);setSaveState('');
+     setManualNotice('');setSourceReviewed(false);
+   }catch(e){warn(e.message);}finally{wait(false);}
+ }
+ if(resumePrompt)return <section className="fcResumePrompt">
+   <h3>Unfinished Flight Change Found</h3>
+   <p>This booking has a previously saved flight-change process. Would you like to continue where you left off?</p>
+   {saved?.conflict&&<p role="alert">The booking changed: {(saved.changedFields||[]).join(', ')}. You must review the new booking information before sending.</p>}
+   {error&&<p role="alert">{error}</p>}
+   <button type="button" disabled={busy} onClick={resume}>Resume Saved Progress</button>
+   <button type="button" disabled={busy} className="fcText" onClick={startNew}>Start New Flight Change</button>
+ </section>;
  const groups=[...new Set(data.legs.map(l=>l.group))];
  const multi=groups.some(g=>g.startsWith('Journey'));
  const options=multi?groups:['Outbound','Inbound','Both'];
@@ -118,12 +190,39 @@ function Wizard({data,path,refresh}){
    if(step===1){const plan=await boPost(path,{...x,mode:'parse'});show(plan);update({order:plan.order});go(2)}
    if(step===2){review(await boPost(path,{...x,mode:'preview'}));go(3)}
    if(step===3&&window.confirm('Send the reviewed email to '+mail.to+'?')){
-    await boPost(path,{...x,mode:'send',fingerprint:mail.fingerprint});done(true);refresh();
+    // A provider failure may already have created an immutable request; never overwrite it on retry.
+    const latest=savedRef.current;
+    const savedNow=latest?.requestId?latest:await persist({},false);
+    const fresh=await boPost(path,{...x,mode:'preview'});
+    if(fresh.fingerprint!==mail.fingerprint)throw Error('The email or booking has changed. Review the updated email before sending.');
+    const response=await boPost(path+'/draft/send',{
+      draftId:savedNow.id,revision:savedNow.revision,fingerprint:mail.fingerprint
+    });
+    if(response.status==='sent'){done(true);refresh();}
+    else if(response.status==='sending')warn('Another submission is in progress. Check request history before retrying.');
+    else warn('Delivery status: '+response.status+'. Check the request history.');
    }
-  }catch(e){warn(e.message)}finally{wait(false)}
+  }catch(e){
+    warn(e.message);
+    if(step===3){
+      const prior=savedRef.current;
+      try{
+        const delivery=prior?.id?await boGet(path+'/draft/dispatch?draftId='+encodeURIComponent(prior.id)):null;
+        if(delivery?.state==='sent'){done(true);refresh();}
+        else {
+          const latest=await boGet(path+'/draft');
+          if(latest){savedRef.current=latest;setSaved(latest);}
+        }
+      }catch{ /* Preserve the exact local copy when status lookup is unavailable. */ }
+    }
+   }finally{wait(false)}
  }
- if(sent)return <p>Request submitted. Refresh history to check the response.</p>;
+ if(sent)return <p role="status">Authorization request successfully sent. Check request history for its delivery reference.</p>;
  return <fieldset disabled={busy}>
+ {saved?.conflict&&!sourceReviewed&&<div role="alert">
+   <strong>Booking changed since this draft was saved:</strong> {(saved.changedFields||[]).join(', ')}.
+   <button type="button" onClick={()=>{setSourceReviewed(true);go(2);review(null);warn('Review the updated itinerary, passengers and charges, then generate a new email preview.')}}>Review updated booking</button>
+ </div>}
  <div className="fcSteps">{steps.map((s,i)=><span key={s} aria-current={i===step?'step':undefined}>{s}</span>)}</div>
  {step===0&&<>
  <h3>Which flights are changing?</h3>
@@ -154,7 +253,12 @@ function Wizard({data,path,refresh}){
  {mail.html?<iframe sandbox="" title="Flight change email preview" srcDoc={mail.html} style={{border:0,width:'100%',height:'65vh'}}/>:<article>{(mail.text?mail.text.split('\n\n'):mail.summary).map((s,i)=><p key={i}>{s}</p>)}</article>}
  <p>Use Back to edit the email, charges or itinerary. {mail.canAuthorize?'Sending requests approval only.':'This email does not request authorization.'} Verify payment and airline reissue externally.</p></>}
  {error&&<p role="alert">{error}</p>}
- <footer>{step>0&&<button className="fcText" type="button" onClick={()=>{warn('');go(step-1)}}>Back</button>}
- <button type="button" onClick={next}>{busy?'Working…':['Continue','Preview itinerary','Review email','Confirm & send request'][step]}</button></footer>
+ {manualNotice&&<p role="status">{manualNotice}</p>}
+ <div className="fcSaveStatus" role="status">{saveState==='saving'?'Saving...':saveState==='saved'?'All changes saved.':saveState==='error'?'Unable to save – Retry.':''}</div>
+ <footer className="fcDraftActions">
+ <button type="button" className="fcText" onClick={()=>persist({},true).catch(()=>{})}>Save Progress</button>
+ {step>0&&<button className="fcText" type="button" onClick={()=>{warn('');go(step-1)}}>Back</button>}
+ <button type="button" onClick={next}>{busy?'Working…':['Continue','Preview itinerary','Review email','Confirm & send request'][step]}</button>
+ </footer>
  </fieldset>;
 }

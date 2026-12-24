@@ -1,4 +1,5 @@
 import {activity,labels,sections,evidencePDF} from './change-record.mjs';
+import {installFlightChangeDraftRoutes} from './flight-change-drafts.mjs';
 import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal,renderChangeProposalText} from '../emails/flight-change-proposal.mjs';
@@ -19,7 +20,29 @@ const read=async q=>{const {data,error}=await q;if(error)throw error;return data
 const run=fn=>async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{res.json({success:true,data:await fn(req)})}
- catch(e){res.status(409).json({success:false,error:{message:e.safe?e.message:'Request unavailable or changed. Refresh and check history before retrying.'}})}
+ catch(e){
+  const operation=req.body?.mode==='send'?'send':req.body?.mode==='preview'?'preview':req.method;
+  const code=typeof e?.code==='string'?e.code:'UNEXPECTED';
+  // Server-side evidence only. Never return database/SMTP details or stack traces to customers.
+  console.error('[FlightChanges] request failed',{
+   operation,bookingId:req.params.id,requestId:req.params.request||null,
+   code,dbMessage:String(e?.message||'Unknown failure').slice(0,500),
+   dbHint:String(e?.hint||'').slice(0,300)
+  });
+  const checkoutReused=code==='23505'&&/ft_change_checkout/.test(String(e?.message)+' '+String(e?.details||''));
+  const orderReused=code==='23505'&&/ft_change_order/.test(String(e?.message)+' '+String(e?.details||''));
+  const conflict=/(Booking changed|Itinerary changed|Invalid evidence update)/i.test(String(e?.message||''));
+  const message=checkoutReused
+    ?'This payment checkout link was used on a previous flight-change request. Use a new, unique payment link.'
+    :orderReused?'This payment order reference was used before. Generate a new order reference.'
+    :e?.safe?e.message:conflict
+    ?'This flight-change request has been updated since your last review. Please review the latest itinerary and charges before submitting again.'
+    :'The flight-change request could not be submitted. No successful email dispatch has been confirmed. Check request history before retrying.';
+  const publicCode=checkoutReused?'PAYMENT_LINK_ALREADY_USED':orderReused?'ORDER_ALREADY_USED'
+    :e?.code&&e?.safe?e.code:conflict?'CHANGE_CONFLICT':e?.safe?'CHANGE_VALIDATION':'CHANGE_SUBMISSION_FAILED';
+  res.status(checkoutReused||orderReused||conflict?409:e?.safe?422:500)
+    .json({success:false,error:{code:publicCode,message}});
+ }
 };
 const person=p=>({id:p.id,role:p.role,primary:p.is_primary,name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' ')});
 const edit='bookings.flights.edit',manage='payments.authorization.manage';
@@ -36,11 +59,14 @@ async function context(req){
  const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class,stops').eq('booking_id',b.id));
  return {b,people:people.map(person),legs:normalize(source),history};
 }
+installFlightChangeDraftRoutes(changes,{context,run});
 changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
  const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
  const evidence=history.length?await read(db.from('ft_change_activity').select('id,change_id,kind,reference,actor,created_at').in('change_id',history.map(h=>h.id)).order('created_at')):[];
- return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
+ const dispatches=history.length?await read(db.from('ft_change_dispatches')
+  .select('request_id,state,sent_at,provider_id,attempts').eq('booking_id',b.id)):[];
+ return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),delivery:dispatches.find(d=>d.request_id===r.id)||null,mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
@@ -110,6 +136,10 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  const {b,people,history}=await context(req);
  const r=history.find(h=>h.id===req.params.request);
  check(r&&r.state===req.body.state&&process.env.RESEND_API_KEY,'Refresh the request and try again.');
+ const initialDispatch=await read(db.from('ft_change_dispatches')
+   .select('state').eq('request_id',r.id).maybeSingle());
+ check(!initialDispatch||initialDispatch.state==='sent',
+   'Initial authorization email has not been confirmed. Check dispatch status rather than resending a separate email.');
  const alternate=req.body.alternate===true;
  r.quote.passengers=r.quote.passengers.map(p=>({...p,role:p.role||people.find(v=>v.id===p.id&&v.name===p.name)?.role}));
  let recipient=b.email;
@@ -142,6 +172,10 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
 changes.post('/:id/:request',requirePermission(manage),run(async req=>{
  const {b,legs,history}=await context(req),r=history.find(h=>h.id===req.params.request);
  check(r);
+ const initialDispatch=await read(db.from('ft_change_dispatches')
+   .select('state').eq('request_id',r.id).maybeSingle());
+ check(!initialDispatch||!['sending','uncertain'].includes(initialDispatch.state),
+   'Email dispatch is in progress or uncertain. Reconcile the email before changing request status.');
  const {state,reference}=req.body;
  const event={state,actor:actor(req),at:stamp(),reference:field(reference,120)};
  const patch={state,events:[...r.events,event]};
@@ -166,10 +200,18 @@ changes.post('/:id/:request',requirePermission(manage),run(async req=>{
 export const respond=run(async req=>{
  const {token,action}=req.body;
  check(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token));
- const r=await read(table().select('id,booking_id,quote,expires_at,recipient').eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).single());
+ const r=await read(table().select('id,booking_id,quote,expires_at,recipient,source_digest').eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).single());
  const q=r.quote;
  check(!q.deadline||q.deadline>Date.now(),'This proposal expired. Please contact Fare Transit.');
- await read(db.from('bookings').select('id').eq('id',r.booking_id).eq('updated_at',q.revision).is('deleted_at',null).eq('status','TICKETED').single());
+ let bookingCheck=db.from('bookings').select('id').eq('id',r.booking_id)
+   .is('deleted_at',null).eq('status','TICKETED');
+ if(!r.source_digest)bookingCheck=bookingCheck.eq('updated_at',q.revision);
+ await read(bookingCheck.single());
+ if(r.source_digest){
+   const current=await read(db.rpc('ft_current_change_source_digest',{p_booking_id:r.booking_id}));
+   check(current===r.source_digest,
+    'Passenger or original itinerary details changed. Request a new, reviewed authorization.');
+ }
  if(q.method==='saved'&&action!=='decline'){
   const card=await read(db.from('booking_payment_methods').select('id,provider_payment_method_id,card_last4,cardholder_name,billing_email,card_exp_year,card_exp_month').eq('booking_id',r.booking_id).eq('tokenization_status','TOKENIZED').is('removed_at',null).not('provider_payment_method_id','is',null).single());
   check(card.id===q.methodRef&&hash(card.provider_payment_method_id)===q.providerHash&&card.card_last4===q.last4&&card.cardholder_name.trim()===q.holder&&card.billing_email===r.recipient&&Date.UTC(Number(card.card_exp_year),Number(card.card_exp_month),1)>Date.now(),'The saved method needs a new proposal. Please contact FareTransit.');
