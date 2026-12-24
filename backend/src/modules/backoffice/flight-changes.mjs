@@ -136,6 +136,10 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  const {b,people,history}=await context(req);
  const r=history.find(h=>h.id===req.params.request);
  check(r&&r.state===req.body.state&&process.env.RESEND_API_KEY,'Refresh the request and try again.');
+ const initialDispatch=await read(db.from('ft_change_dispatches')
+   .select('state').eq('request_id',r.id).maybeSingle());
+ check(!initialDispatch||initialDispatch.state==='sent',
+   'Initial authorization email has not been confirmed. Check dispatch status rather than resending a separate email.');
  const alternate=req.body.alternate===true;
  r.quote.passengers=r.quote.passengers.map(p=>({...p,role:p.role||people.find(v=>v.id===p.id&&v.name===p.name)?.role}));
  let recipient=b.email;
@@ -168,6 +172,10 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
 changes.post('/:id/:request',requirePermission(manage),run(async req=>{
  const {b,legs,history}=await context(req),r=history.find(h=>h.id===req.params.request);
  check(r);
+ const initialDispatch=await read(db.from('ft_change_dispatches')
+   .select('state').eq('request_id',r.id).maybeSingle());
+ check(!initialDispatch||!['sending','uncertain'].includes(initialDispatch.state),
+   'Email dispatch is in progress or uncertain. Reconcile the email before changing request status.');
  const {state,reference}=req.body;
  const event={state,actor:actor(req),at:stamp(),reference:field(reference,120)};
  const patch={state,events:[...r.events,event]};
