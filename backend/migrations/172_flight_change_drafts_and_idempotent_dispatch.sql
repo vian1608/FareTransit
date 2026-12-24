@@ -113,6 +113,10 @@ begin
     if m.state='sent' then
       return jsonb_build_object('status','sent','requestId',m.request_id,'sentAt',m.sent_at,'providerId',m.provider_id,'sendNow',false);
     end if;
+    if exists(select 1 from public.ft_flight_changes fc
+      where fc.id=m.request_id and fc.expires_at<=now()) then
+      return jsonb_build_object('status','expired','requestId',m.request_id,'sendNow',false);
+    end if;
     if m.state='sending' and m.attempted_at>now()-interval '120 seconds' then
       return jsonb_build_object('status','sending','requestId',m.request_id,'sendNow',false);
     end if;
