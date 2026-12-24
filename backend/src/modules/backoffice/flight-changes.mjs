@@ -1,7 +1,7 @@
 import {activity,labels,sections,evidencePDF} from './change-record.mjs';
-import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status} from './change-authorization.mjs';
+import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
-import {renderChangeProposal} from '../emails/flight-change-proposal.mjs';
+import {renderChangeProposal,renderChangeProposalText} from '../emails/flight-change-proposal.mjs';
 import env from '../../config/env.mjs';
 import {getAirlineName} from '../../shared/utils/airline-lookup.mjs';
 import {normalize,plan,build} from './change-plan.mjs';
@@ -68,7 +68,10 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  }
  check(/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(to),'Verify recipient');
  const fingerprint=hash(JSON.stringify([q,to,journeys]));
- if(x.mode==='preview')return {html:renderChangeProposal({...q,previewOnly:true,requestStatus:available(q)?undefined:'Quote only'},journeys,null,getAirlineName,env),canAuthorize:available(q),fingerprint,to,summary:q.summary,subject:q.subject,card:q.card};
+ if(x.mode==='preview'){
+  const preview={...q,previewOnly:true,requestStatus:available(q)?undefined:'Quote only'};
+  return {html:renderChangeProposal(preview,journeys,null,getAirlineName,env),text:renderChangeProposalText(preview,null),canAuthorize:available(q),fingerprint,to,summary:q.summary,subject:q.subject,card:q.card};
+ }
  check(x.mode==='send'&&x.fingerprint===fingerprint,'Details changed. Review the updated proposal.');
  const token=crypto.randomBytes(32).toString('hex');
  const until=new Date(Math.min(q.deadline,Date.now()+30*60000)).toISOString();
@@ -77,7 +80,7 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  const html=renderChangeProposal(q,journeys,link,getAirlineName,env);
  const row=await read(table().insert({booking_id:b.id,recipient:to,quote:{...q,mailJourneys:journeys,billingRecipient:q.method==='saved'?to:undefined},actor:actor(req),expires_at:until,token_hash:link?hash(token):null}).select('id').single());
  const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,
- text:q.summary.join('\n\n')+(link?'\n\nReview & Authorize Changes: '+link:''),
+ text:renderChangeProposalText(q,link),
  html});
  check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
  const log=await db.from('ft_change_activity').insert({change_id:row.id,kind:'sent',actor:actor(req),reference:result.data.id+' · SHA-256 '+hash(html)});
@@ -173,7 +176,7 @@ export const respond=run(async req=>{
  }
  check(q.termsVersion===version,'This quote needs refreshed terms. Please contact FareTransit.');
  const statements=declarations(q);
- if(action==='view')return {...q,conditions:conditions(q),reviewDigest:reviewDigest(q),version,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
+ if(action==='view')return {...q,conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),reviewDigest:reviewDigest(q),version,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
  const consent=evidence(r,req.body,{enabled:process.env.FT_CHANGE_DEVICE_EVIDENCE==='true',ip:req.get('x-vercel-forwarded-for'),ua:req.get('user-agent')});

@@ -17,6 +17,15 @@ export function conditions(q){
  'No additional payment is required. Check names, flights and dates. Only confirmed airline reissue completes the change. A different itinerary or amount requires new approval.',retention]),
  q.terms].filter(Boolean);
 }
+// Presentation only: keep the quoted/accepted conditions and their digest intact.
+// The disclosure is one of the existing terms, not an additional copy of it.
+export function changeConditionSections(values=[]){
+ const disclosures=[],terms=[];
+ for(const value of values.filter(Boolean)){
+  (/^Important payment (?:and|&) refund disclosure\s+—\s+/i.test(value)?disclosures:terms).push(value);
+ }
+ return {disclosures,terms};
+}
 export function declarations(q){
  return [q.total?acceptance:'I confirm the proposed flights and passenger details for booking '+q.code+'.',
  q.total?'I am the cardholder and authorize FareTransit LLC to charge '+money(q.total)+' '+(q.method==='saved'?'to '+q.card:'through secure checkout')+' once for this flight change.':'I acknowledge there is no additional collection.',
