@@ -53,6 +53,13 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  if(q.total&&r.consent?.action==='approve'&&!r.settlement&&['approved','review'].includes(r.state))actions[r.state].push('processing','failed');
  return <article><strong>{r.requestStatus||status[r.state]}{r.paymentStatus&&r.paymentStatus!==r.requestStatus?' · '+r.paymentStatus:''} · USD {(q.total/100).toFixed(2)}</strong>
  {q.order&&q.total>0&&q.method!=='contact'&&<p>Provider order ID · {q.order}</p>}
+ {r.delivery&&<p role="status" className="fcDeliveryStatus">
+   {r.delivery.state==='sent'?'Email Sent · '+new Date(r.delivery.sent_at).toLocaleString()
+     :r.delivery.state==='sending'?'Sending authorization email...'
+     :r.delivery.state==='uncertain'?'Email delivery uncertain. Review dispatch history before retrying.'
+     :'Email provider did not confirm delivery. The saved draft can be retried.'}
+   {r.delivery.provider_id?' · Provider reference: '+r.delivery.provider_id:''}
+ </p>}
  <details><summary>Authorization record · {r.id}</summary>
  {r.consent?.termsVersion&&<><p>{r.consent.recipient} · {r.consent.termsVersion} · {r.consent.currency} {(r.consent.amountCents/100).toFixed(2)} · {r.consent.timezone}</p>
  <p style={{overflowWrap:'anywhere'}}>Method reference · {r.consent.methodRef||q.method} · Snapshot SHA-256 · {r.consent.snapshotHash}</p>
