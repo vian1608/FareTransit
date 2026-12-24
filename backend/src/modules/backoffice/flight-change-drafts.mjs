@@ -53,7 +53,7 @@ function validateSnapshot(value){
   check(value.x&&typeof value.x==='object'&&!Array.isArray(value.x),'Flight-change details are required.');
   const serialized=JSON.stringify(value);
   check(serialized.length<=260000,'Draft is too large to save.');
-  check(!/(?:\d[ -]?){14,19}/.test(JSON.stringify(value.x?.cardNumber||'')),'Do not enter card numbers.');
+  check(!/(?:\d[ -]?){14,19}/.test(JSON.stringify(value.x)),'Do not store card numbers or payment credentials in flight-change drafts.');
   const step=Number(value.step);
   check(approved(step)&&step<=3,'Invalid workflow step.');
   if(value.mail)check(typeof value.mail.fingerprint==='string'&&typeof value.mail.html==='string'&&value.mail.html.length<=160000,'Invalid preview.');
