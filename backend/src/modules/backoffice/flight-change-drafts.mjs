@@ -262,11 +262,16 @@ export function installFlightChangeDraftRoutes(router,{context,run}){
   }));
 
   router.get('/:id/draft/dispatch',run(async req=>{
-    const c=await context(req),d=await activeDraft(c.b.id);
+    const c=await context(req);
+    const draftId=typeof req.query.draftId==='string'?req.query.draftId:null;
+    if(draftId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(draftId))
+      crash('INVALID_DRAFT_ID','Invalid draft reference.',400);
+    const d=draftId
+      ?await read(draftTable().select('id').eq('id',draftId).eq('booking_id',c.b.id).maybeSingle())
+      :await activeDraft(c.b.id);
     if(!d)return null;
-    const m=await read(db.from('ft_change_dispatches')
+    return read(db.from('ft_change_dispatches')
       .select('id,request_id,state,attempts,attempted_at,sent_at,provider_id,error_code,created_at')
       .eq('draft_id',d.id).maybeSingle());
-    return m;
   }));
 }
