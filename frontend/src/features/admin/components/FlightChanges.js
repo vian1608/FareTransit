@@ -4,7 +4,35 @@ import './FlightChanges.css';
 
 const status={pending:'Pending approval',approved:'Authorized',paid:'Payment completed',recorded:'Changes completed',review:'Needs review',void:'Closed',declined:'Declined'};
 const steps=['Flights','Itinerary','Collection','Review'];
-function Record({r,busy,transition}){
+function ResendEmail({r,email,path,refresh,busy}){
+ const [open,setOpen]=useState(false),[alt,choose]=useState(false),[address,enter]=useState(''),[verified,confirm]=useState(false),[sending,wait]=useState(false),[message,report]=useState('');
+ const saved=r.quote.method==='saved';
+ const approval=r.state==='pending'&&Date.parse(r.expires_at)>Date.now()&&(!r.quote.deadline||r.quote.deadline>Date.now())&&!(saved&&alt);
+ async function send(){
+  if(sending||busy)return;
+  wait(true);report('');
+  try{
+   const result=await boPost(path+'/'+r.id+'/resend',{state:r.state,alternate:alt,email:alt?address.trim():undefined,confirmed:verified,approval});
+   report('Email submitted to '+result.to);setOpen(false);enter('');choose(false);confirm(false);
+  }catch(e){report(e.message)}finally{wait(false);refresh()}
+ }
+ return <div className="fcMail">
+ {!open?<button type="button" disabled={busy||sending} onClick={()=>{setOpen(true);report('')}}>Resend email</button>:
+ <fieldset disabled={busy||sending}>
+ <label>Send to<select value={alt?'other':'original'} onChange={e=>{choose(e.target.value==='other');confirm(false);report('')}}>
+ <option value="original">{saved?'Saved billing contact':'Booking email · '+(email||'Unavailable')}</option>
+ <option value="other">Different email address</option></select></label>
+ {alt&&<><label>Recipient email<input type="email" autoComplete="off" value={address} onChange={e=>{enter(e.target.value);confirm(false)}}/></label>
+ <label><input type="checkbox" checked={verified} onChange={e=>confirm(e.target.checked)}/> I verified this recipient can {approval?'approve the change and receive passenger details':'receive these passenger details'}.</label></>}
+ <p>{approval?'Replaces the old approval link. Expires '+new Date(r.expires_at).toLocaleString()+'.':'Itinerary and status copy only. No approval or payment link.'}</p>
+ <button type="button" className="fcText" onClick={()=>{setOpen(false);confirm(false);choose(false);enter('')}}>Cancel</button>
+ <button type="button" disabled={alt&&(!verified||!address.trim())} onClick={send}>{sending?'Submitting…':approval?'Send approval link':'Send copy'}</button>
+ </fieldset>}
+ <span role="status">{message}</span>
+ {!!r.mailLog?.length&&<details><summary>Resend history ({r.mailLog.length})</summary>{r.mailLog.map(m=><p key={m.id}>{new Date(m.created_at).toLocaleString()} · {m.recipient} · {m.kind} · {m.outcome} · {m.actor}</p>)}</details>}
+ </div>;
+}
+function Record({r,busy,transition,email,path,refresh}){
  const q=r.quote;
  const actions={pending:['void'],approved:q.total?['paid','review']:['recorded','review'],paid:['recorded','review'],review:[r.settlement||!q.total?'recorded':'paid','void']};
  return <article><strong>{r.state==='pending'&&Date.parse(r.expires_at)<Date.now()?'Expired · close to replace':status[r.state]} · USD {(q.total/100).toFixed(2)}</strong>
@@ -16,7 +44,7 @@ function Record({r,busy,transition}){
  {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference}</p>)}
  {r.reissue&&<p>Confirmed PNR · {r.reissue.pnr}</p>}
  </details>
- {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}</article>;
+ {(actions[r.state]||[]).map(s=><button key={s} type="button" disabled={busy} onClick={()=>transition(r,s)}>{{paid:'Record verified payment',recorded:'Record verified reissue',review:'Needs review',void:'Close request'}[s]}</button>)}<ResendEmail r={r} busy={busy} email={email} path={path} refresh={refresh}/></article>;
 }
 export default function FlightChanges({id}){
  const [data,setData]=useState(),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
@@ -38,7 +66,7 @@ export default function FlightChanges({id}){
  return <details className="abx-panel ftchanges" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open&&!data&&!busy)run()}}>
  <summary>Changes &amp; reissues</summary>
  <div className="fcBody">
- {data&&<>{data.history.map(r=><Record key={r.id} r={r} busy={busy} transition={transition}/>)}
+ {data&&<>{data.history.map(r=><Record key={r.id} r={r} busy={busy} transition={transition} path={path} email={data.email} refresh={()=>run()}/>)}
  {!data.history.some(r=>['pending','approved','paid','review'].includes(r.state))&&<Wizard key={data.history.length} data={data} path={path} refresh={()=>run()}/>}</>}
  <div role="status">{busy?'Loading…':msg}</div>
  <button type="button" className="fcText" disabled={busy} onClick={()=>run()}>Refresh history</button>

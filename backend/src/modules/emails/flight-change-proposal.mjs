@@ -57,28 +57,28 @@ function itinerary(journeys,key,lookup){
  return table(row(`<strong style="font-size:18px"><span style="color:${wine}">✈</span> ${title} Flight Itinerary</strong> &nbsp; ${hint(count(n))}`,'padding:13px 10px;background:#eef4fa;border-radius:8px')+
  journeys.map(j=>journey(j,key,lookup)).join(''));
 }
-function fare(q){
+function fare(q,copy){
  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:q.currency||'USD',currencyDisplay:'code'}).format(n/100);
- const items=[['Additional fare and taxes',q.cents[0]+q.cents[3]],['Airline change penalty',q.cents[1]],['Agency service fee',q.cents[2]],['Total payable',q.total]];
+ const items=[['Additional fare and taxes',q.cents[0]+q.cents[3]],['Airline change penalty',q.cents[1]],['Agency service fee',q.cents[2]],[copy?'Quoted total':'Total payable',q.total]];
  return table(items.map(([label,value],i)=>{
   const style='padding:12px;border-top:1px solid '+line+(i===3?';background:#12345b;color:white;font-weight:bold;font-size:16px':'');
   return `<tr><td style="${style}">${label}</td><td align="right" style="${style};white-space:nowrap">${money(value)}</td></tr>`;
  }).join(''),'border:1px solid '+line+';border-radius:10px');
 }
 
-export function renderChangeProposal(q,journeys,link,lookup,env){
+export function renderChangeProposal(q,journeys,link,lookup,env,copy=null){
  const names=q.passengers.map(p=>esc(p.name));
  const block=(html,padding='0 5% 22px')=>row(html,'padding:'+padding);
  const heading=t=>'<h2 style="margin:0 0 8px;font-size:17px;color:'+ink+'">'+t+'</h2>';
  const header=`<img src="https://www.faretransit.com/favicon.png" alt="" width="36" height="36" style="vertical-align:middle;border:0"> <strong style="font-size:26px;color:${wine};vertical-align:middle">FareTransit</strong>`;
  const info=table(row(hint('Booking reference')+'<br><b style="font-size:18px">'+esc(q.code)+'</b>'+(q.pnr?'<br>'+hint('Proposed airline PNR')+' <b>'+esc(q.pnr)+'</b>':''),'padding:14px 16px')+
  row(hint('Passengers · '+names.length)+'<br>'+names.join('<br>'),'border-top:1px solid '+line+';padding:12px 16px'),'background:#f7f9fc;border-radius:10px;border:1px solid '+line);
- const button=table(`<tr><td bgcolor="${wine}" align="center" style="border-radius:9px;mso-padding-alt:16px 12px"><a href="${esc(link)}" style="display:block;padding:16px 12px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">Review &amp; Authorize Changes</a></td></tr>`);
+ const button=copy?'':table(`<tr><td bgcolor="${wine}" align="center" style="border-radius:9px;mso-padding-alt:16px 12px"><a href="${esc(link)}" style="display:block;padding:16px 12px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">Review &amp; Authorize Changes</a></td></tr>`);
  const body=block(header,'25px 5% 16px')+
- block('<h1 style="margin:0 0 17px;font-size:27px;line-height:34px">Flight Change Proposal</h1>Hello '+(names[0]||'traveler')+',<br>'+esc(q.summary[0]))+
+ block('<h1 style="margin:0 0 17px;font-size:27px;line-height:34px">'+esc(copy||'Flight Change Proposal')+'</h1>Hello '+(names[0]||'traveler')+',<br>'+esc(copy?'Here is a copy of the proposed changes for your records.':q.summary[0]))+
  block(info)+block(hint('All times are local to the departure or arrival airport.'),'0 5% 10px')+
  block(itinerary(journeys,'current',lookup))+block(itinerary(journeys,'proposed',lookup))+
- block(heading('Fare breakdown')+fare(q)+'<div style="margin-top:9px">'+hint(esc(q.methodLabel)+' · '+(q.total?'Payment pending':'No balance')+'<br>'+esc(q.merchant))+'</div>')+
+ block(heading('Fare breakdown')+fare(q,copy)+'<div style="margin-top:9px">'+hint(esc(q.methodLabel)+' · '+(copy?esc(copy):q.total?'Payment pending':'No balance')+'<br>'+esc(q.merchant))+'</div>')+
  block(heading('Change and cancellation terms')+esc(q.terms))+
  block(heading('Important travel information')+esc(q.note))+
  block(esc(q.summary.at(-2)),'0 5% 14px')+block(button,'0 5% 28px')+

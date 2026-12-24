@@ -18,3 +18,4 @@
 .ftchanges button:disabled{opacity:.46;cursor:default}
 .ftchanges footer{display:flex;justify-content:flex-end;gap:12px;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .ftchanges [role=alert]{color:#b33225}.ftchanges code{white-space:pre-wrap}
+.ftchanges .fcMail{margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}.ftchanges .fcMail select{display:block;width:100%;padding:10px;border-radius:8px;margin-top:6px;border:1px solid #aabccd;font:inherit}.ftchanges article button{margin:4px 6px 4px 0}.ftchanges .fcMail [role=status]{display:block;margin-top:6px}

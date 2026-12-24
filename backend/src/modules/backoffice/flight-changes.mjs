@@ -1,3 +1,4 @@
+import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal} from '../emails/flight-change-proposal.mjs';
 import env from '../../config/env.mjs';
 import {getAirlineName} from '../../shared/utils/airline-lookup.mjs';
@@ -35,7 +36,8 @@ async function context(req){
 }
 changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
- return {code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,quote:{...r.quote,checkout:undefined}}))};
+ const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
+ return {code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,mailJourneys:undefined,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
@@ -61,12 +63,43 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  const until=new Date(Math.min(q.deadline,Date.now()+30*60000)).toISOString();
  const link='https://www.faretransit.com/change-review.html#'+token;
  const html=renderChangeProposal(q,journeys,link,getAirlineName,env);
- const row=await read(table().insert({booking_id:b.id,quote:q,actor:actor(req),expires_at:until,token_hash:hash(token)}).select('id').single());
+ const row=await read(table().insert({booking_id:b.id,quote:{...q,mailJourneys:journeys,billingRecipient:q.method==='saved'?to:undefined},actor:actor(req),expires_at:until,token_hash:hash(token)}).select('id').single());
  const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,
  text:q.summary.join('\n\n')+'\n\nReview & Authorize Changes: '+link,
  html});
  check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
  return row.id;
+}));
+changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
+ const {b,history}=await context(req);
+ const r=history.find(h=>h.id===req.params.request);
+ check(r&&r.state===req.body.state&&process.env.RESEND_API_KEY,'Refresh the request and try again.');
+ const alternate=req.body.alternate===true;
+ let recipient=b.email;
+ if(!alternate&&r.quote.method==='saved'){
+  const saved=await read(db.from('booking_payment_methods').select('cardholder_name,billing_email,card_last4').eq('booking_id',b.id).is('removed_at',null).eq('tokenization_status','TOKENIZED').not('provider_payment_method_id','is',null).single());
+  check(saved.billing_email&&saved.cardholder_name===r.quote.holder&&r.quote.card?.includes('ending '+saved.card_last4+' expires')&&(!r.quote.billingRecipient||saved.billing_email===r.quote.billingRecipient),'Saved billing contact changed. Verify the cardholder before proceeding.');
+  recipient=saved.billing_email;
+ }
+ check(!alternate||typeof req.body.email==='string'&&req.body.email.trim(),'Enter the alternate address.');
+ const {to,approval}=delivery(r,recipient,alternate?req.body.email:null,req.body.confirmed);
+ check(req.body.approval===approval,'Request status changed. Refresh before sending.');
+ const token=approval?crypto.randomBytes(32).toString('hex'):null;
+ const body=resendBody(r,token?'https://www.faretransit.com/change-review.html#'+token:null,getAirlineName,env);
+ const log=()=>db.from('ft_change_mail_log');
+ const entry=await log().insert({change_id:r.id,booking_id:b.id,actor:actor(req),recipient:to,kind:approval?'approval':'copy'}).select('id').single();
+ check(entry.data?.id,'Cannot start resend. Wait 30 seconds and refresh history.');
+ if(approval){
+  await read(table().update({token_hash:hash(token)}).eq('id',r.id).eq('booking_id',b.id).eq('state','pending').gt('expires_at',stamp()).select('id').single());
+ }
+ try{
+  const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],...body});
+  check(result.data?.id);
+  await read(log().update({outcome:'submitted',provider_id:result.data.id}).eq('id',entry.data.id).select('id').single());
+ }catch{
+  check(false,'Delivery unconfirmed. Check email history before retrying.'+(approval?' The old approval link has been replaced.':''));
+ }
+ return {to};
 }));
 changes.post('/:id/:request',requirePermission(manage),run(async req=>{
  const {b,legs,history}=await context(req),r=history.find(h=>h.id===req.params.request);
@@ -95,7 +128,7 @@ export const respond=run(async req=>{
  check(!q.deadline||q.deadline>Date.now(),'This proposal expired. Please contact Fare Transit.');
  await read(db.from('bookings').select('id').eq('id',r.booking_id).eq('updated_at',q.revision).is('deleted_at',null).eq('status','TICKETED').single());
  const statements=['I approve these flight changes for the listed passengers.',q.total?'I am the cardholder and authorize the disclosed USD '+(q.total/100).toFixed(2)+' payment'+(q.card?' on '+q.card:' through secure checkout')+'.':'I acknowledge there is no additional collection.','I accept the displayed fare, service fee and refund conditions and agree to sign electronically.'];
- if(action==='view')return {...q,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
+ if(action==='view')return {...q,mailJourneys:undefined,billingRecipient:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
  if(yes&&q.revised)check(statements.every((v,i)=>req.body.ack?.[i]===v),'Please review all three declarations.');
