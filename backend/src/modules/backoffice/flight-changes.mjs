@@ -64,7 +64,9 @@ changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
  const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
  const evidence=history.length?await read(db.from('ft_change_activity').select('id,change_id,kind,reference,actor,created_at').in('change_id',history.map(h=>h.id)).order('created_at')):[];
- return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
+ const dispatches=history.length?await read(db.from('ft_change_dispatches')
+  .select('request_id,state,sent_at,provider_id,attempts').eq('booking_id',b.id)):[];
+ return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),delivery:dispatches.find(d=>d.request_id===r.id)||null,mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
