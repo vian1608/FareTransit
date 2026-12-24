@@ -1,3 +1,5 @@
+import {renderChangeProposal} from '../emails/flight-change-proposal.mjs';
+import env from '../../config/env.mjs';
 import {getAirlineName} from '../../shared/utils/airline-lookup.mjs';
 import {normalize,plan,build} from './change-plan.mjs';
 import express from 'express';
@@ -26,9 +28,9 @@ async function context(req){
  const b=await read(q.single());
  const [people,legs,history]=await Promise.all([
  read(db.from('travellers').select('id,first_name,middle_name,last_name').eq('booking_id',b.id)),
- read(db.from('booking_itinerary_segments').select('id,journey_index,journey_direction,trip_type,arrival_at_utc,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
+ read(db.from('booking_itinerary_segments').select('id,journey_index,journey_direction,trip_type,arrival_at_utc,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,baggage_allowance,stop_count,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
  read(table().select('id,state,quote,actor,created_at,expires_at,consent,settlement,reissue,events').eq('booking_id',b.id).order('created_at',{ascending:false}))]);
- const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class').eq('booking_id',b.id));
+ const source=legs.length?legs:await read(db.from('flights').select('id,leg,trip_type,airline_name,carrier_code,flight_number,departure_airport,arrival_airport,departure_date,arrival_date,departure_time_str,arrival_time_str,cabin_class,stops').eq('booking_id',b.id));
  return {b,people:people.map(person),legs:normalize(source),history};
 }
 changes.get('/:id',run(async req=>{
@@ -40,7 +42,8 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  const {b,people,legs,history}=await context(req);
  const x=req.body;
  if(x.mode==='parse')return plan(legs,x,getAirlineName);
- const q=build(b,people,legs,x,getAirlineName);
+ const journeys=[];
+ const q=build(b,people,legs,x,getAirlineName,j=>journeys.push(j));
  check(!history.some(h=>h.state==='recorded'&&h.quote.changes.some(c=>q.changes.some(d=>c.id===d.id))&&h.quote.passengers.some(p=>q.passengers.some(v=>v.id===p.id))),'Reconcile previously reissued segments with current airline records before quoting again.');
  check(process.env.RESEND_API_KEY&&b.email,'Email delivery unavailable');
  let to=b.email;
@@ -56,11 +59,12 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  check(x.mode==='send'&&x.fingerprint===fingerprint,'Details changed. Review the updated proposal.');
  const token=crypto.randomBytes(32).toString('hex');
  const until=new Date(Math.min(q.deadline,Date.now()+30*60000)).toISOString();
- const row=await read(table().insert({booking_id:b.id,quote:q,actor:actor(req),expires_at:until,token_hash:hash(token)}).select('id').single());
  const link='https://www.faretransit.com/change-review.html#'+token;
+ const html=renderChangeProposal(q,journeys,link,getAirlineName,env);
+ const row=await read(table().insert({booking_id:b.id,quote:q,actor:actor(req),expires_at:until,token_hash:hash(token)}).select('id').single());
  const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,
- text:q.summary.join('\n\n')+'\n\nAuthorize & Confirm Changes: '+link,
- html:'<main style="font:16px/1.6 Arial;color:#18344a;max-width:670px;margin:auto"><h2>Fare Transit · Flight change</h2>'+q.summary.map(t=>'<p>'+String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</p>').join('')+'<a style="display:inline-block;padding:14px 20px;background:#174978;color:white;border-radius:8px" href="'+link+'">Authorize &amp; Confirm Changes</a></main>'});
+ text:q.summary.join('\n\n')+'\n\nReview & Authorize Changes: '+link,
+ html});
  check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
  return row.id;
 }));

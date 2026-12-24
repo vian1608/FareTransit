@@ -29,7 +29,9 @@ export function parseBlock(raw,lookup=()=>null){
   const bag=extra.match(/BAG(?:GAGE)?=(\S+)/)?.[1];
   const layover=prev?'Connection in '+from+' · '+duration(start-prev.end):'';
   const label=[layover,lookup(code),code+' '+no,from+' '+day+' '+time(t)+' → '+to+' '+arrival+' '+time(at),duration(end-start),cabin,bag?'Baggage '+bag:''].filter(Boolean).join(' · ');
-  rows.push({from,to,start,end,label});
+  rows.push({from,to,start,end,label,carrier_code:code,flight_number:no,
+   departure_date:day,departure_time:time(t),arrival_date:arrival,arrival_time:time(at),
+   cabin,baggage_allowance:bag});
  }
  return rows;
 }
@@ -45,7 +47,7 @@ export function normalize(legs){
   return {...s,direction:group,group,start,end,origin_airport:origin,destination_airport:dest,departure_time:dep,arrival_time:arr,cabin:s.cabin||s.cabin_class,carrier_code:s.carrier_code||s.airline_name,departure_at_utc:start?new Date(start).toISOString():null};
  }).sort((a,b)=>(a.journey_index||0)-(b.journey_index||0)||a.start-b.start);
 }
-export function plan(legs,x,lookup){
+export function plan(legs,x,lookup,onJourney){
  const groups=[...new Set(legs.map(s=>s.group))];
  check(Array.isArray(x.groups)&&x.groups.length&&x.groups.every(g=>groups.includes(g)),'Choose a journey.');
  const original=[],revised=[],targets=[];
@@ -60,14 +62,15 @@ export function plan(legs,x,lookup){
   }
   if(last)check(last.end&&rows[0].start>last.end,'Journeys overlap or a connection time cannot be verified.');
   last=rows.at(-1);
+  onJourney?.({group:g,chosen,current:old,proposed:rows});
   revised.push(...rows.map(r=>g+(chosen?' · ':' · Unchanged · ')+(chosen?r.label:describe(r))));
  }
  return {original,revised,targets};
 }
 const cents=s=>{check(/^\d{1,6}(\.\d{1,2})?$/.test(String(s)),'Enter valid USD amounts with up to two decimals.');return Math.round(Number(s)*100)};
 const usd=n=>'USD '+(n/100).toFixed(2);
-export function build(b,people,legs,x,lookup){
- const p=plan(legs,x,lookup);
+export function build(b,people,legs,x,lookup,onJourney){
+ const p=plan(legs,x,lookup,onJourney);
  const amount=cents(x.amount),penalty=cents(x.penalty||0),agency=cents(x.agency||0);
  check(amount>=penalty+agency,'Included fees exceed the total.');
  const fees=[amount-penalty-agency,penalty,agency,0].map(n=>(n/100).toFixed(2));
