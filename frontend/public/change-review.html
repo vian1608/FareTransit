@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Flight change | Fare Transit</title>
+<style>body{background:#f3f6fa;color:#153050;font:16px/1.55 system-ui;margin:0}main{margin:4vh auto;max-width:620px;padding:5%;background:white;border-radius:18px}b{color:#046d71}h1{line-height:1.2}h2{font-size:18px;border-top:1px solid #dae2ea;padding-top:20px}p{overflow-wrap:anywhere}label{display:block;margin:16px 0}button,a,input[type=text]{font:inherit;box-sizing:border-box;border:1px solid #ccd6e0;border-radius:8px;background:white;padding:12px;width:100%}button,a{cursor:pointer;margin:5px 0}button[type=submit],a{display:block;background:#104da2;color:white;text-align:center}button:disabled{opacity:.6}</style></head>
+<body><main><b>FARE TRANSIT</b><h1>Review your flight change</h1><div id="details"></div><p role="status" id="msg">Opening your request…</p></main>
+<script>
+const token=location.hash.slice(1),details=document.getElementById('details'),msg=document.getElementById('msg');
+history.replaceState(null,'',location.pathname);
+const add=(tag,text,parent=details)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+async function call(action,extra={}){
+ const res=await fetch('/api/backoffice/flight-change-response',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra})});
+ const r=await res.json();if(!r.success)throw Error(r.error?.message||'Request unavailable');return r.data;
+}
+const money=n=>'USD '+(n/100).toFixed(2);
+async function show(){
+ if(!/^[a-f0-9]{64}$/.test(token))throw Error('Open the full link from your email.');
+ const q=await call('view');msg.textContent='';
+ add('p',q.code+' · '+q.passengers.join(', '));add('p',q.reason);
+ add('p','Respond by '+new Date(q.until).toLocaleString()+' (your local time). Flight times use airport local time.');
+ for(const c of q.changes){add('h2','Current flight');add('p',c.previous);add('b','Proposed replacement');add('p',c.proposed)}
+ add('h2','Additional charges');
+ q.cents.forEach((n,i)=>add('p',['Fare difference','Airline penalty','Agency fee','Taxes'][i]+' — '+money(n)));
+ add('b','Total due · '+money(q.total));add('p',q.merchant);
+ if(q.card)add('p',q.holder+' · '+q.card);
+ add('h2','Conditions');add('p',q.terms);
+ add('p','Only the listed flights and passengers are included. Check names, airports, dates, baggage and seats. A change is confirmed only after airline verification. Contact Fare Transit for corrections.');
+ const f=add('form','');for(const statement of q.statements){const l=add('label','',f),c=add('input','',l);c.type='checkbox';c.required=true;l.append(' '+statement)}
+ const sig=add('input','',add('label','Full legal name as electronic signature',f));sig.type='text';sig.required=true;sig.maxLength=100;
+ const ok=add('button',q.method==='link'?'Approve & continue to checkout':q.total?'Authorize '+money(q.total)+' on saved card':'Approve change',f);ok.type='submit';
+ const no=add('button','Decline change',f);no.type='button';
+ async function submit(action){
+ ok.disabled=no.disabled=true;
+ try{const r=await call(action,{signature:sig.value,accepted:f.checkValidity()});details.replaceChildren();
+ msg.textContent=action==='decline'?'Request declined.':'Approval recorded. This is not a payment receipt or ticket confirmation.';
+ if(r.checkout)add('a','Continue to secure payment · '+money(q.total)).href=r.checkout;
+ }catch(e){msg.textContent=e.message;ok.disabled=no.disabled=false}
+ }
+ f.onsubmit=e=>{e.preventDefault();submit('approve')};no.onclick=()=>{if(confirm('Decline this change request?'))submit('decline')};
+}
+show().catch(e=>msg.textContent=e.message);
+</script></body></html>

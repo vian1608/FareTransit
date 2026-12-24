@@ -1,3 +1,4 @@
+import FlightChanges from './FlightChanges';
 import { passengerManifest, passengerLabel, infantTravelType, lapInfantError } from '../../../shared/utils/passengerManifest';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -393,6 +394,7 @@ export default function AdminBookingWorkspace() {
       {error && <div className="abx-alert abx-alert-error" role="alert">{error}</div>}
       {message && <div className="abx-alert abx-alert-success">{message}</div>}
 
+      {booking?.id && <FlightChanges key={booking.id} id={booking.id} />}
       <div className="abx-overview-grid">
         <details className="abx-panel" open>
           <summary>

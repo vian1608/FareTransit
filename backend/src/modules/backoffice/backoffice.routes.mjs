@@ -1,3 +1,4 @@
+import {changes,respond} from './flight-changes.mjs';
 import employeeWorkspaceRouter from './employee-workspace.routes.mjs';
 import express from 'express';
 import bookingTrashRouter, { bookingTrashEnabled, canManageBookingTrash } from './booking-trash.routes.mjs';
@@ -19,7 +20,9 @@ import { securePaymentAdminRouter } from './secure-payment-admin.routes.mjs';
 import checkinAlertsRouter from './checkin-alerts.routes.mjs';
 
 const router = express.Router();
+router.post('/flight-change-response',respond);
 router.use(authenticate, loadBackOfficeProfile);
+router.use('/flight-changes',changes);
 router.get('/me', (req,res)=>res.json({success:true,data:{...req.staff,bookingTrashEnabled:bookingTrashEnabled(),canManageBookingTrash:canManageBookingTrash(req.staff)}}));
 router.use('/', bookingTrashRouter);
 router.use('/checkin-notifications',checkinAlertsRouter);
