@@ -1,6 +1,6 @@
 import {changeReviewView} from './change-review-view.mjs';
 import {activeStates,draftInput,draftIdentity,publicDraft,changeError,submissionResult} from './change-draft.mjs';
-import {activity,labels,sections,evidencePDF} from './change-record.mjs';
+import {activity,labels,evidenceFilename,evidencePDF} from './change-record.mjs';
 import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
 import {renderChangeProposal,renderChangeProposalText} from '../emails/flight-change-proposal.mjs';
@@ -29,10 +29,13 @@ const person=p=>({id:p.id,role:p.role,primary:p.is_primary,name:[p.first_name,p.
 const edit='bookings.flights.edit',manage='payments.authorization.manage';
 export const changes=express.Router();
 changes.use(requirePermission('bookings.flights.view'),requirePermission(edit));
-async function context(req){
+async function scopedBooking(req){
  let q=db.from('bookings').select('id,status,confirmation_code,updated_at,email').eq('id',req.params.id).is('deleted_at',null);
  for(const permission of ['bookings.flights.view',edit,...(req.method==='POST'||req.params.request?[manage]:[])])q=applyScope(q,req.staff,staff.scopeFor(req.staff,permission));
- const b=await read(q.single());
+ return read(q.single());
+}
+async function context(req){
+ const b=await scopedBooking(req);
  const [people,legs,history]=await Promise.all([
  read(db.from('travellers').select('id,first_name,middle_name,last_name,role,is_primary,passenger_sequence').eq('booking_id',b.id).order('passenger_sequence').order('id')),
  read(db.from('booking_itinerary_segments').select('id,journey_index,journey_direction,trip_type,arrival_at_utc,journey_role,direction,carrier_code,flight_number,origin_airport,destination_airport,departure_date,departure_time,arrival_date,arrival_time,cabin,baggage_allowance,stop_count,departure_at_utc').eq('booking_id',b.id).order('segment_order')),
@@ -153,14 +156,18 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
 changes.get('/:id/:request/evidence.pdf',requirePermission(manage),async(req,res)=>{
  res.set('Cache-Control','private, no-store');
  try{
-  const {b,history}=await context(req);
-  const r=history.find(v=>v.id===req.params.request);
+  const b=await scopedBooking(req);
+  const r=await read(table().select('id,state,recipient,quote,actor,created_at,expires_at,consent,settlement,reissue,events').eq('booking_id',b.id).eq('id',req.params.request).maybeSingle());
   check(r);
-  const rows=await read(db.from('ft_change_activity').select('*').eq('change_id',r.id).order('created_at'));
-  const mail=await read(db.from('ft_change_mail_log').select('*').eq('booking_id',b.id).eq('change_id',r.id).order('created_at'));
-  const pdf=await evidencePDF(sections(r,rows,mail));
-  res.attachment('flight-change-'+r.id+'.pdf').type('application/pdf').send(pdf);
- }catch{res.status(409).json({success:false,error:{message:'Unable to prepare flight change evidence.'}})}
+  const [rows,mail,dispatch]=await Promise.all([
+   read(db.from('ft_change_activity').select('*').eq('change_id',r.id).order('created_at')),
+   read(db.from('ft_change_mail_log').select('*').eq('booking_id',b.id).eq('change_id',r.id).order('created_at')),
+   read(dispatches().select('request_id,provider_id,accepted_at,attempts').eq('request_id',r.id).maybeSingle())
+  ]);
+  const pdf=await evidencePDF(r,rows,mail,dispatch,getAirlineName);
+  res.set('X-Content-Type-Options','nosniff');
+  res.attachment(evidenceFilename(r)).type('application/pdf').send(pdf);
+ }catch(e){console.warn('flight-change evidence rejected',{code:e.code||e.name});res.status(409).json({success:false,error:{message:'Unable to prepare flight change evidence.'}})}
 });
 changes.post('/:id/:request/activity',requirePermission(manage),run(async req=>{
  const {history}=await context(req);

@@ -1,5 +1,6 @@
 import {money,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {field,requireThat as check} from './flight-quote.mjs';
+import {changeReviewView} from './change-review-view.mjs';
 
 export const labels={sent:'Initial email submitted',remittance:'Airline remittance',reissue_failed:'Reissue failed',cancellation:'Cancellation requested',dispute:'Payment disputed',unauthorized:'Unauthorized payment reported',communication:'Customer communication',resolution:'Resolution'};
 export function activity(r,kind,reference){
@@ -12,7 +13,8 @@ export function activity(r,kind,reference){
 }
 export function sections(r,activityRows=[],mail=[]){
  const q=r.quote,c=r.consent,p=r.settlement;
- const {disclosures,terms}=changeConditionSections(c?.conditions||q.policyText||[q.terms]);
+ const accepted=c?.action==='approve'&&Array.isArray(c.conditions);
+ const {disclosures,terms}=changeConditionSections(accepted?c.conditions:q.policyText||[q.terms]);
  const block=(heading,...lines)=>({heading,lines:lines.filter(Boolean)});
  return [
  block('Flight change record',q.code+' · '+r.id,'Created '+r.created_at+' by '+r.actor,status(r)+' · '+paymentStatus(r),q.pnr&&'Proposed PNR '+q.pnr),
@@ -22,34 +24,135 @@ export function sections(r,activityRows=[],mail=[]){
  block('Flight change payment summary','Additional fare and taxes · '+money(q.cents[0]+q.cents[3]),'Airline change penalty · '+money(q.cents[1]),q.cents[2]?'FareTransit service fee · '+money(q.cents[2]):'','Total payable (original quote) · '+money(q.total)),
  block('Payment authorization / customer decision',q.merchant,q.methodLabel||q.method,q.card?.match(/^.*?ending \d{4}/)?.[0],c?.action||'No decision recorded',c?.signature,c?.recipient,c?.at,c?.timezone,c?.currency&&'Authorized · '+money(c.amountCents),c?.methodRef&&'Method reference · '+c.methodRef,c?.last4&&'Ending '+c.last4,c?.ip,c?.browser,...(c?.statements||[])),
  block('Important payment & refund disclosure',...disclosures),
- block('Change and cancellation terms · '+(c?.conditions?'Accepted terms':'Quoted conditions only'),c?.termsVersion||q.termsVersion,...terms),
+ block('Change and cancellation terms · '+(accepted?'Accepted terms':'Quoted conditions only'),c?.termsVersion||q.termsVersion,...terms),
  block('Important travel information',q.note),
  block('Evidence references',c?.reviewDigest&&'Review SHA-256 · '+c.reviewDigest,c?.snapshotHash&&'Quote SHA-256 · '+c.snapshotHash),
- block('Payment and ticketing',q.order,p?'Payment · '+money(p.cents)+' · '+p.reference+' · '+p.source+' · '+p.at:'No verified payment recorded',p?.last4&&'Ending '+p.last4,r.reissue?'Reissue · '+r.reissue.reference+' · PNR '+r.reissue.pnr+' · '+r.reissue.at:'No confirmed reissue recorded',...r.events.map(e=>[e.at,e.state,e.actor,e.reference,e.type,e.response,e.eventId].filter(Boolean).join(' · '))),
+ block('Payment and ticketing',q.order,p?'Payment · '+money(p.cents)+' · '+p.reference+' · '+p.source+' · '+p.at:'No verified payment recorded',p?.last4&&'Ending '+p.last4,r.reissue?'Reissue · '+r.reissue.reference+' · PNR '+r.reissue.pnr+' · '+r.reissue.at:'No confirmed reissue recorded',...(r.events||[]).map(e=>[e.at,e.state,e.actor,e.reference,e.type,e.response,e.eventId].filter(Boolean).join(' · '))),
  block('Communications and supporting references',q.subject,r.recipient&&'Latest approval recipient · '+r.recipient,...mail.map(m=>[m.created_at,m.kind,m.recipient,m.outcome,m.provider_id,m.actor].filter(Boolean).join(' · ')),...activityRows.map(a=>[a.created_at,labels[a.kind],a.reference,a.actor].join(' · '))),
  block('FareTransit LLC · Customer support','+1 (800) 952-3332 · support@faretransit.com · www.faretransit.com')
  ].filter(b=>b.lines.length);
 }
-export async function evidencePDF(blocks){
- const [{default:PDFDocument},{default:fonts}]=await Promise.all([import('pdfkit'),import('../authorizations/evidence-fonts.generated.mjs')]);
- const doc=new PDFDocument({size:'LETTER',margin:44,bufferPages:true});
- const data=[];
- const result=new Promise((resolve,reject)=>{
-  doc.on('data',b=>data.push(b));doc.on('end',()=>resolve(Buffer.concat(data)));doc.on('error',reject);
- });
- doc.registerFont('body',fonts[0]).registerFont('bold',fonts[1]);
- doc.font('bold').fillColor('#89143a').fontSize(20).text('FareTransit LLC   /   Flight change');
- for(const {heading,lines} of blocks){
-  if(doc.y>670)doc.addPage();
-  doc.moveDown(.6).font('bold').fontSize(12).fillColor('#89143a').text(heading);
-  doc.font('body').fillColor('#162e47').fontSize(10);
-  for(const line of lines)doc.moveDown(.3).text(String(line),{lineGap:2});
+
+// This renderer consumes only the saved flight-change record and its request-scoped audit rows.
+// It does not reconstruct terms from the currently published policy or consult the live booking.
+export const evidenceFilename=record=>'FareTransit_FlightChange_Evidence_'+String(record.quote.code||record.id).replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf';
+const utc=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toISOString().replace('T',' ').replace('Z',' UTC'):v||'Not recorded';
+const join=(...parts)=>parts.filter(v=>v!==null&&v!==undefined&&v!=='').join(' · ');
+const displayDate=v=>v||'Date not recorded';
+const displayTime=v=>v||'Time not recorded';
+function itinerary(layout,journeys,key){
+ const {heading,card,paragraph,muted,wine,navy}=layout;
+ heading(key==='original'?'Original flight itinerary  /  Airport local times':'Proposed flight itinerary  /  Airport local times',100);
+ if(!journeys.some(j=>j[key].length))paragraph('No flight details recorded in this authorization snapshot.');
+ for(const journey of journeys){
+  const legs=journey[key];
+  if(!legs.length)continue;
+  for(const [index,leg] of legs.entries()){
+   const state=key==='proposed'?({changed:'Changed',unchanged:'Unchanged',review:'Comparison unavailable'})[journey.state]:'Original';
+   const marker=key==='proposed'?({new:'New flight',changed:'Changed flight',unchanged:'Unchanged flight'})[leg.state]:'';
+   const title=join(journey.name.toUpperCase(),leg.raw?'Archived segment':displayDate(leg.departureDate),state,legs.length>1?'Segment '+(index+1)+' of '+legs.length:'');
+   const rows=[{text:title,bold:true,color:journey.state==='changed'&&key==='proposed'?wine:navy,size:9}];
+   if(leg.connection)rows.push({text:join('Connection in '+leg.connection.airport,leg.connection.nextAirport!==leg.connection.airport?'Next airport '+leg.connection.nextAirport:'',leg.connection.duration),color:muted,size:8.5});
+   if(leg.raw)rows.push({text:leg.raw,size:9});
+   else {
+    rows.push({text:(leg.origin||'Airport not recorded')+' → '+(leg.destination||'Airport not recorded'),bold:true,color:navy,size:14});
+    rows.push({text:join(leg.airline===leg.flightNumber?'':leg.airline,leg.flightNumber,marker),bold:true,size:9});
+    rows.push({text:'Departure: '+displayDate(leg.departureDate)+' '+displayTime(leg.departureTime)+'   |   Arrival: '+displayDate(leg.arrivalDate)+' '+displayTime(leg.arrivalTime),size:9});
+    rows.push({text:join(leg.cabin,leg.duration,leg.baggage&&'Baggage '+leg.baggage),color:muted,size:8.5});
+   }
+   card(rows,key==='proposed'&&journey.state==='changed');
+  }
  }
- const {count}=doc.bufferedPageRange();
- for(let i=0;i<count;i++){
-  doc.switchToPage(i);doc.page.margins.bottom=0;
-  doc.font('body').fontSize(8).text('FareTransit LLC   /   Confidential    ·    '+(i+1)+' of '+count,44,760,{lineBreak:false});
+}
+export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup=()=>null,generatedAt=new Date().toISOString()){
+ const q=r.quote,c=r.consent,p=r.settlement;
+ const {journeys,passengers,paymentRows}=changeReviewView(q,lookup);
+ // Old requests recorded the initial provider response in activity instead of the dispatch table.
+ const initial=activityRows.find(a=>a.kind==='sent');
+ const submittedAt=dispatch?.provider_id&&dispatch.accepted_at?dispatch.accepted_at:initial?.created_at;
+ const initialReference=dispatch?.provider_id||initial?.reference?.split(' · SHA-256 ')[0];
+ const approved=c?.action==='approve';
+ const termsAccepted=approved&&Array.isArray(c.conditions);
+ const {disclosures,terms}=changeConditionSections(termsAccepted?c.conditions:q.policyText||[q.terms]);
+ const {createEvidenceLayout}=await import('../authorizations/evidence-layout.mjs');
+ const layout=createEvidenceLayout({ref:q.code||'Not recorded',title:'FLIGHT CHANGE AUTHORIZATION EVIDENCE',size:'A4',supportFooter:true});
+ const {page,heading,pair,paragraph,card,row,navy,wine,muted,finish}=layout;
+ page();
+ paragraph('FareTransit LLC',10,true,navy);
+ paragraph('Generated '+utc(generatedAt),8.5,false,muted);
+ heading('Authorization summary',105);
+ card([{text:status(r)||'Status not recorded',size:13,bold:true,color:wine},{text:q.total===0?'No payment required':join(paymentStatus(r),'Quoted total '+money(q.total)),size:10,bold:true,color:navy}]);
+ pair('Booking reference',q.code);
+ pair('Authorization ref.',r.id);
+ pair('Customer',q.passengers?.find(v=>v.primary)?.name||passengers[0]?.name);
+ pair('Email submitted',submittedAt?utc(submittedAt):'Submission not confirmed');
+ pair('Customer decision',approved?'Authorized':c?.action==='decline'?'Declined':'No decision recorded');
+ pair('Decision timestamp',c?.at?utc(c.at):'Not recorded');
+ pair('Expiry',utc(r.expires_at));
+ if(q.pnr)pair('Proposed airline ref.',q.pnr);
+ if(Number.isFinite(q.deadline)&&q.deadline<Date.parse(r.expires_at))pair('Travel cutoff',utc(q.deadline));
+ heading('Passenger details');
+ if(!passengers.length)paragraph('No passenger details recorded.');
+ for(const [i,pax] of passengers.entries())card([{text:'Passenger '+(i+1)+'  /  '+pax.type,bold:true,color:muted,size:8.5},{text:pax.name||'Name not recorded',bold:true,color:navy,size:10}]);
+ itinerary(layout,journeys,'original');
+ itinerary(layout,journeys,'proposed');
+ heading('Flight change payment summary',100);
+ for(const item of paymentRows)row(item.label,money(item.cents).replace(/^USD\s*/,''),'USD');
+ row('TOTAL PAYABLE (original quote)',money(q.total).replace(/^USD\s*/,''),'USD',true);
+ pair('Payment status',q.total===0?'No payment required':paymentStatus(r));
+ if(q.total>0){
+  pair('Payment method',q.methodLabel||({saved:'Card on file',link:'Payment link',contact:'Contact FareTransit'})[q.method]);
+  if(q.card?.match(/^.*?ending \d{4}\b/i))pair('Saved card',q.card.match(/^.*?ending \d{4}\b/i)[0]);
+  pair('Merchant',q.merchant);
+  if(p){
+   pair('Recorded payment',join(money(p.cents),p.source,utc(p.at)));
+   pair('Payment reference',p.reference);
+  }else paragraph('No verified payment recorded.',9,false,muted);
  }
- doc.end();
- return result;
+ heading('Customer authorization & consent',80);
+ pair('Decision',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
+ if(approved){
+  pair('Electronic signature',c.signature);
+  pair('Authorized at',utc(c.at));
+  if(Number.isInteger(c.amountCents))pair('Authorized amount',money(c.amountCents));
+  pair('Method',q.methodLabel||c.method);
+  pair('Recipient',c.recipient);
+  if(c.statements?.length){
+   paragraph('Recorded customer declarations',9,true,navy);
+   for(const v of c.statements)paragraph(v);
+  }
+ }
+ pair('Terms version',termsAccepted?c.termsVersion:q.termsVersion);
+ if(!termsAccepted)paragraph(approved?'Accepted terms were not stored in this record. Any quoted terms below are not proof of acceptance.':'Quoted terms only — no acceptance recorded.',9,true,wine);
+ else paragraph('Exact accepted terms from the archived authorization.',9,true,navy);
+ if(disclosures.length){
+  paragraph('Important payment & refund disclosure',9,true,wine);
+  for(const v of disclosures)paragraph(v);
+ }
+ paragraph('Change and cancellation terms',9,true,wine);
+ if(!terms.length)paragraph('Terms not recorded in the saved snapshot.');
+ for(const v of terms)paragraph(v);
+ if(q.note){paragraph('Important travel information',9,true,wine);paragraph(q.note);}
+ heading('Supporting evidence & audit trail',95);
+ pair('Internal authorization',r.id);
+ pair('Created',join(utc(r.created_at),r.actor));
+ pair('Original email subject',q.subject);
+ pair('Initial submission',submittedAt?join(utc(submittedAt),'Provider submission recorded; delivery not independently verified'):'Submission not confirmed');
+ if(initial?.actor&&initial.actor!==r.actor)pair('Submitted by',initial.actor);
+ pair('Email message ref.',initialReference);
+ if(initial?.reference?.includes(' · SHA-256 '))pair('Email SHA-256',initial.reference.split(' · SHA-256 ')[1]);
+ if(dispatch&&!dispatch.provider_id)pair('Dispatch attempts',String(dispatch.attempts??0));
+ if(c?.snapshotHash)pair('Quote SHA-256',c.snapshotHash);
+ if(c?.reviewDigest)pair('Review SHA-256',c.reviewDigest);
+ if(c?.methodRef)pair('Method reference',c.methodRef);
+ if(c?.ip||c?.browser)pair('Client / device',join(c.ip,c.browser));
+ if(q.order&&q.total>0)pair('Provider order ref.',q.order);
+ if(r.recipient)pair('Latest approval email',r.recipient);
+ if(r.reissue)pair('Confirmed reissue',join(r.reissue.reference,r.reissue.pnr&&'PNR '+r.reissue.pnr,utc(r.reissue.at)));
+ else paragraph('No confirmed reissue recorded.',9,false,muted);
+ for(const event of r.events||[])paragraph(join(utc(event.at),event.state,event.actor,event.reference,event.type,event.response,event.eventId),8.5);
+ for(const m of mail)paragraph(join(utc(m.created_at),m.kind,m.recipient,m.outcome,m.provider_id,m.actor),8.5);
+ for(const a of activityRows)if(a!==initial||!submittedAt||initialReference!==a.reference?.split(' · SHA-256 ')[0]||Date.parse(a.created_at)!==Date.parse(submittedAt))paragraph(join(utc(a.created_at),labels[a.kind]||a.kind,a.reference,a.actor),8.5);
+ if(!initial&&!dispatch?.provider_id&&!mail.length)paragraph('No confirmed email submission recorded.',9,false,muted);
+ return finish();
 }
