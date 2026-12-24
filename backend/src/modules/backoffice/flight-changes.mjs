@@ -1,3 +1,4 @@
+import {activeStates,draftInput,draftIdentity,publicDraft,changeError,submissionResult} from './change-draft.mjs';
 import {activity,labels,sections,evidencePDF} from './change-record.mjs';
 import {version,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {delivery,resendBody} from '../emails/change-resend.mjs';
@@ -19,8 +20,10 @@ const read=async q=>{const {data,error}=await q;if(error)throw error;return data
 const run=fn=>async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{res.json({success:true,data:await fn(req)})}
- catch(e){res.status(409).json({success:false,error:{message:e.safe?e.message:'Request unavailable or changed. Refresh and check history before retrying.'}})}
+ catch(e){const error=changeError(e);if(!e.safe)console.warn('flight-change request rejected',{code:e.code||null,reason:error.code});res.status(409).json({success:false,error})}
 };
+const drafts=()=>db.from('ft_change_drafts');
+const dispatches=()=>db.from('ft_change_dispatches');
 const person=p=>({id:p.id,role:p.role,primary:p.is_primary,name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' ')});
 const edit='bookings.flights.edit',manage='payments.authorization.manage';
 export const changes=express.Router();
@@ -40,13 +43,35 @@ changes.get('/:id',run(async req=>{
  const {b,people,legs,history}=await context(req);
  const logs=history.length?await read(db.from('ft_change_mail_log').select('id,change_id,created_at,actor,recipient,kind,outcome').eq('booking_id',b.id).order('created_at',{ascending:false})):[];
  const evidence=history.length?await read(db.from('ft_change_activity').select('id,change_id,kind,reference,actor,created_at').in('change_id',history.map(h=>h.id)).order('created_at')):[];
- return {evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
+ const active=await read(drafts().select('id,state,request_id').eq('booking_id',b.id).in('state',activeStates).maybeSingle());
+ const dispatch=history.length?await read(dispatches().select('request_id,accepted_at,provider_id').in('request_id',history.map(h=>h.id))):[];
+ return {activeDraft:!!active,evidenceLabels:labels,code:b.confirmation_code,people,email:b.email,legs:legs.map(s=>({id:s.id,group:s.group,label:describe(s),locked:!(Date.parse(s.departure_at_utc)>Date.now())})),history:history.map(r=>({...r,recipient:undefined,initialDispatch:dispatch.find(d=>d.request_id===r.id),activity:evidence.filter(a=>a.change_id===r.id),requestStatus:status(r),paymentStatus:paymentStatus(r),mailLog:logs.filter(l=>l.change_id===r.id),quote:{...r.quote,billingRecipient:undefined,providerHash:undefined,mailJourneys:undefined,checkout:undefined}}))};
 }));
 const actor=req=>req.staff.email||req.staff.id||req.user.id;
 changes.post('/:id',requirePermission(manage),run(async req=>{
  const {b,people,legs,history}=await context(req);
- const x=req.body;
- if(x.mode==='parse')return {...plan(legs,x,getAirlineName),order:'FT-'+crypto.randomUUID()};
+ const body=req.body;
+ if(body.mode==='resume'){
+  return publicDraft(await read(drafts().select('*').eq('booking_id',b.id).in('state',activeStates).maybeSingle()));
+ }
+ let d=null;
+ if(['save','send'].includes(body.mode)){
+  const identity=draftIdentity(body);
+  d=await read(drafts().select('*').eq('booking_id',b.id).eq('id',identity.id).maybeSingle());
+  if(!d)throw Error('FT_DRAFT_NOT_FOUND');
+  if(d.revision!==identity.revision||d.fingerprint!==identity.fingerprint||d.state==='archived')throw Error('FT_DRAFT_CHANGED');
+  if(body.mode==='save'){
+   const saved=await read(drafts().update({saved_at:stamp()}).eq('id',d.id).eq('booking_id',b.id).eq('revision',d.revision).in('state',activeStates).select('*').maybeSingle());
+   if(!saved)throw Error('FT_DRAFT_CHANGED');
+   return publicDraft(saved);
+  }
+  if(d.request_id){
+   const dispatch=await read(dispatches().select('request_id,provider_id,accepted_at').eq('draft_id',d.id).single());
+   if(dispatch.provider_id)return submissionResult(dispatch);
+  }
+ }
+ const x=d?{...d.snapshot.input,mode:'send'}:body;
+ if(x.mode==='parse')return {...plan(legs,x,getAirlineName),order:typeof x.order==='string'&&/^FT-[a-f0-9-]{36}$/.test(x.order)?x.order:'FT-'+crypto.randomUUID()};
  const journeys=[];
  const q=build(b,people,legs,x,getAirlineName,j=>journeys.push(j));
  check(!history.some(h=>h.state==='recorded'&&h.quote.changes.some(c=>q.changes.some(d=>c.id===d.id))&&h.quote.passengers.some(p=>q.passengers.some(v=>v.id===p.id))),'Reconcile previously reissued segments with current airline records before quoting again.');
@@ -69,23 +94,60 @@ changes.post('/:id',requirePermission(manage),run(async req=>{
  check(/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(to),'Verify recipient');
  const fingerprint=hash(JSON.stringify([q,to,journeys]));
  if(x.mode==='preview'){
+  const previous=await read(drafts().select('id,revision,fingerprint,state').eq('booking_id',b.id).in('state',activeStates).maybeSingle());
+  if(previous&&(!body.draftId||body.draftId!==previous.id||body.draftRevision!==previous.revision||previous.state!=='draft'))throw Error('FT_DRAFT_CHANGED');
+  if(!previous&&body.draftId)throw Error('FT_DRAFT_CHANGED');
   const preview={...q,previewOnly:true,requestStatus:available(q)?undefined:'Quote only'};
-  return {html:renderChangeProposal(preview,journeys,null,getAirlineName,env),text:renderChangeProposalText(preview,null),canAuthorize:available(q),fingerprint,to,summary:q.summary,subject:q.subject,card:q.card};
+  const conflict=q.checkout?await read(table().select('id').eq('quote->>checkout',q.checkout).limit(1).maybeSingle()):null;
+  const mail={html:renderChangeProposal(preview,journeys,null,getAirlineName,env),text:renderChangeProposalText(preview,null),canAuthorize:available(q),fingerprint,to,summary:q.summary,subject:q.subject,card:q.card,checkoutConflict:!!conflict};
+  const input=draftInput(x);
+  input.commands=Object.fromEntries(x.groups.map(g=>[g,x.commands[g]]));
+  const snapshot={input,quote:q,journeys,mail,plan:plan(legs,x,getAirlineName)};
+  if(previous&&previous.fingerprint===fingerprint){
+   const same=await read(drafts().select('*').eq('id',previous.id).eq('revision',previous.revision).eq('state','draft').maybeSingle());
+   if(!same)throw Error('FT_DRAFT_CHANGED');
+   return publicDraft(same).mail;
+  }
+  const saved=previous?await read(drafts().update({snapshot,fingerprint,revision:previous.revision+1,updated_at:stamp(),actor:actor(req),saved_at:null}).eq('id',previous.id).eq('revision',previous.revision).eq('state','draft').select('*').maybeSingle()):
+    await read(drafts().insert({booking_id:b.id,snapshot,fingerprint,actor:actor(req)}).select('*').single());
+  if(!saved)throw Error('FT_DRAFT_CHANGED');
+  return publicDraft(saved).mail;
  }
- check(x.mode==='send'&&x.fingerprint===fingerprint,'Details changed. Review the updated proposal.');
+ check(x.mode==='send'&&d&&d.fingerprint===fingerprint,'Booking, itinerary, payment method or terms changed. Your draft is preserved; go Back and review the updated proposal.');
+ if(q.checkout&&!d.request_id){
+  const conflict=await read(table().select('id').eq('quote->>checkout',q.checkout).limit(1).maybeSingle());
+  if(conflict)throw Object.assign(Error('ft_change_checkout'),{code:'23505'});
+ }
  const token=crypto.randomBytes(32).toString('hex');
  const until=new Date(Math.min(q.deadline,Date.now()+30*60000)).toISOString();
  const link=available(q)?'https://www.faretransit.com/change-review.html#'+token:null;
  if(!link)q.requestStatus='Quote only';
  const html=renderChangeProposal(q,journeys,link,getAirlineName,env);
- const row=await read(table().insert({booking_id:b.id,recipient:to,quote:{...q,mailJourneys:journeys,billingRecipient:q.method==='saved'?to:undefined},actor:actor(req),expires_at:until,token_hash:link?hash(token):null}).select('id').single());
- const result=await new Resend(process.env.RESEND_API_KEY).emails.send({from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,
- text:renderChangeProposalText(q,link),
- html});
- check(result.data?.id,'Email delivery unconfirmed. Void the pending request before retrying.');
- const log=await db.from('ft_change_activity').insert({change_id:row.id,kind:'sent',actor:actor(req),reference:result.data.id+' · SHA-256 '+hash(html)});
- check(!log.error,'Email submitted. Delivery reference logging failed. Do not send again.');
- return row.id;
+ const payload={from:process.env.RESEND_FROM||'FareTransit LLC <support@faretransit.com>',to:[to],subject:q.subject,text:renderChangeProposalText(q,link),html};
+ const dispatch=await read(db.rpc('ft_claim_change_dispatch',{p_booking:b.id,p_draft:d.id,p_revision:d.revision,p_fingerprint:d.fingerprint,
+  p_quote:{...q,mailJourneys:journeys,billingRecipient:q.method==='saved'?to:undefined},p_recipient:to,p_actor:actor(req),p_expires:until,p_token_hash:link?hash(token):null,p_payload:payload}));
+ if(dispatch.provider_id)return submissionResult(dispatch);
+ const finish=(providerId,result,reference=null)=>read(db.rpc('ft_finish_change_dispatch',{p_booking:b.id,p_draft:d.id,p_provider_id:providerId,p_result:result,p_reference:reference}));
+ let result;
+ try{
+  result=await new Resend(process.env.RESEND_API_KEY).emails.send(dispatch.payload,{idempotencyKey:dispatch.idempotency_key});
+ }catch{
+  const current=await finish(null,'uncertain');
+  if(current.provider_id)return submissionResult(current);
+  check(false,'Email delivery is unconfirmed. Your draft is saved; retry the same request to reconcile it, without creating another email.');
+ }
+ if(!result.data?.id){
+  const code=result.error?.name;
+  const rejected=['validation_error','missing_required_field','invalid_from_address','missing_api_key','invalid_api_key','restricted_api_key','not_found','rate_limit_exceeded'].includes(code);
+  const current=await finish(null,rejected?'failed':'uncertain');
+  if(current.provider_id)return submissionResult(current);
+  check(false,rejected?'The email provider rejected this send. Your draft is saved; retry after resolving the provider error.':'Email delivery is unconfirmed. Retry this same saved request to reconcile it.');
+ }
+ try{
+  return submissionResult(await finish(result.data.id,'sent',result.data.id+' · SHA-256 '+hash(dispatch.payload.html)));
+ }catch{
+  check(false,'The provider accepted the email, but recording its result failed. Retry the same saved request to recover the provider result without a duplicate.');
+ }
 }));
 changes.get('/:id/:request/evidence.pdf',requirePermission(manage),async(req,res)=>{
  res.set('Cache-Control','private, no-store');
@@ -110,6 +172,8 @@ changes.post('/:id/:request/resend',requirePermission(manage),run(async req=>{
  const {b,people,history}=await context(req);
  const r=history.find(h=>h.id===req.params.request);
  check(r&&r.state===req.body.state&&process.env.RESEND_API_KEY,'Refresh the request and try again.');
+ const pendingDispatch=await read(dispatches().select('provider_id').eq('request_id',r.id).maybeSingle());
+ check(!pendingDispatch||pendingDispatch.provider_id,'Initial email dispatch is unconfirmed. Resume the saved draft instead of resending.');
  const alternate=req.body.alternate===true;
  r.quote.passengers=r.quote.passengers.map(p=>({...p,role:p.role||people.find(v=>v.id===p.id&&v.name===p.name)?.role}));
  let recipient=b.email;
@@ -143,6 +207,8 @@ changes.post('/:id/:request',requirePermission(manage),run(async req=>{
  const {b,legs,history}=await context(req),r=history.find(h=>h.id===req.params.request);
  check(r);
  const {state,reference}=req.body;
+ const pendingDispatch=await read(dispatches().select('provider_id').eq('request_id',r.id).maybeSingle());
+ check(!pendingDispatch||pendingDispatch.provider_id,'Initial email dispatch is unconfirmed. Resume the saved request or reconcile delivery before changing its status.');
  const event={state,actor:actor(req),at:stamp(),reference:field(reference,120)};
  const patch={state,events:[...r.events,event]};
  if(['processing','failed'].includes(state)){
