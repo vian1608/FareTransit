@@ -64,7 +64,7 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  {r.consent.conditions?.map((v,i)=><p key={i} style={{whiteSpace:'pre-line'}}>{v}</p>)}</>}
  <p>{q.card}</p>
  {q.summary?q.summary.map((s,i)=><p key={i}>{s}</p>):<><p>{q.terms}</p>{q.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}</>}
- {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s} style={{whiteSpace:'pre-line'}}>{s}</p>)}{r.consent.reviewConfirmations?.map(s=><p key={s}>{s}</p>)}</>}
+ {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.checkboxAcceptances?.length?r.consent.checkboxAcceptances.map((c,i)=><div key={c.id}><strong>Checkbox {i+1} — {c.title} · {c.accepted===true?'Accepted':'Not recorded'}</strong><p style={{whiteSpace:'pre-line'}}>{c.text}</p><p>{c.acceptedAt} · {c.authorizationReference} · {c.termsVersion}</p></div>):r.consent.statements?.map(s=><p key={s} style={{whiteSpace:'pre-line'}}>{s}</p>)}{r.consent.signatureDeclaration&&<p>{r.consent.signatureDeclaration}</p>}{r.consent.reviewConfirmations?.map(s=><p key={s}>{s}</p>)}</>}
  </details>
  {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference} {e.response&&" · Gateway code "+e.response} {e.type} {e.eventId}</p>)}
  <h4>Supporting records</h4>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
-import {acceptance,version,policy} from '../src/modules/backoffice/change-policy.mjs';
+import {acceptance,agreementVersion as version,policy} from '../src/modules/backoffice/change-policy.mjs';
 import {conditions,buildPaymentAgreement,declarations,evidence,reviewDigest,paymentStatus,changeConditionSections,money} from '../src/modules/backoffice/change-authorization.mjs';
 import {activity,sections,evidencePDF} from '../src/modules/backoffice/change-record.mjs';
 import {resendBody} from '../src/modules/emails/change-resend.mjs';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,randomUUID} from 'node:crypto';
-import {version,evidence,declarations,conditions,buildPaymentAgreement,reviewDigest,paymentStatus,status} from '../src/modules/backoffice/change-authorization.mjs';
+import {agreementVersion as version,evidence,declarations,conditions,buildPaymentAgreement,reviewDigest,paymentStatus,status} from '../src/modules/backoffice/change-authorization.mjs';
 import {gatewayPatch,verifiedEvent} from '../src/modules/backoffice/change-gateway.mjs';
 import {resendBody,delivery} from '../src/modules/emails/change-resend.mjs';
 const q={code:'DEMO',passengers:[{name:'A',role:'adult'},{name:'B',role:'CHD'},{name:'C',role:'infant'},{name:'D'}],
