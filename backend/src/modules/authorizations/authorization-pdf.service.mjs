@@ -1,6 +1,5 @@
-import fonts from './evidence-fonts.generated.mjs';
+import {createEvidenceLayout} from './evidence-layout.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
-import PDFDocument from 'pdfkit';
 import crypto from 'crypto';
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
 
@@ -99,109 +98,7 @@ function renderEvidence(e, s, bookingId) {
   const manifest = passengerManifest(s.passengers || s.passenger?.travellers || s.passenger_details?.travellers || []);
   const status = String(s.authorization_status || a.status || 'Not recorded').toUpperCase();
   const accepted = s.accepted_at || a.acceptedAt || a.consumedAt;
-  const doc = new PDFDocument({size:'LETTER',margin:0,bufferPages:true,autoFirstPage:false});
-  const chunks = [];
-  const output = new Promise((resolve,reject)=>{
-    doc.on('data', chunk=>chunks.push(chunk));
-    doc.on('error',reject);
-    doc.on('end',()=>resolve(Buffer.concat(chunks)));
-  });
-  doc.registerFont('body',fonts[0]);
-  doc.registerFont('bold',fonts[1]);
-  const navy='#163352', wine='#881438', ink='#203247', muted='#42566b';
-  let y, section, table;
-  function font(size,bold) { return doc.font(bold?'bold':'body').fontSize(size); }
-  function draw(value,x,top,size=9,bold=false,color=ink) {
-    font(size,bold).fillColor(color).text(String(value),x,top,{lineBreak:false});
-  }
-  function lines(value,width,size,bold=false) {
-    const face=font(size,bold), parts=[];
-    for (let rest of String(value).split(/\r?\n/)) {
-      while (face.widthOfString(rest)>width) {
-        const chars=Array.from(rest);
-        let lo=1, hi=chars.length;
-        while (hi-lo>1) {
-          const mid=(lo+hi)>>1;
-          if (face.widthOfString(chars.slice(0,mid).join(''))<=width) lo=mid;
-          else hi=mid;
-        }
-        const space=chars.lastIndexOf(' ',lo);
-        const cut=space>0?space:lo;
-        parts.push(chars.slice(0,cut).join(''));
-        rest=chars.slice(cut+(space>0?1:0)).join('');
-      }
-      parts.push(rest);
-    }
-    return parts;
-  }
-  function page() {
-    doc.addPage();
-    doc.rect(0,0,612,56).fill(navy);
-    doc.rect(0,56,612,3).fill('#c69b52');
-    draw('FareTransit',32,14,18,true,'white');
-    draw('PASSENGER AUTHORIZATION EVIDENCE',265,13,10,true,'white');
-    draw('Booking reference   '+ref,265,30,9,false,'white');
-    y=70;
-  }
-  function band(name) {
-    doc.rect(32,y,548,18).fill('#edf2f7');
-    doc.rect(32,y,3,18).fill(wine);
-    draw(name,41,y+3,9,true,navy);
-    y+=22;
-  }
-  function heading(name,needed=32) {
-    table=false;
-    if (y+needed+28>742) page();
-    else y+=6;
-    section=name;
-    band(name);
-  }
-  function room(height) {
-    if (y+height<=742) return;
-    page();
-    if (section) band(section+'   /   Continued');
-    if (table) columns();
-  }
-  function paragraph(value,size=9,bold=false,color=ink) {
-    for (const line of lines(value,536,size,bold)) {
-      room(size+4);
-      draw(line,38,y,size,bold,color);
-      y+=size+3;
-    }
-    y+=3;
-  }
-  function pair(label,value) {
-    const parts=lines(value || 'Not recorded',414,9);
-    parts.forEach((line,i)=>{
-      room(14);
-      if (!i) draw(label,38,y,8.5,true,muted);
-      draw(line,160,y);
-      y+=14;
-    });
-  }
-  function columns() {
-    draw('Merchant',38,y,9,true,navy);
-    draw('Amount',435,y,9,true,navy);
-    draw('Currency',515,y,9,true,navy);
-    y+=16;
-  }
-  function row(name,amount,unit,strong=false) {
-    const parts=lines(name,322,9,strong);
-    const width=font(9,strong).widthOfString(amount);
-    if (width>130 || font(9,strong).widthOfString(unit)>64) throw Error('EVIDENCE_COLUMN_OVERFLOW');
-    room(Math.min(parts.length*13+6,620));
-    parts.forEach((line,i)=>{
-      room(19);
-      if (strong) doc.rect(32,y,548,17).fill('#edf2f7');
-      draw(line,38,y+2,9,strong);
-      if (!i) {
-        draw(amount,476-width,y+2,9,strong);
-        draw(unit,515,y+2,9,strong);
-      }
-      y+=13;
-    });
-    y+=5;
-  }
+  const {page,heading,room,paragraph,pair,row,columns,lines,finish,navy,wine,muted,enableTable}=createEvidenceLayout({ref});
   page();
   paragraph(status+'   |   Accepted at '+utc(accepted),10,true,status==='AUTHORIZED'?'#126044':navy);
   paragraph('Generated '+utc(e.generatedAt)+'   |   Evidence ID '+e.evidenceId,8,false,muted);
@@ -235,11 +132,11 @@ function renderEvidence(e, s, bookingId) {
   heading('Payment authorization',Math.min(130,60+splits.length*18));
   paragraph(['Authorized total   '+decimal(total)+' '+currency,a.cardBrand,a.cardLast4 && a.cardLast4!=='****' && 'Ending in '+a.cardLast4].filter(Boolean).join('   ·   '),9,true,wine);
   if (splits.length) {
-    table=true;
+    enableTable(true);
     columns();
     for (const p of splits) row(p.merchant_name || p.merchantName || 'Not recorded',decimal(money(p.amount)),p.currency || currency);
     row('Merchant split sum',mixed?'Mixed currencies':decimal(sum),mixed?'':currency,true);
-    table=false;
+    enableTable(false);
     if (mixed || sum!==total) paragraph('REVIEW REQUIRED — Splits do not reconcile with the authorization. Original amounts retained.',9,true,wine);
   } else paragraph('No merchant splits recorded.');
   heading('Customer authorization agreement',Math.min(160,lines(consent || '',536,9).length*12+4));
@@ -253,13 +150,5 @@ function renderEvidence(e, s, bookingId) {
   pair('SHA-256',hash);
   const token=a.token || a.tokenId;
   pair('Token reference',token && token.length>20?abbreviateString(token,10,10):token?'…'+token.slice(-4):null);
-  const count=doc.bufferedPageRange().count;
-  for(let i=0;i<count;i++) {
-    doc.switchToPage(i);
-    doc.rect(32,752,548,1).fill('#c5d2dd');
-    draw('FareTransit   /   Confidential authorization evidence   ·   '+ref,32,761,8,false,muted);
-    draw('Page '+(i+1)+' of '+count,499,761,8,true,navy);
-  }
-  doc.end();
-  return output;
+  return finish();
 }

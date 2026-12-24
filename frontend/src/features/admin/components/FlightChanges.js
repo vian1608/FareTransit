@@ -41,7 +41,7 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
   if(!blob.type.includes('pdf'))throw Error('PDF unavailable');
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
-  a.download='flight-change-'+r.id+'.pdf';a.href=url;a.click();
+  a.download='FareTransit_FlightChange_Evidence_'+String(r.quote.code||r.id).replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf';a.href=url;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
  function record(){
@@ -55,14 +55,17 @@ function Record({r,busy,transition,email,path,refresh,labels,run}){
  {r.initialDispatch&&<p>{r.initialDispatch.accepted_at?'Email submitted · '+new Date(r.initialDispatch.accepted_at).toLocaleString():'Initial email dispatch not confirmed. Resume saved progress.'}</p>}
  {q.order&&q.total>0&&q.method!=='contact'&&<p>Provider order ID · {q.order}</p>}
  <details><summary>Authorization record · {r.id}</summary>
+ <button type="button" disabled={busy} onClick={()=>run(download)}>Download evidence PDF</button>
+ <p>Booking {q.code} · {q.passengers.map(p=>p.name).join(', ')} · {q.methodLabel||q.method}</p>
+ <p>Created by {r.actor} · {new Date(r.created_at).toLocaleString()}</p>
+ <details><summary>Archived text &amp; consent details</summary>
  {r.consent?.termsVersion&&<><p>{r.consent.recipient} · {r.consent.termsVersion} · {r.consent.currency} {(r.consent.amountCents/100).toFixed(2)} · {r.consent.timezone}</p>
  <p style={{overflowWrap:'anywhere'}}>Method reference · {r.consent.methodRef||q.method} · Snapshot SHA-256 · {r.consent.snapshotHash}</p>
  {r.consent.conditions.map((v,i)=><p key={i}>{v}</p>)}</>}
- <button type="button" disabled={busy} onClick={()=>run(download)}>Download evidence PDF</button>
- <p>Booking {q.code} · Created by {r.actor} · {new Date(r.created_at).toLocaleString()}</p>
- <p>{q.passengers.map(p=>p.name).join(', ')} · {q.methodLabel||q.method} {q.card}</p>
+ <p>{q.card}</p>
  {q.summary?q.summary.map((s,i)=><p key={i}>{s}</p>):<><p>{q.terms}</p>{q.changes.map(c=><p key={c.id}>{c.previous} → {c.proposed}</p>)}</>}
  {r.consent&&<><strong>{r.consent.action==='approve'?'Authorized by '+r.consent.signature:'Declined'} · {r.consent.at}</strong>{r.consent.statements?.map(s=><p key={s}>{s}</p>)}</>}
+ </details>
  {r.events.map((e,i)=><p key={i}>{status[e.state]} · {e.actor} · {e.at} · {e.reference} {e.response&&" · Gateway code "+e.response} {e.type} {e.eventId}</p>)}
  <h4>Supporting records</h4>
  {r.activity?.map(a=><p key={a.id} style={{overflowWrap:'anywhere'}}>{labels[a.kind]} · {a.reference} · {a.actor} · {a.created_at}</p>)}
