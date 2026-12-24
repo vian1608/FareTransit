@@ -186,7 +186,9 @@ function Wizard({data,path,refresh,savedDraft}){
    if(step===1){const plan=await boPost(path,{...x,mode:'parse'});show(plan);update({order:plan.order});go(2)}
    if(step===2){review(await boPost(path,{...x,mode:'preview'}));go(3)}
    if(step===3&&window.confirm('Send the reviewed email to '+mail.to+'?')){
-    const savedNow=await persist({},false);
+    // A provider failure may already have created an immutable request; never overwrite it on retry.
+    const latest=savedRef.current;
+    const savedNow=latest?.requestId?latest:await persist({},false);
     const fresh=await boPost(path,{...x,mode:'preview'});
     if(fresh.fingerprint!==mail.fingerprint)throw Error('The email or booking has changed. Review the updated email before sending.');
     const response=await boPost(path+'/draft/send',{
@@ -196,7 +198,20 @@ function Wizard({data,path,refresh,savedDraft}){
     else if(response.status==='sending')warn('Another submission is in progress. Check request history before retrying.');
     else warn('Delivery status: '+response.status+'. Check the request history.');
    }
-  }catch(e){warn(e.message)}finally{wait(false)}
+  }catch(e){
+    warn(e.message);
+    if(step===3){
+      const prior=savedRef.current;
+      try{
+        const delivery=prior?.id?await boGet(path+'/draft/dispatch?draftId='+encodeURIComponent(prior.id)):null;
+        if(delivery?.state==='sent'){done(true);refresh();}
+        else {
+          const latest=await boGet(path+'/draft');
+          if(latest){savedRef.current=latest;setSaved(latest);}
+        }
+      }catch{ /* Preserve the exact local copy when status lookup is unavailable. */ }
+    }
+   }finally{wait(false)}
  }
  if(sent)return <p role="status">Authorization request successfully sent. Check request history for its delivery reference.</p>;
  return <fieldset disabled={busy}>
