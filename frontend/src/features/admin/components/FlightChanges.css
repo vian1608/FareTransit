@@ -19,3 +19,40 @@
 .ftchanges footer{display:flex;justify-content:flex-end;gap:12px;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .ftchanges [role=alert]{color:#b33225}.ftchanges code{white-space:pre-wrap}
 .ftchanges .fcMail{margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}.ftchanges .fcMail select{display:block;width:100%;padding:10px;border-radius:8px;margin-top:6px;border:1px solid #aabccd;font:inherit}.ftchanges article button{margin:4px 6px 4px 0}.ftchanges .fcMail [role=status]{display:block;margin-top:6px}
+
+
+/* Persistent flight-change progress, matching existing CRM controls. */
+.ftchanges .fcDraftIndicator {
+  border-left: 3px solid #8b123d;
+  padding: 9px 12px;
+  background: color-mix(in srgb, #8b123d 6%, white);
+  border-radius: 6px;
+  color: #74203f;
+  font-size: .9rem;
+}
+.ftchanges .fcResumePrompt {
+  padding: 18px;
+  border: 1px solid #d6dce2;
+  background: #fff;
+  border-radius: 12px;
+}
+.ftchanges .fcResumePrompt > button { margin: 6px 10px 0 0; }
+.ftchanges .fcDraftActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+.ftchanges .fcDraftActions > button:first-child { margin-right: auto; }
+.ftchanges .fcSaveStatus {
+  min-height: 20px;
+  text-align: right;
+  color: #526071;
+  font-size: .85rem;
+  padding: 4px 0;
+}
+@media(max-width:650px){
+  .ftchanges .fcDraftActions > button { flex: 1 1 auto; }
+  .ftchanges .fcDraftActions > button:first-child { margin-right: 0; }
+}
