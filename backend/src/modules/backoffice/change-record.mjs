@@ -1,5 +1,6 @@
 import {money,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
 import {field,requireThat as check} from './flight-quote.mjs';
+import {missingDeviceEvidence} from '../authorizations/customer-device-evidence.mjs';
 import {changeReviewView} from './change-review-view.mjs';
 
 export const labels={sent:'Initial email submitted',remittance:'Airline remittance',airline_submitted:'Airline change submitted',reissue_failed:'Reissue failed',cancellation:'Cancellation requested',dispute:'Payment disputed',unauthorized:'Unauthorized payment reported',communication:'Customer communication',resolution:'Resolution'};
@@ -189,6 +190,18 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  }
  const travel=agreement?.travelInformation||[q.note].filter(Boolean);
  if(travel.length){paragraph('Important travel information',9,true,wine);for(const v of travel)paragraph(v);}
+ // These fields come strictly from the saved consent event, not a later request.
+ const device=c?.deviceEvidence||null;
+ heading('Customer Authorization & Device Evidence',95);
+ pair('Customer IP address',device?.ip||missingDeviceEvidence);
+ pair('Browser',device?.browser||missingDeviceEvidence);
+ pair('Operating system',device?.operatingSystem||missingDeviceEvidence);
+ pair('Device type',device?.deviceType||missingDeviceEvidence);
+ pair('Authorization timestamp',c?.at?utc(c.at):'Not recorded');
+ pair('Authorization reference',r.id);
+ pair('Consent status',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
+ pair('User-agent information',device?.userAgent||missingDeviceEvidence);
+ paragraph('IP and device details support the audit trail; they do not conclusively establish customer identity.',8.5,false,muted);
  heading('Payment, remittance & airline completion',75);
  pair('Customer authorization',approved?'Recorded':c?.action==='decline'?'Declined':'Not recorded');
  pair('Payment capture',q.total===0?'No payment required':paymentState);
@@ -211,7 +224,7 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  if(c?.itineraryHash)pair('Itinerary SHA-256',c.itineraryHash);
  if(c?.consentEvent)pair('Consent event',c.consentEvent);
  if(c?.methodRef)pair('Method reference',c.methodRef);
- if(c?.ip||c?.browser)pair('Client / device',join(c.ip,c.browser));
+ // Earlier raw client metadata remains preserved in the immutable consent record.
  if(q.order&&q.total>0)pair('Provider order ref.',q.order);
  if(r.recipient)pair('Latest approval email',r.recipient);
  if(r.reissue)pair('Confirmed reissue',join(r.reissue.reference,r.reissue.pnr&&'PNR '+r.reissue.pnr,utc(r.reissue.at)));

@@ -1,0 +1,58 @@
+name: Customer Device Evidence Verification
+
+on:
+  pull_request:
+    paths:
+      - 'backend/src/modules/authorizations/**'
+      - 'backend/src/modules/backoffice/change-*.mjs'
+      - 'backend/src/modules/backoffice/flight-changes.mjs'
+      - 'backend/tests/customer-device-evidence.test.mjs'
+      - 'backend/tests/authorization-pdf-layout.test.mjs'
+      - 'backend/tests/change-evidence-pdf.test.mjs'
+      - '.github/workflows/customer-device-evidence.yml'
+  push:
+    branches: ['feature/customer-device-evidence']
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-evidence-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install PDF test utilities
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Syntax-check changed server code
+        working-directory: backend
+        run: |
+          node --check src/modules/authorizations/customer-device-evidence.mjs
+          node --check src/modules/authorizations/passenger-authorization.controller.mjs
+          node --check src/modules/authorizations/passenger-authorization.service.mjs
+          node --check src/modules/authorizations/authorization-pdf.service.mjs
+          node --check src/modules/backoffice/flight-changes.mjs
+          node --check src/modules/backoffice/change-authorization.mjs
+          node --check src/modules/backoffice/change-record.mjs
+          node --check src/modules/addons/trip-addon-evidence-hardening.mjs
+      - name: Run isolated device, booking PDF, flight PDF tests
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          FT_CHANGE_DEVICE_EVIDENCE: 'true'
+        run: node --test tests/customer-device-evidence.test.mjs tests/authorization-pdf-layout.test.mjs tests/change-evidence-pdf.test.mjs tests/change-policy.test.mjs
+      - name: Run immutable authorization and add-on parity contracts
+        working-directory: backend
+        env:
+          NODE_ENV: test
+        run: |
+          node tests/atomic_passenger_authorization.test.mjs
+          node tests/trip_addons_parity_contract.test.mjs

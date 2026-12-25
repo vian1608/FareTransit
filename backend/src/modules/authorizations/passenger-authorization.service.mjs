@@ -488,6 +488,7 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       : 'I confirm the reservation details shown above and authorize the listed payment amount.';
     const clientIp = typeof params === 'object' ? (params.clientIp || params.ipAddress || null) : null;
     const userAgent = typeof params === 'object' ? (params.userAgent || 'Browser Client') : 'Browser Client';
+    const deviceEvidence = typeof params === 'object' ? (params.deviceEvidence || null) : null;
 
     let authRecord = process.env.NODE_ENV === 'test' ? memoryAuthStore.get(token) || null : null;
     if (!authRecord) {
@@ -580,7 +581,8 @@ Email: support@faretransit.com | Call: ${env.supportPhoneDisplay}
       accepted_at: consumedAt,
       timestamp: consumedAt,
       client_ip: clientIp || null,
-      user_agent: userAgent || null
+      user_agent: userAgent || null,
+      ...(deviceEvidence ? {device_evidence: {...deviceEvidence, capturedAt: consumedAt}} : {})
     };
 
     if (process.env.NODE_ENV !== 'test') {

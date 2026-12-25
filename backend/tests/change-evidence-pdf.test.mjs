@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {evidencePDF,evidenceFilename} from '../src/modules/backoffice/change-record.mjs';
+import {captureCustomerDeviceEvidence} from '../src/modules/authorizations/customer-device-evidence.mjs';
 import {evidence,declarations,reviewDigest,agreementVersion as version,legacyVersion,conditions,buildPaymentAgreement,money} from '../src/modules/backoffice/change-authorization.mjs';
 
 const when='2026-12-24T17:23:01.474Z';
@@ -99,4 +100,29 @@ test('historical v3 and pre-version consent never gain new accepted wording; uns
  const {text:incomplete}=await render(old);assert.match(incomplete,/Accepted terms were not stored/);assert.doesNotMatch(incomplete,/Exact accepted terms from the archived authorization/);
  const unsigned=record(157378);const {text:unaccepted}=await render(unsigned);
  assert.match(unaccepted,/Quoted customer declarations/);assert.match(unaccepted,/Quoted terms only/);assert.doesNotMatch(unaccepted,/^\s*CUSTOMER AUTHORIZATION RECORDED|AMOUNT AUTHORIZED:|Electronic signature/m);
+});
+
+
+test('new flight-change device evidence appears in PDF, historical evidence remains explicitly unknown',async()=>{
+  const old=approve(record(157378));
+  const historical=await render(old);
+  assert.match(historical.text,/Customer Authorization & Device Evidence/);
+  assert.match(historical.text,/Not captured at the time of authorization/);
+  const newer=record(157378);
+  const ua='Mozilla/5.0 (X11; Linux x86_64; rv:129.0) Gecko/20100101 Firefox/129.0';
+  const device=captureCustomerDeviceEvidence({headers:{'user-agent':ua},socket:{remoteAddress:'2606:4700:4700::1111'}},true);
+  newer.consent=evidence(newer,{
+    action:'approve',accepted:true,signature:'Alicia García',version,
+    reviewDigest:reviewDigest(newer.quote),ack:declarations(newer.quote),
+    reviewAck:newer.quote.paymentAgreement.reviewConfirmations
+  },{enabled:true,deviceEvidence:device});
+  newer.state='approved';
+  assert.equal(newer.consent.deviceEvidence.ip,'2606:4700:4700::1111');
+  assert.equal(newer.consent.deviceEvidence.capturedAt,newer.consent.at);
+  const snapshot=JSON.stringify(newer);
+  const {text}=await render(newer);
+  assert.equal(JSON.stringify(newer),snapshot,'No historical mutation during PDF generation');
+  for(const v of ['2606:4700:4700::1111','Firefox 129.0','Linux (version unknown)','Desktop','Electronic authorization recorded'])assert.ok(text.includes(v),v);
+  assert.match(text,/Authorization\s+[^\n]+\n\s*timestamp/);
+  assert.match(text,/Authorization\s+reference/);
 });

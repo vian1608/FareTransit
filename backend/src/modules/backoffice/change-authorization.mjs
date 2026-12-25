@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import {isIP} from 'node:net';
 import {field, requireThat as check} from './flight-quote.mjs';
 
 export const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',currencyDisplay:'code'}).format(n/100);
@@ -91,7 +90,11 @@ export function evidence(r,body,meta={}){
  ...(modern?{paymentAgreement:q.paymentAgreement,reviewConfirmations:q.paymentAgreement.reviewConfirmations,
  itineraryHash:digest(JSON.stringify([q.passengers,q.original,q.revised,q.mailJourneys])),consentEvent:'customer_electronic_approval'}:{}),
  ...(mandatory?{signatureDeclaration:q.paymentAgreement.signatureDeclaration,checkboxAcceptances:q.paymentAgreement.checkboxes.map(c=>({...c,accepted:true,acceptedAt:at,authorizationReference:r.id,termsVersion:q.termsVersion}))}:{})}:{}),
- ...(meta.enabled?{ip:isIP(meta.ip||'')?meta.ip:null,browser:String(meta.ua||'').slice(0,256)}:{})};
+ ...(meta.enabled&&meta.deviceEvidence?{
+  ip:meta.deviceEvidence.ip,
+  browser:meta.deviceEvidence.userAgent,
+  deviceEvidence:{...meta.deviceEvidence,capturedAt:at}
+ }:{})};
 }
 export function paymentStatus(r){
  if(!r.quote.total)return 'No balance';

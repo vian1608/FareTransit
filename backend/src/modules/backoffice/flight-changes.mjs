@@ -1,4 +1,5 @@
 import {changeReviewView} from './change-review-view.mjs';
+import {captureCustomerDeviceEvidence} from '../authorizations/customer-device-evidence.mjs';
 import {activeStates,draftInput,draftIdentity,publicDraft,changeError,submissionResult} from './change-draft.mjs';
 import {activity,labels,evidenceFilename,evidencePDF} from './change-record.mjs';
 import {version,legacyVersion,agreementVersion,buildPaymentAgreement,supportedQuote,reviewDigest,conditions,declarations,evidence,available,paymentStatus,status,changeConditionSections} from './change-authorization.mjs';
@@ -256,7 +257,8 @@ export const respond=run(async req=>{
  if(action==='view')return {...q,reviewView:changeReviewView(q,getAirlineName),conditions:conditions(q),conditionSections:changeConditionSections(conditions(q)),reviewDigest:reviewDigest(q),version:q.termsVersion,available:available(q),methodRef:undefined,mailJourneys:undefined,billingRecipient:undefined,providerHash:undefined,reference:r.id,checkout:undefined,eligibility:undefined,passengers:q.passengers.map(p=>p.name),changes:q.changes.map(({previous,proposed})=>({previous,proposed})),statements,until:r.expires_at};
  check(['approve','decline'].includes(action));
  const yes=action==='approve';
- const consent=evidence(r,req.body,{enabled:process.env.FT_CHANGE_DEVICE_EVIDENCE==='true',ip:req.get('x-vercel-forwarded-for'),ua:req.get('user-agent')});
+ const deviceEvidence=captureCustomerDeviceEvidence(req);
+ const consent=evidence(r,req.body,{enabled:!!deviceEvidence,deviceEvidence});
  await read(table().update({state:yes?'approved':'declined',consent}).eq('id',r.id).eq('token_hash',hash(token)).eq('state','pending').gt('expires_at',stamp()).select('id').single());
  return {reference:r.id,at:consent.at,checkout:yes&&q.method==='link'?q.checkout:null};
 });

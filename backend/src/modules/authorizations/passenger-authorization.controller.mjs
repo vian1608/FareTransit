@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import {captureCustomerDeviceEvidence} from './customer-device-evidence.mjs';
 import passengerAuthorizationService from './passenger-authorization.service.mjs';
 import logger from '../../config/logger.mjs';
 
@@ -69,33 +69,18 @@ export const passengerAuthorizationController = {
         });
       }
 
-      let clientIp = null;
-      const xForwardedFor = req.headers['x-forwarded-for'];
-      if (xForwardedFor) {
-        const ips = String(xForwardedFor).split(',').map(ip => ip.trim());
-        clientIp = ips[0];
-      }
-      if (!clientIp) {
-        clientIp = req.headers['x-real-ip'] || req.ip || (req.socket ? req.socket.remoteAddress : null) || null;
-      }
-      if (clientIp) {
-        clientIp = String(clientIp).replace(/^::ffff:/, '');
-        if (clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === 'localhost' || clientIp === '198.51.100.1') {
-          if (process.env.NODE_ENV === 'production') {
-            clientIp = null;
-          }
-        }
-      }
-
-      if (clientIp && !isIP(clientIp)) clientIp = null;
-      const userAgent = req.headers['user-agent'] || 'Browser Client';
+      // Vercel-supplied client IP only; no unverified forwarding or browser-supplied address.
+      const deviceEvidence = captureCustomerDeviceEvidence(req);
+      const clientIp = deviceEvidence?.ip || null;
+      const userAgent = deviceEvidence?.userAgent || null;
 
       const result = await passengerAuthorizationService.acceptAuthorization({
         token,
         acceptedCheckboxText: acceptedText,
         recoverOnly: recoverOnly === true,
         clientIp,
-        userAgent
+        userAgent,
+        deviceEvidence
       });
 
       return res.json(result);
