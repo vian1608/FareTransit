@@ -184,6 +184,8 @@ function renderDetails(q,decision=null){
  const sig=add('input','',label,'signature');sig.type='text';sig.required=true;sig.minLength=2;sig.maxLength=100;sig.autocomplete='name';sig.placeholder='Enter your full legal name';
  if(q.holder)add('p','Enter the cardholder’s full name as displayed above.',f,'signature-hint');
  add('p',mandatory?a.signatureDeclaration:'By signing, you confirm your acceptance of the displayed declarations.',f,'signature-hint');
+ const deviceNotice=add('p','At authorization, FareTransit records available IP address and browser/device details as supporting transaction evidence. This does not establish identity. See our ',f,'signature-hint');
+ const privacy=add('a','Privacy Policy',deviceNotice);privacy.href='/privacy-policy';
  const actions=block(f,'actions'),ok=add('button',mandatory?'Authorize Payment of '+money(q.total):'Authorize Flight Change',actions,'primary');ok.type='submit';contact(actions);
  const no=add('button','Decline change',f,'quiet');no.type='button';
  add('p',mandatory?a.authorizationNotice:'Authorization requests approval only. FareTransit will verify payment and airline reissue separately.',f,'amount-reminder');
