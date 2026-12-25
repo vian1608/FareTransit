@@ -43,7 +43,8 @@ const PrivacyPolicy = () => {
         <InfoSection number="03" id="data-use" title="How We Use and Share Data" icon="fas fa-exchange-alt">
           <p>We use booking details to coordinate with airlines, suppliers, consolidators and reservation systems, provide support and verify transactions. We do not sell or trade your information to marketers.</p>
           <p>{retention}</p>
-          <p>Where permitted and enabled, we may record IP address, browser and device information with your acceptance for fraud prevention and verification.</p>
+          <p>When you complete a booking or flight-change authorization, we record the public client IP address supplied by trusted hosting infrastructure where available, together with browser, operating-system, device-type and user-agent information. We associate this with the authorization reference and UTC decision timestamp as supporting security, transaction-verification and dispute evidence. Browser and device details can be incomplete or inaccurate and do not independently prove identity.</p>
+          <p>Device evidence is part of the original authorization record, accessible to authorized CRM personnel for transaction support and disputes, and subject to the same applicable retention, privacy and legal-hold requirements as the related authorization. Missing information is not inferred, reconstructed or backfilled. We do not publish raw IP information on customer pages.</p>
         </InfoSection>
 
         <InfoSection number="04" id="payment-security" title="Payment Security" icon="fas fa-lock">
