@@ -126,5 +126,7 @@ test('new booking evidence includes captured device fields, while historical PDF
   const before=JSON.stringify(current.authorization_snapshot);
   const pdf=await extract(current);
   assert.equal(JSON.stringify(current.authorization_snapshot),before,'PDF render cannot alter saved evidence');
-  for(const v of ['8.8.8.8','Chrome 127.0.0.0','Windows 10.0','Desktop','Authorization timestamp','Authorization reference','Electronic authorization recorded'])assert.ok(pdf.includes(v),v);
+  for(const v of ['8.8.8.8','Chrome 127.0.0.0','Windows 10.0','Desktop','Electronic authorization recorded'])assert.ok(pdf.includes(v),v);
+  assert.match(pdf,/Authorization\s+timestamp/);
+  assert.match(pdf,/Authorization\s+reference/);
 });
