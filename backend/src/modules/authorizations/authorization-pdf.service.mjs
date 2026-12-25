@@ -1,4 +1,5 @@
 import {createEvidenceLayout} from './evidence-layout.mjs';
+import {missingDeviceEvidence} from './customer-device-evidence.mjs';
 import { passengerManifest } from '../../shared/utils/passengerManifest.mjs';
 import crypto from 'crypto';
 import { resolveAirlineName } from '../../shared/utils/airline-lookup.mjs';
@@ -211,6 +212,19 @@ function renderEvidence(e, s, bookingId) {
   pair('Consent status',recorded?'Electronic authorization recorded':'Acceptance not established');
   pair('Acceptance timestamp',recorded?utc(accepted):'Not recorded');
   pair('Consent version',version);
+  // Only evidence saved with this completed authorization may be displayed.
+  // Never reconstruct missing network evidence from current requests.
+  const device = s.device_evidence || null;
+  heading('Customer Authorization & Device Evidence',95);
+  pair('Customer IP address',device?.ip || missingDeviceEvidence);
+  pair('Browser',device?.browser || missingDeviceEvidence);
+  pair('Operating system',device?.operatingSystem || missingDeviceEvidence);
+  pair('Device type',device?.deviceType || missingDeviceEvidence);
+  pair('Authorization timestamp',recorded ? utc(accepted) : 'Not recorded');
+  pair('Authorization reference',authorizationRef);
+  pair('Consent status',recorded ? 'Electronic authorization recorded' : 'Acceptance not established');
+  pair('User-agent information',device?.userAgent || missingDeviceEvidence);
+  paragraph('IP and device details are supporting transaction evidence, not conclusive proof of customer identity.',8.5,false,muted);
   pair('Amount currency',currency);
   paragraph('Authorized merchants (original quote)',10,true,wine);
   if(splits.length) for(const p of splits)pair(p.merchant_name || p.merchantName || 'Merchant not recorded',join(p.currency||currency,fmt(money(p.amount))));
@@ -248,7 +262,7 @@ function renderEvidence(e, s, bookingId) {
   pair('Authorization ref.',authorizationRef);
   pair('Evidence ID',e.evidenceId);
   pair('Booking revision',s.booking_revision ?? s.bookingRevision);
-  pair('Client / device',join(s.client_ip || a.ipAddress,abbreviateUserAgent(s.user_agent || a.userAgent)));
+  // Legacy client details remain archived in the database, but are not reconstructed as newly captured evidence.
   pair('Consent SHA-256',hash);
   if(s.request_snapshot_hash)pair('Request SHA-256',s.request_snapshot_hash);
   const delivery=e.emailDelivery || {};
