@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {evidencePDF,evidenceFilename} from '../src/modules/backoffice/change-record.mjs';
+import {captureCustomerDeviceEvidence} from '../src/modules/authorizations/customer-device-evidence.mjs';
 import {evidence,declarations,reviewDigest,agreementVersion as version,legacyVersion,conditions,buildPaymentAgreement,money} from '../src/modules/backoffice/change-authorization.mjs';
 
 const when='2026-12-24T17:23:01.474Z';
@@ -107,18 +108,17 @@ test('new flight-change device evidence appears in PDF, historical evidence rema
   const historical=await render(old);
   assert.match(historical.text,/Customer Authorization & Device Evidence/);
   assert.match(historical.text,/Not captured at the time of authorization/);
-  const newer=approve(record(157378));
-  newer.consent={
-    ...newer.consent,
-    ip:'2606:4700:4700::1111',
-    browser:'Mozilla/5.0',
-    deviceEvidence:{
-      ip:'2606:4700:4700::1111',browser:'Firefox 129.0',
-      operatingSystem:'Linux (version unknown)',deviceType:'Desktop',
-      userAgent:'Mozilla/5.0 (X11; Linux x86_64; rv:129.0) Gecko/20100101 Firefox/129.0',
-      capturedAt:when,ipSource:'vercel-edge'
-    }
-  };
+  const newer=record(157378);
+  const ua='Mozilla/5.0 (X11; Linux x86_64; rv:129.0) Gecko/20100101 Firefox/129.0';
+  const device=captureCustomerDeviceEvidence({headers:{'user-agent':ua},socket:{remoteAddress:'2606:4700:4700::1111'}},true);
+  newer.consent=evidence(newer,{
+    action:'approve',accepted:true,signature:'Alicia García',version,
+    reviewDigest:reviewDigest(newer.quote),ack:declarations(newer.quote),
+    reviewAck:newer.quote.paymentAgreement.reviewConfirmations
+  },{enabled:true,deviceEvidence:device});
+  newer.state='approved';
+  assert.equal(newer.consent.deviceEvidence.ip,'2606:4700:4700::1111');
+  assert.equal(newer.consent.deviceEvidence.capturedAt,newer.consent.at);
   const snapshot=JSON.stringify(newer);
   const {text}=await render(newer);
   assert.equal(JSON.stringify(newer),snapshot,'No historical mutation during PDF generation');
