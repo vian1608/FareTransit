@@ -409,6 +409,10 @@ function PassengerAuthorizationPage() {
             </label>
           </div>
 
+          <p style={{fontSize:'0.82rem',color:'#64748b',lineHeight:1.55,margin:'0.8rem 0'}}>
+            At authorization, FareTransit records available network IP address and browser/device details as supporting transaction evidence for security and disputes. This information does not by itself verify identity. See our <Link to="/privacy-policy">Privacy Policy</Link>.
+          </p>
+
           {/* Action Button */}
           <div style={{ marginTop: '1.5rem' }}>
             <button
