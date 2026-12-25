@@ -42,9 +42,17 @@ jobs:
           node --check src/modules/backoffice/flight-changes.mjs
           node --check src/modules/backoffice/change-authorization.mjs
           node --check src/modules/backoffice/change-record.mjs
+          node --check src/modules/addons/trip-addon-evidence-hardening.mjs
       - name: Run isolated device, booking PDF, flight PDF tests
         working-directory: backend
         env:
           NODE_ENV: test
           FT_CHANGE_DEVICE_EVIDENCE: 'true'
-        run: node --test tests/customer-device-evidence.test.mjs tests/authorization-pdf-layout.test.mjs tests/change-evidence-pdf.test.mjs
+        run: node --test tests/customer-device-evidence.test.mjs tests/authorization-pdf-layout.test.mjs tests/change-evidence-pdf.test.mjs tests/change-policy.test.mjs
+      - name: Run immutable authorization and add-on parity contracts
+        working-directory: backend
+        env:
+          NODE_ENV: test
+        run: |
+          node tests/atomic_passenger_authorization.test.mjs
+          node tests/trip_addons_parity_contract.test.mjs
