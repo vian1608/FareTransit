@@ -100,3 +100,27 @@ test('historical v3 and pre-version consent never gain new accepted wording; uns
  const unsigned=record(157378);const {text:unaccepted}=await render(unsigned);
  assert.match(unaccepted,/Quoted customer declarations/);assert.match(unaccepted,/Quoted terms only/);assert.doesNotMatch(unaccepted,/^\s*CUSTOMER AUTHORIZATION RECORDED|AMOUNT AUTHORIZED:|Electronic signature/m);
 });
+
+
+test('new flight-change device evidence appears in PDF, historical evidence remains explicitly unknown',async()=>{
+  const old=approve(record(157378));
+  const historical=await render(old);
+  assert.match(historical.text,/Customer Authorization & Device Evidence/);
+  assert.match(historical.text,/Not captured at the time of authorization/);
+  const newer=approve(record(157378));
+  newer.consent={
+    ...newer.consent,
+    ip:'2606:4700:4700::1111',
+    browser:'Mozilla/5.0',
+    deviceEvidence:{
+      ip:'2606:4700:4700::1111',browser:'Firefox 129.0',
+      operatingSystem:'Linux (version unknown)',deviceType:'Desktop',
+      userAgent:'Mozilla/5.0 (X11; Linux x86_64; rv:129.0) Gecko/20100101 Firefox/129.0',
+      capturedAt:when,ipSource:'vercel-edge'
+    }
+  };
+  const snapshot=JSON.stringify(newer);
+  const {text}=await render(newer);
+  assert.equal(JSON.stringify(newer),snapshot,'No historical mutation during PDF generation');
+  for(const v of ['2606:4700:4700::1111','Firefox 129.0','Linux (version unknown)','Desktop','Authorization timestamp','Authorization reference','Electronic authorization recorded'])assert.ok(text.includes(v),v);
+});
