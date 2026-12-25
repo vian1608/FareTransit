@@ -123,18 +123,6 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  pair('Authorization ref.',r.id);
  pair('Consent status',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
  pair('Authorization date',approved?utc(c.at):'Not recorded');
- // These fields come strictly from the saved consent event, not a later request.
- const device=c?.deviceEvidence||null;
- heading('Customer Authorization & Device Evidence',95);
- pair('Customer IP address',device?.ip||missingDeviceEvidence);
- pair('Browser',device?.browser||missingDeviceEvidence);
- pair('Operating system',device?.operatingSystem||missingDeviceEvidence);
- pair('Device type',device?.deviceType||missingDeviceEvidence);
- pair('Authorization timestamp',c?.at?utc(c.at):'Not recorded');
- pair('Authorization reference',r.id);
- pair('Consent status',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
- pair('User-agent information',device?.userAgent||missingDeviceEvidence);
- paragraph('IP and device details support the audit trail; they do not conclusively establish customer identity.',8.5,false,muted);
  pair('Amount currency',approved?c.currency||'Not recorded':agreement?.currency||'USD (quoted)');
  if(agreement?.merchant){
   pair(approved?'Merchant of record':'Merchant of record (quoted)',agreement.merchant.legalName);
@@ -202,6 +190,18 @@ export async function evidencePDF(r,activityRows=[],mail=[],dispatch=null,lookup
  }
  const travel=agreement?.travelInformation||[q.note].filter(Boolean);
  if(travel.length){paragraph('Important travel information',9,true,wine);for(const v of travel)paragraph(v);}
+ // These fields come strictly from the saved consent event, not a later request.
+ const device=c?.deviceEvidence||null;
+ heading('Customer Authorization & Device Evidence',95);
+ pair('Customer IP address',device?.ip||missingDeviceEvidence);
+ pair('Browser',device?.browser||missingDeviceEvidence);
+ pair('Operating system',device?.operatingSystem||missingDeviceEvidence);
+ pair('Device type',device?.deviceType||missingDeviceEvidence);
+ pair('Authorization timestamp',c?.at?utc(c.at):'Not recorded');
+ pair('Authorization reference',r.id);
+ pair('Consent status',approved?'Electronic authorization recorded':c?.action==='decline'?'Customer declined':'No authorization recorded');
+ pair('User-agent information',device?.userAgent||missingDeviceEvidence);
+ paragraph('IP and device details support the audit trail; they do not conclusively establish customer identity.',8.5,false,muted);
  heading('Payment, remittance & airline completion',75);
  pair('Customer authorization',approved?'Recorded':c?.action==='decline'?'Declined':'Not recorded');
  pair('Payment capture',q.total===0?'No payment required':paymentState);
