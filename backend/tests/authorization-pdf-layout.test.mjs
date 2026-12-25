@@ -109,3 +109,22 @@ test('long frozen consent wraps across pages without losing content',async t=>{
   assert.ok(output.split('\f').filter(v=>v.trim()).every(page=>page.includes('BOOKING AUTHORIZATION EVIDENCE')&&page.includes('Confidential authorization evidence')&&page.trim().length>300));
   assert.match(output,/Page 1 of [3-9]/);
 });
+
+
+test('new booking evidence includes captured device fields, while historical PDF leaves them unknown',async t=>{
+  t.mock.method(validator,'validateBookingIntegrity',async()=>({valid:true}));
+  const previous=data();
+  const historical=await extract(previous);
+  assert.match(historical,/Customer Authorization & Device Evidence/);
+  assert.match(historical,/Not captured at the time of authorization/);
+  const current=data();
+  current.authorization_snapshot.device_evidence={
+    ip:'8.8.8.8',browser:'Chrome 127.0.0.0',operatingSystem:'Windows 10.0',
+    deviceType:'Desktop',userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/127.0.0.0',
+    capturedAt:current.authorization_snapshot.accepted_at,ipSource:'vercel-edge'
+  };
+  const before=JSON.stringify(current.authorization_snapshot);
+  const pdf=await extract(current);
+  assert.equal(JSON.stringify(current.authorization_snapshot),before,'PDF render cannot alter saved evidence');
+  for(const v of ['8.8.8.8','Chrome 127.0.0.0','Windows 10.0','Desktop','Authorization timestamp','Authorization reference','Electronic authorization recorded'])assert.ok(pdf.includes(v),v);
+});
