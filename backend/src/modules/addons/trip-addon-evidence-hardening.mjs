@@ -94,34 +94,28 @@ if (!passengerAuthorizationService.__fareTransitTripAddonEvidenceHardening) {
   }
 
   if (originalAccept) {
+    // Acceptance is committed atomically by the authorization service and DB RPC.
+    // Never overwrite its frozen snapshot with live add-on information afterward:
+    // the RPC returns a status (not the complete snapshot) in production, and the
+    // old wrapper could replace consent, IP and hashes with a partial object.
     passengerAuthorizationService.acceptAuthorization = async (...args) => {
       const result = await originalAccept(...args);
       try {
-        const params = args[0] || {};
-        const token = typeof params === 'string' ? params : params.token;
         const bookingId = result?.bookingId || result?.booking_id;
-        if (!token || !bookingId) return result;
+        if (!bookingId) return result;
         const booking = await bookingRepository.getById(bookingId);
         const addons = await getTripAddons(bookingId);
         if (!addons || (!addons.flexAssist?.selected && !addons.baggage?.length)) return result;
-        const merged = {
-          ...(result.authorizationSnapshot || result.authorization_snapshot || {}),
+        // Operational add-on context can accompany the API response without
+        // becoming false historical evidence or mutating completed consent.
+        return {
+          ...result,
           tripAddons: addons,
-          trip_addons: addons,
-          add_on_evidence: addonEvidence(addons),
-          price_breakdown: priceBreakdown(booking, addons),
-          add_on_terms: {
-            flex: addons.flexAssist?.selected ? (addons.flexAssist.termsVersion || 'FLEX_V1') : null,
-            baggage: [...new Set((addons.baggage || []).map((item) => item.termsVersion || 'BAGGAGE_REQUEST_V1'))],
-          },
+          addOnEvidence: addonEvidence(addons),
+          price_breakdown: priceBreakdown(booking, addons)
         };
-        const { error: authError } = await supabase.from('passenger_authorizations').update({ authorization_snapshot: merged }).eq('token', token);
-        if (authError) logger.warn(`[TripAddons] FareTransit authorization snapshot update warning: ${authError.message}`);
-        const { error: snapshotError } = await supabase.from('authorization_snapshots').update({ snapshot_data: merged }).eq('token', token);
-        if (snapshotError) logger.warn(`[TripAddons] FareTransit immutable snapshot update warning: ${snapshotError.message}`);
-        return { ...result, authorizationSnapshot: merged, authorization_snapshot: merged };
       } catch (error) {
-        logger.warn(`[TripAddons] FareTransit accepted authorization evidence warning: ${error.message}`);
+        logger.warn(`[TripAddons] FareTransit accepted authorization context warning: ${error.message}`);
         return result;
       }
     };
