@@ -40,3 +40,21 @@ test('browser version, operating system, device inference and unknown metadata',
   assert.equal(edge.deviceType,'Desktop');
   assert.equal(parseDevice('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/122.0.0.0 Mobile Safari/537.36').deviceType,'Mobile');
 });
+
+test('booking and flight-change acceptance paths persist metadata only in the new frozen consent',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+  const booking=read('../src/modules/authorizations/passenger-authorization.service.mjs');
+  const bookingController=read('../src/modules/authorizations/passenger-authorization.controller.mjs');
+  const flight=read('../src/modules/backoffice/flight-changes.mjs');
+  const flightConsent=read('../src/modules/backoffice/change-authorization.mjs');
+  const addon=read('../src/modules/addons/trip-addon-evidence-hardening.mjs');
+  assert.match(booking,/device_evidence:\s*\{\.\.\.deviceEvidence,\s*capturedAt:\s*consumedAt\}/);
+  assert.match(booking,/p_snapshot:\s*authorizationSnapshot/);
+  assert.match(bookingController,/captureCustomerDeviceEvidence\(req\)/);
+  assert.match(bookingController,/deviceEvidence\s*\n\s*\}/);
+  assert.match(flight,/captureCustomerDeviceEvidence\(req\)/);
+  assert.match(flightConsent,/deviceEvidence:\s*\{\.\.\.meta\.deviceEvidence,\s*capturedAt:at\}/);
+  assert.doesNotMatch(addon,/\.update\(\{\s*authorization_snapshot\s*:/);
+  assert.doesNotMatch(addon,/\.update\(\{\s*snapshot_data\s*:/);
+});
