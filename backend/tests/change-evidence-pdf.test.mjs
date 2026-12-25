@@ -73,6 +73,8 @@ test('long itineraries, archived terms, and independent historic authorizations 
  assert.ok(pages.length>=5);
  for(const i of [0,15,34])assert.ok(text.includes('Passenger '+String(i).padStart(2,'0')));
  for(const v of ['DL 3015','DL 4015','ENDCLAUSE0','ENDCLAUSE69'])assert.ok(text.includes(v),v);
+  assert.match(text,/Authorization\s+timestamp/);
+  assert.match(text,/Authorization\s+reference/);
  const other={...record(),id:'00000000-0000-4000-8000-000000000002',quote:{...q(),passengers:[{name:'Other Test Traveler',role:'adult'}],mailJourneys:undefined,original:['Outbound · OUTBOUND ZZ 9001 BOS → ATL 2027-12-10 09:00 to 2027-12-10 11:50 Economy'],revised:['Outbound · ZZ 9003 · BOS 2027-12-11 10:00 → ATL 2027-12-11 12:50 · 2h 50m · ECONOMY']}};
  const {text:legacy}=await render(other,[],null);
  assert.match(legacy,/Other Test Traveler/);assert.match(legacy,/ZZ 9001/);assert.match(legacy,/ZZ 9003/);assert.match(legacy,/Submission not confirmed/);
@@ -122,5 +124,5 @@ test('new flight-change device evidence appears in PDF, historical evidence rema
   const snapshot=JSON.stringify(newer);
   const {text}=await render(newer);
   assert.equal(JSON.stringify(newer),snapshot,'No historical mutation during PDF generation');
-  for(const v of ['2606:4700:4700::1111','Firefox 129.0','Linux (version unknown)','Desktop','Authorization timestamp','Authorization reference','Electronic authorization recorded'])assert.ok(text.includes(v),v);
+  for(const v of ['2606:4700:4700::1111','Firefox 129.0','Linux (version unknown)','Desktop','Electronic authorization recorded'])assert.ok(text.includes(v),v);
 });
