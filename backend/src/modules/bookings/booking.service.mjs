@@ -6,7 +6,8 @@ import { sendBookingConfirmation, sendAdminBookingAcknowledgement } from '../../
 import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
 import bookingValidatorService from './booking-validator.service.mjs';
 import logger from '../../config/logger.mjs';
-import { validatePostalCode } from '../../shared/utils/validationHelpers.mjs';
+import { validatePostalCode,validateLegalName,normalizeLegalName } from '../../shared/utils/validationHelpers.mjs';
+import {validateContactPhone} from '../../shared/utils/phoneValidation.mjs';
 import { bookingSegments, departureOf } from '../../shared/utils/adminBookingRules.mjs';
 
 function generateConfirmationCode() {
@@ -51,9 +52,36 @@ export const bookingService = {
 
     const segments = bookingSegments(payload.flight || {});
     const departureDate = departureOf(segments[0]) || payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+    const returnObjForAge=payload.returnFlight || payload.flight?.returnFlight || payload.flight?.return || null;
+    const returnDate=departureOf(Array.isArray(returnObjForAge) ? returnObjForAge[0] : returnObjForAge)
+      || returnObjForAge?.departure?.date || returnObjForAge?.departureDate || '';
+    let validContactPhone=null;
+    if(payload.actionType!=='create_draft' && !adminCreate) {
+      const email=String(payload.email||'').trim().toLowerCase();
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        const error=new Error('Enter a valid primary contact email.');
+        error.code='INVALID_CONTACT_EMAIL'; error.statusCode=400; throw error;
+      }
+      validContactPhone=validateContactPhone(payload.phone,payload.phoneCountry||'US');
+      if(!validContactPhone.valid) {
+        const error=new Error(validContactPhone.message);
+        error.code='INVALID_CONTACT_PHONE'; error.statusCode=400; throw error;
+      }
+      for(const [field,label] of [['contactFirstName','Contact first name'],['contactLastName','Contact last name']]){
+        if(payload[field]) {
+          const check=validateLegalName(payload[field],{field:label});
+          if(!check.valid) {const err=new Error(check.message);err.code='INVALID_CONTACT_NAME';err.statusCode=400;throw err;}
+        }
+      }
+      if(payload.billingPhone) {
+        const billingCheck=validateContactPhone(payload.billingPhone,payload.billingCountry||'US');
+        if(!billingCheck.valid) {const err=new Error('Billing phone: '+billingCheck.message);err.code='INVALID_BILLING_PHONE';err.statusCode=400;throw err;}
+      }
+    }
+
 
     if (payload.actionType !== 'create_draft') {
-      travellerService.validateTravellers(passengerList, departureDate, {adminCreate});
+      travellerService.validateTravellers(passengerList, departureDate, {adminCreate,returnDate});
     }
 
     // 1.5 — Validate Billing Postal/ZIP Code
@@ -101,7 +129,11 @@ export const bookingService = {
         travellers = await bookingRepository.insertTravellers(
           passengerList.map((p,index) => ({
             booking_id: booking.id,
-            ...(adminCreate?{passenger_sequence:index+1,is_primary:p.is_primary===true,suffix:profileValue(p.suffix,20),loyalty_program:profileValue(p.loyaltyProgram??p.loyalty_program),frequent_flyer_number:profileValue(p.frequentFlyerNumber??p.frequent_flyer_number),known_traveler_number:profileValue(p.knownTravelerNumber??p.known_traveler_number),redress_number:profileValue(p.redressNumber??p.redress_number)}:{}),
+            passenger_sequence:index+1,is_primary:adminCreate?p.is_primary===true:index===0,
+            suffix:profileValue(p.suffix,20), loyalty_program:profileValue(p.loyaltyProgram??p.loyalty_program),
+            frequent_flyer_number:profileValue(p.frequentFlyerNumber??p.frequent_flyer_number),
+            known_traveler_number:profileValue(p.knownTravelerNumber??p.known_traveler_number),
+            redress_number:profileValue(p.redressNumber??p.redress_number),
             role: (p.role || 'adult').toLowerCase(),
             title: p.title || null,
             first_name: p.firstName || '',
@@ -122,7 +154,7 @@ export const bookingService = {
 
       // 5 — Save primary contact details
       const tStartContact = Date.now();
-      const rawPhone = String(payload.phone || '').trim();
+      const rawPhone = validContactPhone?.e164 || String(payload.phone || '').trim();
       const contactEmail = String(payload.email || '').trim().toLowerCase();
       if (!contactEmail || !rawPhone) {
         const contactError = new Error('A valid primary contact email and phone number are required.');
