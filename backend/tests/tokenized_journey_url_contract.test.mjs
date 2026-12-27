@@ -102,7 +102,7 @@ assert.match(journey, /restoreVoucher/);
 assert.match(journey, /<BookingVoucherPage initialJourneyPayload=\{session\.payload \|\| \{\}\} \/>/);
 assert.match(voucherCheckout, /BookingVoucherPage\(\{ initialJourneyPayload = null \}\)/);
 assert.ok(voucherCheckout.includes('<Booking initialJourneyPayload={initialJourneyPayload} onContactEmailChange={setContactEmail} />'));
-assert.doesNotMatch(voucherCheckout,/findContactEmail\\(/);
+assert.ok(!voucherCheckout.includes('findContactEmail('));
 assert.match(bookingPage, /function BookingPageV2\(\{ initialJourneyPayload = null \}\)/);
 assert.match(bookingPage, /initialJourneyPayload\?\.selectedFlight \|\| readSessionJson\('selectedFlight', null\)/);
 assert.match(bookingPage, /initialJourneyPayload\?\.returnFlight/);
