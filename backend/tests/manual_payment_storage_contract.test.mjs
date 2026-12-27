@@ -57,10 +57,14 @@ test('FareTransit three-stage checkout stores billing without collecting custome
     assert.doesNotMatch(bookingFixesCss, /\.booking-v3-detected-brand\s*\{[^}]*display:\s*none/is);
   });
 
-  await t.test('public reservation checkout does not solicit customer card credentials', () => {
-    assert.doesNotMatch(bookingPage, /cardBrand:\s*card\.cardBrand|cardLast4:\s*card\.last4|getMaskedMetadata/);
-    assert.doesNotMatch(billingStep, /PaymentCardEntry|cardNumber|securityCode/);
-    assert.match(billingStep, /Payment arranged after confirmation/);
+  await t.test('public checkout restores card inputs but transmits only masked card metadata', () => {
+    assert.match(bookingPage, /cardBrand:\s*card\.cardBrand/);
+    assert.match(bookingPage, /cardLast4:\s*card\.last4/);
+    assert.match(bookingPage, /getMaskedMetadata/);
+    assert.match(billingStep, /PaymentCardEntry/);
+    assert.match(billingStep, /Complete Secure Booking/);
+    assert.match(billingStep, /CheckoutVoucherSection/);
+    assert.doesNotMatch(billingStep, /Payment arranged after confirmation/);
     assert.match(bookingNormalization, /rejectSensitiveCardPayload/);
     assert.match(bookingNormalization, /SENSITIVE_CARD_DATA_NOT_ACCEPTED/);
     assert.match(bookingPage, /billingPostalCode:\s*billing\.postalCode/);
