@@ -1,0 +1,68 @@
+-- Staging-only until reviewed and concurrency-tested.
+-- Serialize voucher redemption checks on the parent voucher row.
+-- This closes count-before-insert races across API workers.
+CREATE OR REPLACE FUNCTION public.enforce_faretransit_voucher_limits()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  voucher_row public.vouchers%ROWTYPE;
+  active_total integer;
+  customer_total integer;
+  email_normalized text;
+BEGIN
+  IF NEW.status NOT IN ('RESERVED', 'REDEEMED') THEN
+    RETURN NEW;
+  END IF;
+  SELECT * INTO voucher_row FROM public.vouchers WHERE id = NEW.voucher_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'VOUCHER_NOT_FOUND' USING ERRCODE = 'P0001';
+  END IF;
+  IF NOT voucher_row.active
+     OR (voucher_row.valid_from IS NOT NULL AND now() < voucher_row.valid_from)
+     OR (voucher_row.valid_until IS NOT NULL AND now() > voucher_row.valid_until) THEN
+    RAISE EXCEPTION 'VOUCHER_NOT_ACTIVE' USING ERRCODE = 'P0001';
+  END IF;
+
+  email_normalized := lower(btrim(coalesce(NEW.customer_email, '')));
+  IF email_normalized = '' THEN
+    RAISE EXCEPTION 'VOUCHER_CONTACT_EMAIL_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
+  IF nullif(lower(btrim(coalesce(voucher_row.assigned_email, ''))), '') IS NOT NULL
+     AND lower(btrim(voucher_row.assigned_email)) <> email_normalized THEN
+    RAISE EXCEPTION 'VOUCHER_CUSTOMER_RESTRICTED' USING ERRCODE = 'P0001';
+  END IF;
+  NEW.customer_email := email_normalized;
+
+  SELECT count(*) INTO active_total
+  FROM public.voucher_redemptions
+  WHERE voucher_id = NEW.voucher_id
+    AND status IN ('RESERVED','REDEEMED')
+    AND id IS DISTINCT FROM NEW.id;
+  IF active_total >= voucher_row.max_redemptions THEN
+    RAISE EXCEPTION 'VOUCHER_EXHAUSTED' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT count(*) INTO customer_total
+  FROM public.voucher_redemptions
+  WHERE voucher_id = NEW.voucher_id
+    AND customer_email = email_normalized
+    AND status IN ('RESERVED','REDEEMED')
+    AND id IS DISTINCT FROM NEW.id;
+  IF customer_total >= voucher_row.max_redemptions_per_customer THEN
+    RAISE EXCEPTION 'VOUCHER_ALREADY_USED' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS faretransit_voucher_limits_guard ON public.voucher_redemptions;
+CREATE TRIGGER faretransit_voucher_limits_guard
+BEFORE INSERT OR UPDATE OF voucher_id, customer_email, status
+ON public.voucher_redemptions
+FOR EACH ROW EXECUTE FUNCTION public.enforce_faretransit_voucher_limits();
+
+-- Do not broaden grants or expose the function as a public RPC.
+REVOKE ALL ON FUNCTION public.enforce_faretransit_voucher_limits() FROM PUBLIC, anon, authenticated;
