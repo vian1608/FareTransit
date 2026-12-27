@@ -35,6 +35,8 @@ jobs:
       - run: npm ci --no-audit
       - name: Pure QA fixture regressions
         run: node --test tests/flight_reservation_qa.test.mjs
+      - name: Simulated two-adult booking, CRM persistence and idempotent replay
+        run: node --test tests/flight_reservation_isolated_e2e.test.mjs
       - name: Existing booking, passenger, payment, voucher and itinerary contracts
         run: |
           node --test tests/booking_confirmation_full_details.test.mjs tests/manual_payment_storage_contract.test.mjs
