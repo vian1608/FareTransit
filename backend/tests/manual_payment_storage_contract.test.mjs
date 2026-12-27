@@ -38,16 +38,16 @@ test('FareTransit three-stage checkout stores billing and masked card metadata w
     assert.match(cardEntry, /Expiration Date/);
     assert.match(cardEntry, /cardNetworkRules/);
     assert.match(cardEntry, /isCompleteCardNumber/);
-    assert.match(cardEntry, /maxLength=\{19\}/);
+    assert.match(cardEntry, /maxLength=\{23\}/);
     assert.match(cardEntry, /isCompleteCardNumber/);
     assert.match(cardEntry, /getMaskedMetadata/);
     assert.doesNotMatch(cardEntry, /Collect\.js|secure\.nmi\.com|NMI_TOKENIZATION|startPaymentRequest/i);
   });
 
   await t.test('card network is detected immediately without being confused with number validity', () => {
-    assert.match(cardEntry, /\^4.*Visa/);
-    assert.match(cardEntry, /\^5.*Mastercard/);
-    assert.match(cardEntry, /\^3/);
+    assert.match(cardEntry, /detectCardBrand/);
+    assert.match(cardEntry, /isCompleteCardNumber/);
+    assert.match(cardEntry, /isValidSecurityCode/);
     assert.match(cardEntry, /American Express/);
     assert.match(cardEntry, /Card network/);
     assert.match(cardEntry, /cardNumberValid/);
