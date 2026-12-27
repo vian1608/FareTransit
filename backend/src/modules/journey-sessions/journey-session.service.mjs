@@ -245,15 +245,14 @@ export function buildPublicReservationDto(completeBooking = {}) {
       last4,
       expMonth: paymentMethod.card_exp_month || paymentMethod.cardExpMonth || null,
       expYear: paymentMethod.card_exp_year || paymentMethod.cardExpYear || null,
+      // Customer-facing links do not disclose billing street addresses or full
+      // contact telephone numbers, even when the r_ token is available.
       billingAddress: [
-        paymentMethod.billing_address_line1 || paymentMethod.billingAddressLine1 || paymentMethod.billingAddress,
-        paymentMethod.billing_address_line2 || paymentMethod.billingAddressLine2,
         paymentMethod.billing_city || paymentMethod.billingCity,
         paymentMethod.billing_state || paymentMethod.billingState,
-        paymentMethod.billing_postal_code || paymentMethod.billingPostalCode,
         paymentMethod.billing_country || paymentMethod.billingCountry,
       ].filter(Boolean).join(', ') || null,
-      billingPhone: paymentMethod.billing_phone || paymentMethod.billingPhone || completeBooking.phone || null,
+      billingPhone: maskPublicPhone(paymentMethod.billing_phone || paymentMethod.billingPhone || completeBooking.phone),
     },
   };
 }
