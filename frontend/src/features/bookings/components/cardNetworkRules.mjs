@@ -12,7 +12,12 @@ export function detectCardBrand(value) {
   if(/^4/.test(digits))return 'Visa';
   const prefix=Number(digits.slice(0,4));
   if(/^5[1-5]/.test(digits) || (digits.length>=4 && prefix>=2221 && prefix<=2720))return 'Mastercard';
-  if(/^(?:6011|65|64[4-9]|622)/.test(digits))return 'Discover';
+  if(/^(?:6011|65|64[4-9])/.test(digits))return 'Discover';
+  if(/^622/.test(digits)) {
+    if (digits.length < 6) return 'Discover';
+    const range = Number(digits.slice(0,6));
+    if (range >= 622126 && range <= 622925) return 'Discover';
+  }
   return digits.length>=6 ? 'Unsupported network' : '';
 }
 
@@ -29,7 +34,8 @@ export function acceptedLengths(brand) {
 }
 
 export function maxCardDigits(brand) {
-  return Math.max(...acceptedLengths(brand), CARD_NUMBER_DIGITS);
+  const lengths = acceptedLengths(brand);
+  return lengths.length ? Math.max(...lengths) : CARD_NUMBER_DIGITS;
 }
 
 export function passesLuhn(value) {
