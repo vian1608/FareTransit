@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingService from '../bookings/booking.service.mjs';
+import {buildCanonicalItinerary} from '../../shared/utils/airline-lookup.mjs';
 
 export const JOURNEY_SESSION_TYPES = Object.freeze({
   QUOTE: 'QUOTE',
@@ -189,11 +190,25 @@ function normalizeFlightForConfirmation(f = {}) {
   };
 }
 
+function maskPublicEmail(value) {
+  const raw=String(value||'').trim();
+  const i=raw.indexOf('@');
+  if(i<=0)return null;
+  return raw.slice(0,1)+'*'.repeat(Math.max(3,Math.min(8,i-1)))+raw.slice(i);
+}
+function maskPublicPhone(value) {
+  const digits=String(value||'').replace(/\D/g,'');
+  return digits.length>=4?'••••'+digits.slice(-4):null;
+}
+
 function buildPublicReservationDto(completeBooking = {}) {
-  const rawFlights = Array.isArray(completeBooking.flights) ? completeBooking.flights : [];
-  const flights = rawFlights.map(normalizeFlightForConfirmation);
-  const outbound = flights.filter((f, index) => String(f.leg || '').toLowerCase() !== 'return' && (String(f.leg || '').toLowerCase() === 'outbound' || index === 0));
-  const returned = flights.filter((f, index) => String(f.leg || '').toLowerCase() === 'return' || (!f.leg && index > 0));
+  // The r_ customer read-token flow must render the SAME physical segments as
+  // admin, email and authorization evidence. Top-level supplier flights often
+  // contain nested fare_details.segments; never call them nonstop by default.
+  const canonical = buildCanonicalItinerary(completeBooking);
+  const outbound = canonical.outbound.map(s=>({...s,leg:'outbound'}));
+  const returned = canonical.return.map(s=>({...s,leg:'return'}));
+  const flights = [...outbound,...returned];
 
   const paymentMethod = completeBooking.paymentMethod || completeBooking.payment_method || {};
   const rawLast4 = String(paymentMethod.card_last4 || paymentMethod.cardLast4 || paymentMethod.last4 || '').replace(/\D/g, '');
@@ -207,23 +222,23 @@ function buildPublicReservationDto(completeBooking = {}) {
       status: completeBooking.status,
       paymentStatus: completeBooking.payment_status || completeBooking.paymentStatus,
       passengerName: completeBooking.passenger_name || completeBooking.customerName || null,
-      email: completeBooking.email || null,
-      phone: completeBooking.phone || null,
+      email: maskPublicEmail(completeBooking.email),
+      phone: maskPublicPhone(completeBooking.phone),
       totalAmount: Number.isFinite(total) && total > 0 ? total : null,
       currency: String(completeBooking.currency || 'USD').toUpperCase(),
       bookingDate: completeBooking.created_at || null,
     },
     flights,
-    itinerary: { outbound, return: returned },
+    itinerary: { ...canonical, outbound, return: returned },
     travellers: Array.isArray(completeBooking.travellers)
       ? completeBooking.travellers.map(normalizePassengerForConfirmation)
       : [],
     contact: Array.isArray(completeBooking.contacts) && completeBooking.contacts[0]
       ? {
-          email: completeBooking.contacts[0].email || completeBooking.email || null,
-          phone: completeBooking.contacts[0].phone_number || completeBooking.contacts[0].phone || completeBooking.phone || null,
+          email: maskPublicEmail(completeBooking.contacts[0].email||completeBooking.email),
+          phone: maskPublicPhone(completeBooking.contacts[0].phone_number||completeBooking.contacts[0].phone||completeBooking.phone),
         }
-      : { email: completeBooking.email || null, phone: completeBooking.phone || null },
+      : { email: maskPublicEmail(completeBooking.email), phone: maskPublicPhone(completeBooking.phone) },
     cardReference: {
       cardholderName: paymentMethod.cardholder_name || paymentMethod.cardholderName || completeBooking.passenger_name || null,
       cardBrand: paymentMethod.card_brand || paymentMethod.cardBrand || null,
