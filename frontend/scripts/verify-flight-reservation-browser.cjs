@@ -7,8 +7,9 @@ const http = require('node:http');
 const moduleRoot = process.env.FLIGHT_BROWSER_TOOLS;
 if (!moduleRoot) throw new Error('FLIGHT_BROWSER_TOOLS is required');
 const { chromium, firefox, webkit } = require(path.join(moduleRoot, 'playwright'));
-const root = path.resolve(__dirname, '../build');
-const screenshots = path.resolve(__dirname, '../flight-qa-screenshots');
+const root = process.env.FLIGHT_BROWSER_BUILD_DIR ? path.resolve(process.env.FLIGHT_BROWSER_BUILD_DIR) : path.resolve(__dirname, '../build');
+const baseline = process.env.FLIGHT_BROWSER_BASELINE === 'true';
+const screenshots = process.env.FLIGHT_BROWSER_SCREENSHOTS_DIR ? path.resolve(process.env.FLIGHT_BROWSER_SCREENSHOTS_DIR) : path.resolve(__dirname, '../flight-qa-screenshots');
 const mime = {'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'};
 const token = 'c_synthetic_fixture_only';
 const flight = {
@@ -54,11 +55,32 @@ async function checkBrowser(name,browserType,origin) {
       sessionStorage.setItem('fareTransitBookingDraftV3',JSON.stringify(draft));
       sessionStorage.setItem('ft-support-greeting-seen','1');
     },{token,draft});
-    let sentBookings=0, patchCount=0;
+    let sentBookings=0, patchCount=0, voucherCalls=0, bookedPayload=null;
     await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
     await context.route('**/api/**',route=>{
       const request=route.request();
-      if(request.method()==='POST'&&/\/bookings(?:\?|$)/.test(request.url()))sentBookings++;
+      if(request.method()==='POST'&&/\/bookings(?:\?|$)/.test(request.url())){
+        sentBookings++;
+        bookedPayload=JSON.parse(request.postData()||'{}');
+        assert.equal(bookedPayload.cardNumber,undefined);
+        assert.equal(bookedPayload.cvv,undefined);
+        assert.doesNotMatch(request.postData()||'',/4111111111111111|378282246310005|1234/);
+        return route.fulfill({status:200,contentType:'application/json',
+          body:JSON.stringify({success:true,data:{booking:{id:'00000000-0000-4000-a000-000000000001',confirmation_code:'FT123456',status:'PENDING',payment_status:'PENDING'},
+            reservationReadToken:'r_fixture_only_no_ticket'},reservationReadToken:'r_fixture_only_no_ticket'})});
+      }
+      if(request.method()==='POST'&&request.url().includes('/vouchers/validate')){
+        voucherCalls++;
+        const body=JSON.parse(request.postData()||'{}');
+        assert.equal(body.email,'qa-fixture@example.invalid');
+        assert.equal(body.passengerCount,2);
+        assert.equal(body.checkoutSessionToken,token);
+        assert.ok(Number(body.supplierPrice)>0);
+        assert.equal(Number(body.priceBeforeVoucher),548.10);
+        return route.fulfill({status:200,contentType:'application/json',
+          body:JSON.stringify({success:true,data:{voucherId:'synthetic-test-id',code:body.code,
+            priceBeforeVoucher:548.10,appliedDiscount:25,finalPrice:523.10,capped:false}})});
+      }
       if(request.method()==='PATCH'&&/\/journey-sessions\/checkout\//.test(request.url())){
         patchCount++;
         return route.fulfill({status:409,contentType:'application/json',
@@ -74,30 +96,72 @@ async function checkBrowser(name,browserType,origin) {
     const failures=[];
     page.on('pageerror',error=>failures.push('JavaScript error: '+error.message));
     await page.goto(origin+'/booking/'+encodeURIComponent(token),{waitUntil:'domcontentloaded'});
-    await page.getByRole('heading',{name:'Payment arranged after confirmation'}).waitFor({timeout:20000});
+    if (baseline) {
+      await page.getByRole('heading',{name:'Add New Credit or Debit Card'}).waitFor({timeout:20000});
+      for (const width of [375,820,1440]) {
+        await page.setViewportSize({width,height:900});
+        await fs.mkdir(screenshots,{recursive:true});
+        await page.screenshot({path:path.join(screenshots,'before-original-checkout-'+width+'.png'),fullPage:true,animations:'disabled'});
+      }
+      assert.equal(sentBookings,0,'baseline snapshot must not create a booking');
+      console.log(name+' production baseline captured without API writes');
+      await context.close();
+      return;
+    }
+
+    await page.getByRole('heading',{name:'Add New Credit or Debit Card'}).waitFor({timeout:20000});
+    const cardInputs=page.locator('#cardNumber,#cvv,#expDate,#nameOnCard');
+    assert.equal(await cardInputs.count(),4,'original four card-entry controls must be visible');
+    const voucherPanel=page.getByRole('region',{name:'Voucher or coupon'});
+    await voucherPanel.waitFor({state:'visible'});
+    assert.equal(await page.getByRole('button',{name:'Complete Reservation'}).isDisabled(),true);
+    assert.equal(await page.getByText('Payment arranged after confirmation').count(),0);
     for(const width of [320,360,375,390,414,430,768,820,1024,1280,1440,1920]){
       await page.setViewportSize({width,height:900});
-      const hidden=await page.locator('input[autocomplete="cc-number"],input[autocomplete="cc-csc"],input[name="cardNumber"],input[name="cvv"]').count();
-      assert.equal(hidden,0,name+' '+width+'px: card inputs must not render');
-      assert.equal(await page.getByRole('heading',{name:'Payment arranged after confirmation'}).isVisible(),true);
+      assert.equal(await cardInputs.count(),4,name+' '+width+'px card controls');
+      assert.equal(await voucherPanel.isVisible(),true,name+' '+width+'px voucher visibility');
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
       assert.ok(overflow<=1,name+' '+width+'px horizontal overflow: '+overflow);
-      assert.equal(await page.getByRole('button',{name:/Submit reservation request/}).isDisabled(),true);
       if(name==='chromium'&&[375,820,1440].includes(width)){
         await fs.mkdir(screenshots,{recursive:true});
-        await page.screenshot({path:path.join(screenshots,'synthetic-checkout-'+width+'.png'),fullPage:true,animations:'disabled'});
+        await page.screenshot({path:path.join(screenshots,'after-restored-checkout-'+width+'.png'),fullPage:true,animations:'disabled'});
       }
     }
+
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('#cardNumber').fill('378282246310005');
+    assert.equal(await page.locator('.booking-v3-detected-brand strong').textContent(),'American Express');
+    await page.locator('#cvv').fill('1234');
+    await page.locator('#expDate').fill('12/30');
+    await page.locator('#cardNumber').fill('4111111111111111');
+    assert.equal(await page.locator('.booking-v3-detected-brand strong').textContent(),'Visa');
+    await page.locator('#cvv').fill('123');
+
     if(name==='chromium'){
-      await page.setViewportSize({width:1440,height:900});
-      await page.getByRole('textbox',{name:'Billing contact name'}).fill('Alex Test Updated');
-      await page.getByRole('alert').filter({hasText:'another tab or device'}).waitFor({timeout:12000});
-      assert.ok(patchCount>0,'synthetic stale revision must produce a checked PATCH response');
+      await voucherPanel.getByRole('textbox',{name:'Voucher code'}).fill('SYNTHETIC25');
+      await voucherPanel.getByRole('button',{name:'Apply'}).click();
+      await voucherPanel.getByText('$25.00 off').waitFor({timeout:10000});
+      assert.equal(voucherCalls,1,'voucher should validate once');
+      assert.match(await page.locator('.booking-v3-order-summary__total').innerText(),/523\.10/);
+      await page.locator('.ft-optional-flex__check input[type=checkbox]').check();
+      assert.match(await page.locator('.booking-v3-order-summary__total').innerText(),/569\.69/);
+      await page.locator('.booking-v3-terms input[type=checkbox]').check();
+      assert.equal(await page.getByRole('button',{name:'Complete Reservation'}).isEnabled(),true);
+      await page.getByRole('button',{name:'Complete Reservation'}).click();
+      await page.waitForURL(/\/booking-confirmed\//,{timeout:20000});
+      assert.equal(sentBookings,1,'one synthetic booking is sent to mock API');
+      assert.equal(bookedPayload.paymentStatus,'PENDING');
+      assert.equal(bookedPayload.payment_provider,'manual');
+      assert.equal(bookedPayload.cardBrand,'Visa');
+      assert.equal(bookedPayload.cardLast4,'1111');
+      assert.equal(bookedPayload.voucher_code,'SYNTHETIC25');
+      assert.equal(bookedPayload.passengers.length,2);
+    } else {
+      assert.equal(sentBookings,0,'secondary browser smoke must not submit a booking');
     }
-    assert.equal(sentBookings,0,'browser smoke must never create a booking');
     assert.deepEqual(failures,[],'uncaught page exceptions');
     await context.close();
-    console.log(name+' synthetic checkout: PASS (no card input, 12 viewport widths, no writes)');
+    console.log(name+' synthetic checkout: PASS (original card UI, inline voucher, responsive widths, mocked APIs)');
   } finally {await browser.close();}
 }
 
@@ -105,7 +169,7 @@ async function main(){
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+server.address().port;
   try{
-    for(const [name,type] of [['chromium',chromium],['firefox',firefox],['webkit',webkit]]){
+    for(const [name,type] of (baseline ? [['chromium',chromium]] : [['chromium',chromium],['firefox',firefox],['webkit',webkit]])){
       await checkBrowser(name,type,origin);
     }
   }finally{await new Promise(resolve=>server.close(resolve));}
