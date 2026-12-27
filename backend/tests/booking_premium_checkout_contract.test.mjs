@@ -27,7 +27,7 @@ test('FareTransit checkout keeps optional protection navigation and totals consi
     assert.match(flexPricing, /FLEX_OFFER_RATE = 0\.085/);
     assert.match(paymentStep, /const flexAssist = tripProtection === true \? promoPrice\(flightFare\) : 0/);
     assert.match(paymentStep, /const total = money\(flightFare \+ flexAssist\)/);
-    assert.match(paymentStep, /Complete Secure Booking/);
+    assert.match(paymentStep, /Submit reservation request/);
     assert.match(paymentStep, /pricingSummary\.total\.toFixed\(2\)/);
     assert.match(paymentStep, /Flex Assist promotional price is included in this total/);
   });
@@ -106,27 +106,20 @@ test('FareTransit checkout keeps optional protection navigation and totals consi
     assert.match(addressAutocomplete, /Address suggestions are temporarily unavailable/);
   });
 
-  await t.test('card brand feedback is immediate and visually boxed', () => {
-    assert.match(cardEntry, /\^4/);
-    assert.match(cardEntry, /\^5/);
-    assert.match(cardEntry, /\^3/);
-    assert.match(cardEntry, /onBrandChange/);
-    assert.match(paymentStep, /CARD_BRANDS/);
-    assert.match(paymentStep, /detectedBrand === cardBrand\.name/);
-    assert.match(paymentStep, /booking-v3-card-brand__logo/);
-    assert.match(paymentStep, /booking-v3-card-brand__check/);
-    assert.match(paymentFixCss, /booking-v3-card-brand\.is-active/);
-    assert.match(paymentFixCss, /grid-template-columns: repeat\(6/);
+  await t.test('payment stage is a pending request without mounted card inputs', () => {
+    assert.match(paymentStep, /Payment arranged after confirmation/);
+    assert.match(paymentStep, /No card details collected/);
+    assert.match(paymentStep, /Billing contact name/);
+    assert.doesNotMatch(paymentStep, /PaymentCardEntry|CARD_BRANDS|cardNumber|securityCode/);
+    assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\\s*card\\.last4/);
   });
 
-  await t.test('card entry accepts exactly 16 digits and blocks a 17th digit', () => {
-    assert.match(cardEntry, /const CARD_NUMBER_DIGITS = 16/);
-    assert.match(cardEntry, /digitsOnly\(value\)\.length === CARD_NUMBER_DIGITS/);
-    assert.match(cardEntry, /setCardNumber\(digits\.slice\(0, CARD_NUMBER_DIGITS\)\)/);
-    assert.match(cardEntry, /maxLength=\{19\}/);
-    assert.match(cardEntry, /Enter the complete 16-digit card number/);
-    assert.doesNotMatch(cardEntry, /\? 15 : 19/);
-    assert.doesNotMatch(cardEntry, /sum % 10 === 0/);
+  await t.test('legacy card-format utilities remain isolated from public booking', () => {
+    assert.match(cardEntry, /maxCardDigits/);
+    assert.match(cardEntry, /isCompleteCardNumber/);
+    assert.match(cardEntry, /isValidSecurityCode/);
+    assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\\(/);
+    assert.match(paymentFixCss, /booking-v3-card-brand\\.is-active/);
   });
 
   await t.test('booking conversion adapter is Promise-safe for checkout catch handling', () => {
