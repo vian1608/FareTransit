@@ -74,9 +74,9 @@ assert.match(booking, /journeySessionAPI\.updateCheckout/);
 assert.doesNotMatch(booking, /setTripProtection\(null\)/);
 assert.doesNotMatch(booking, /removeItem\(FLEX_SELECTION_KEY\)[\s\S]{0,250}setProtectionSyncWarning/);
 
-// Payment visually collects the normal airline-style card and billing form.
-assert.match(paymentStep, /Add New Credit or Debit Card/);
-assert.match(paymentStep, /PaymentCardEntry/);
+// Pending reservation checkout now collects billing contact details only.
+assert.match(paymentStep, /Payment arranged after confirmation/);
+assert.doesNotMatch(paymentStep, /PaymentCardEntry|Add New Credit or Debit Card/);
 assert.match(paymentStep, /Address Line 1/);
 assert.match(paymentStep, /State\/Province/);
 assert.match(paymentStep, /Postal Code/);
