@@ -24,7 +24,7 @@ export default async function syncTripAddonRequestToCheckout(req, res, next) {
       },
     };
 
-    await journeySessionService.patchCheckout(token, { payload: nextPayload });
+    await journeySessionService.patchCheckout(token, { expectedUpdatedAt: checkout.updated_at, payload: nextPayload });
     return next();
   } catch (error) {
     return next(error);
