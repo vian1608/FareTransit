@@ -13,6 +13,10 @@ on:
       - 'backend/src/shared/**'
       - 'backend/src/modules/itineraries/**'
       - 'backend/tests/flight_reservation_qa.test.mjs'
+      - 'backend/src/modules/vouchers/**'
+      - 'backend/src/modules/journey-sessions/**'
+      - 'backend/migrations/125_atomic_voucher_redemption.sql'
+      - 'backend/tests/flight_reservation_readiness_guards.test.mjs'
       - '.github/workflows/flight-reservation-readiness.yml'
 
 permissions:
@@ -35,6 +39,8 @@ jobs:
       - run: npm ci --no-audit
       - name: Pure QA fixture regressions
         run: node --test tests/flight_reservation_qa.test.mjs
+      - name: Card, voucher concurrency and checkout revision safeguards
+        run: node --test tests/flight_reservation_readiness_guards.test.mjs
       - name: Simulated two-adult booking, CRM persistence and idempotent replay
         run: node --test tests/flight_reservation_isolated_e2e.test.mjs
       - name: Existing booking, passenger, payment, voucher and itinerary contracts
