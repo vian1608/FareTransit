@@ -271,41 +271,44 @@ export const voucherService = {
     return data || [];
   },
 
+  hasCommittedRedemption: async (voucherId, bookingId) => {
+    if (!voucherId || !bookingId) return false;
+    const { data, error } = await supabase.from('voucher_redemptions')
+      .select('id')
+      .eq('voucher_id', voucherId)
+      .eq('booking_id', bookingId)
+      .eq('status', 'REDEEMED')
+      .maybeSingle();
+    if (error) throw voucherError('VOUCHER_REDEMPTION_LOOKUP_FAILED', 'Unable to verify this voucher redemption.', 503);
+    return Boolean(data?.id);
+  },
+
   redeem: async ({ voucherApplication, bookingId, confirmationCode, email }) => {
     if (!voucherApplication?.voucherId || !bookingId) return null;
-    const row = {
-      voucher_id: voucherApplication.voucherId,
-      booking_id: bookingId,
-      confirmation_code: confirmationCode || null,
-      customer_email: normalizeEmail(email) || null,
-      supplier_price: voucherApplication.supplierPrice,
-      price_before_voucher: voucherApplication.priceBeforeVoucher,
-      discount_amount: voucherApplication.appliedDiscount,
-      final_amount: voucherApplication.finalPrice,
-      minimum_payable_floor: voucherApplication.minimumPayableFloor,
-      status: 'REDEEMED',
-      redeemed_at: new Date().toISOString(),
-    };
-
-    const { data, error } = await supabase.from('voucher_redemptions').insert(row).select().single();
+    const { data, error } = await supabase.rpc('redeem_faretransit_voucher', {
+      p_voucher_id: voucherApplication.voucherId,
+      p_booking_id: bookingId,
+      p_confirmation_code: confirmationCode || null,
+      p_customer_email: normalizeEmail(email) || null,
+      p_supplier_price: voucherApplication.supplierPrice,
+      p_price_before_voucher: voucherApplication.priceBeforeVoucher,
+      p_discount_amount: voucherApplication.appliedDiscount,
+      p_final_amount: voucherApplication.finalPrice,
+      p_minimum_payable_floor: voucherApplication.minimumPayableFloor,
+    });
     if (error) {
-      if (String(error.code || '') === '23505') {
-        const { data: existing, error: lookupError } = await supabase
-          .from('voucher_redemptions')
-          .select('*')
-          .eq('voucher_id', row.voucher_id)
-          .eq('booking_id', bookingId)
-          .in('status', REDEEMED_STATUSES)
-          .maybeSingle();
-        if (!lookupError && existing?.id) return existing; // stable request retry
-      }
-      const concurrencyCode = String(error.message || '').match(/VOUCHER_(?:EXHAUSTED|ALREADY_USED|NOT_ACTIVE|CUSTOMER_RESTRICTED|CONTACT_EMAIL_REQUIRED)/)?.[0];
+      const concurrencyCode = String(error.message || '').match(/VOUCHER_(?:EXHAUSTED|ALREADY_USED|NOT_ACTIVE|CUSTOMER_RESTRICTED|CONTACT_EMAIL_REQUIRED|INVALID_PRICE)/)?.[0];
       if (concurrencyCode) {
-        throw voucherError(concurrencyCode, 'This voucher is no longer available. Please review your total without the voucher.', 409);
+        throw voucherError(concurrencyCode, 'This voucher is no longer available. Please review the non-discounted total.', 409);
       }
+      // Missing RPC/migration or transient storage failure must fail closed.
       throw voucherError('VOUCHER_REDEMPTION_FAILED', 'Unable to confirm voucher availability. Please retry before submitting a discounted booking.', 503);
     }
-    return data;
+    const committed = Array.isArray(data) ? data[0] : data;
+    if (!committed?.id || committed.status !== 'REDEEMED') {
+      throw voucherError('VOUCHER_REDEMPTION_UNCONFIRMED', 'Voucher use could not be confirmed.', 503);
+    }
+    return committed;
   },
 };
 
