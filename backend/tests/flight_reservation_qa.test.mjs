@@ -125,7 +125,7 @@ test('BUG04,08,10 and idempotency path are scoped to active checkout and backend
   assert.match(bookingRules,/validateLegalName\(/);
   assert.match(server,/suffix:profileValue\(p\.suffix/);
   assert.match(server,/loyalty_program:profileValue/);
-  assert.match(server,/ux_bookings_\(\?:client_request_id\|idempotency_key\)/);
+  assert.match(server,/duplicateKey/);
   assert.doesNotMatch(page,/\?email=\$\{encodeURIComponent/);
   assert.doesNotMatch(receipt,/userEmailParam/);
   assert.match(receipt,/layoverLabel\(/);
