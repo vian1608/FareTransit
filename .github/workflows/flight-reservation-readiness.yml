@@ -8,6 +8,7 @@ on:
       - 'frontend/src/features/bookings/**'
       - 'frontend/src/features/flights/**'
       - 'frontend/src/shared/**'
+      - 'frontend/scripts/verify-flight-reservation-browser.cjs'
       - 'backend/src/modules/bookings/**'
       - 'backend/src/modules/travellers/**'
       - 'backend/src/shared/**'
@@ -80,4 +81,20 @@ jobs:
         env:
           CI: 'false'
           REACT_APP_TEST_MODE: 'true'
+          REACT_APP_API_URL: '/api'
         run: npm run build
+      - name: Install pinned browser QA tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/flight-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/flight-browser/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+      - name: Test synthetic checkout in Chromium Firefox and WebKit
+        env:
+          FLIGHT_BROWSER_TOOLS: ${{ runner.temp }}/flight-browser/node_modules
+        run: node scripts/verify-flight-reservation-browser.cjs
+      - name: Archive synthetic checkout screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-flight-checkout-screenshots
+          path: frontend/flight-qa-screenshots/
+          if-no-files-found: ignore
