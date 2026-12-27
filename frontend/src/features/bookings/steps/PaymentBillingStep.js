@@ -1,22 +1,12 @@
 import {notice} from '../../../shared/change-policy.mjs';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import AddressAutocompleteInput from '../../../shared/components/AddressAutocompleteInput';
-import PaymentCardEntry from '../components/PaymentCardEntry';
 import '../pages/BookingPageV3Premium.css';
 import '../pages/BookingPageV3VisualPolish.css';
 import '../pages/BookingPageV3PaymentFixes.css';
 
 import { promoPrice } from './optionalFlexAssist.mjs';
-
-const CARD_BRANDS = [
-  { name: 'Visa', icon: 'fab fa-cc-visa', label: 'VISA' },
-  { name: 'Mastercard', icon: 'fab fa-cc-mastercard', label: 'Mastercard' },
-  { name: 'American Express', icon: 'fab fa-cc-amex', label: 'Amex' },
-  { name: 'Discover', icon: 'fab fa-cc-discover', label: 'Discover' },
-  { name: 'JCB', icon: 'fab fa-cc-jcb', label: 'JCB' },
-  { name: 'Diners Club', icon: 'fab fa-cc-diners-club', label: 'Diners' },
-];
 
 const money = (value) => {
   const parsed = Number.parseFloat(value);
@@ -41,7 +31,6 @@ const normalizeUsState = (value, usStates = []) => {
 };
 
 export default function PaymentBillingStep({
-  paymentCardRef,
   billing,
   setBilling,
   fieldErrors,
@@ -57,8 +46,6 @@ export default function PaymentBillingStep({
   onSelectProtection,
   protectionSyncWarning,
 }) {
-  const [detectedBrand, setDetectedBrand] = useState('');
-
   const pricingSummary = useMemo(() => {
     const flightFare = money(baseFare);
     const flexAssist = tripProtection === true ? promoPrice(flightFare) : 0;
@@ -92,55 +79,47 @@ export default function PaymentBillingStep({
     <section className="booking-v3-section booking-v3-step-section booking-v3-step-section--payment booking-v3-payment-section">
       <div className="booking-v3-section-header booking-v3-section-header--simple booking-v3-payment-header">
         <div>
-          <p className="booking-v3-eyebrow">3. Payment & Billing</p>
+          <p className="booking-v3-eyebrow">3. Billing & Reservation Request</p>
           <h1>Finish your reservation</h1>
-          <p className="booking-v3-header-copy">Review your billing details and reservation request. Your card is not charged or tokenized by this form. Our specialists verify the itinerary and arrange any required payment through an authorized secure method.</p>
+          <p className="booking-v3-header-copy">This submits a pending reservation request, not a payment. Do not enter card numbers or security codes. After confirming availability and pricing, FareTransit staff can arrange payment through a separate secure provider-hosted link.</p>
         </div>
-        <span className="booking-v3-secure-chip"><i className="fas fa-shield-alt" aria-hidden="true" /> Secure checkout</span>
+        <span className="booking-v3-secure-chip"><i className="fas fa-shield-alt" aria-hidden="true" /> No card details collected</span>
       </div>
 
       <div className="booking-v3-payment-layout">
         <div className="booking-v3-payment-main">
-          <div className="booking-v3-payment-card booking-v3-premium-surface card-payment-container">
+          <div className="booking-v3-payment-card booking-v3-premium-surface">
             <div className="booking-v3-payment-title-row">
               <div className="booking-v3-payment-title">
-                <span className="booking-v3-payment-heading-icon"><i className="far fa-credit-card" aria-hidden="true" /></span>
-                <div><h2>Add New Credit or Debit Card</h2><p>Card number and CID/CVV are used for local format checks only, not a payment authorization. The reservation stores masked card details, not chargeable credentials.</p></div>
-              </div>
-              <div className="booking-v3-card-brands" aria-label="Recognized card network formats, not payment acceptance">
-                {CARD_BRANDS.map((cardBrand) => {
-                  const active = detectedBrand === cardBrand.name;
-                  return (
-                    <span
-                      key={cardBrand.name}
-                      className={`booking-v3-card-brand${active ? ' is-active' : ''}`}
-                      title={cardBrand.name}
-                      aria-label={`${cardBrand.name}${active ? ', detected card type' : ''}`}
-                    >
-                      <span className="booking-v3-card-brand__logo"><i className={cardBrand.icon} aria-hidden="true" /></span>
-                      <span className="booking-v3-card-brand__label">{cardBrand.label}</span>
-                      {active && <span className="booking-v3-card-brand__check"><i className="fas fa-check" aria-hidden="true" /></span>}
-                    </span>
-                  );
-                })}
+                <span className="booking-v3-payment-heading-icon"><i className="fas fa-shield-alt" aria-hidden="true" /></span>
+                <div>
+                  <h2>Payment arranged after confirmation</h2>
+                  <p>No payment is collected or authorized with this reservation request. Do not enter your card number, expiration date or CID/CVV anywhere in this form.</p>
+                </div>
               </div>
             </div>
-            <p className="booking-v3-required-note"><i className="fas fa-lock" aria-hidden="true" /> Card format fields are required in the current request workflow. Entering them does not authorize or charge a card.</p>
-
-            <PaymentCardEntry
-              ref={paymentCardRef}
-              nameOnCard={billing.cardholderName}
-              onNameChange={(value) => setBilling((previous) => ({ ...previous, cardholderName: value }))}
-              onFocus={clearCardErrors}
-              onBrandChange={setDetectedBrand}
-            />
+            <label className="booking-v3-floating-field booking-v3-payment-full-field">
+              <span>Billing contact name</span>
+              <input
+                id="billingContactName"
+                name="billingContactName"
+                type="text"
+                autoComplete="name"
+                value={billing.cardholderName || ''}
+                onFocus={clearCardErrors}
+                onChange={(event) => setBilling((previous) => ({ ...previous, cardholderName: event.target.value }))}
+                placeholder="Full name"
+                required
+              />
+            </label>
             {fieldErrors.cardholderName && <p className="booking-v3-field-error">{fieldErrors.cardholderName}</p>}
+            <p className="booking-v3-required-note" role="status">The quoted total is subject to specialist and supplier confirmation. Payment instructions will be provided separately using a secure payment method.</p>
           </div>
 
           <div className="booking-v3-billing-card booking-v3-premium-surface">
             <div className="booking-v3-card-heading-row">
               <span className="booking-v3-card-heading-icon"><i className="fas fa-map-marker-alt" aria-hidden="true" /></span>
-              <div><h2>Billing Address</h2><p>Enter the address associated with the card.</p></div>
+              <div><h2>Billing Address</h2><p>Provide billing contact details for your pending reservation request.</p></div>
             </div>
 
             <label className="booking-v3-floating-field booking-v3-payment-full-field">
