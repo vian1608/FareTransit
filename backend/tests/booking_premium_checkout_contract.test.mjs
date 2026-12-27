@@ -26,8 +26,8 @@ test('FareTransit checkout keeps optional protection navigation and totals consi
   await t.test('payment total always includes the promotional Flex Assist amount', () => {
     assert.match(flexPricing, /FLEX_OFFER_RATE = 0\.085/);
     assert.match(paymentStep, /const flexAssist = tripProtection === true \? promoPrice\(flightFare\) : 0/);
-    assert.match(paymentStep, /const total = money\(flightFare \+ flexAssist\)/);
-    assert.match(paymentStep, /Submit reservation request/);
+    assert.match(paymentStep, /const total = money\(flightFare \+ flexAssist - money\(appliedVoucher\?\.appliedDiscount\)\)/);
+    assert.match(paymentStep, /Complete Secure Booking/);
     assert.match(paymentStep, /pricingSummary\.total\.toFixed\(2\)/);
     assert.match(paymentStep, /Flex Assist promotional price is included in this total/);
   });
@@ -106,12 +106,15 @@ test('FareTransit checkout keeps optional protection navigation and totals consi
     assert.match(addressAutocomplete, /Address suggestions are temporarily unavailable/);
   });
 
-  await t.test('payment stage is a pending request without mounted card inputs', () => {
-    assert.match(paymentStep, /Payment arranged after confirmation/);
-    assert.match(paymentStep, /No card details collected/);
-    assert.match(paymentStep, /Billing contact name/);
-    assert.doesNotMatch(paymentStep, /PaymentCardEntry|CARD_BRANDS|cardNumber|securityCode/);
-    assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\s*card\.last4/);
+  await t.test('original card payment stage and inline voucher controls are restored', () => {
+    assert.match(paymentStep, /Add New Credit or Debit Card/);
+    assert.match(paymentStep, /PaymentCardEntry/);
+    assert.match(paymentStep, /CARD_BRANDS/);
+    assert.match(paymentStep, /CheckoutVoucherSection/);
+    assert.match(paymentStep, /Complete Secure Booking/);
+    assert.match(bookingPage, /getMaskedMetadata/);
+    assert.match(bookingPage, /cardLast4:\s*card\.last4/);
+    assert.doesNotMatch(paymentStep, /Payment arranged after confirmation/);
   });
 
   await t.test('legacy card-format utilities remain isolated from public booking', () => {
