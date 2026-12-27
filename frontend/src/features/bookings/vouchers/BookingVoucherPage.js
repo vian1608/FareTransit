@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Booking from '../pages/BookingPage';
 import { bookingAPI } from '../../../shared/api/api';
@@ -50,7 +50,9 @@ function ensureBookingApiVoucherBridge() {
       || safeBookingData.card_last4,
     );
 
-    const voucherAdjustedPrice = currentVoucher?.finalPrice;
+    const normalizedEmail = String(safeBookingData.email || '').trim().toLowerCase();
+    const permittedVoucher = currentVoucher?.validatedEmail === normalizedEmail ? currentVoucher : null;
+    const voucherAdjustedPrice = permittedVoucher?.finalPrice;
     const hasVoucherPrice = Number.isFinite(Number(voucherAdjustedPrice));
 
     return originalCreate({
@@ -58,8 +60,8 @@ function ensureBookingApiVoucherBridge() {
       ...(hasVoucherPrice ? {
         customer_price: Number(voucherAdjustedPrice).toFixed(2),
         displayedWebsitePrice: Number(voucherAdjustedPrice).toFixed(2),
-        price_before_voucher: Number(currentVoucher.priceBeforeVoucher || 0).toFixed(2),
-        voucher_discount: Number(currentVoucher.appliedDiscount || 0).toFixed(2),
+        price_before_voucher: Number(permittedVoucher.priceBeforeVoucher || 0).toFixed(2),
+        voucher_discount: Number(permittedVoucher.appliedDiscount || 0).toFixed(2),
       } : {}),
       cardLast4: resolvedLast4,
       card_last4: resolvedLast4,
@@ -68,17 +70,11 @@ function ensureBookingApiVoucherBridge() {
         cardLast4: resolvedLast4,
         card_last4: resolvedLast4,
       },
-      voucher_code: currentVoucher?.code || null,
+      voucher_code: permittedVoucher?.code || null,
     });
   };
 
   bookingApiPatched = true;
-}
-
-function findContactEmail() {
-  const input = document.getElementById('contact-email')
-    || document.querySelector('input[type="email"]');
-  return String(input?.value || '').trim().toLowerCase();
 }
 
 function ensurePortalHost(id, beforeSelector, fallbackSelector) {
@@ -192,7 +188,7 @@ function ProcessingExperience({ passengerCount = 1 }) {
   );
 }
 
-function VoucherCheckoutPanel({ basePricing, appliedVoucher, onApplied, onRemoved }) {
+function VoucherCheckoutPanel({ basePricing, appliedVoucher, onApplied, onRemoved, contactEmail }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -204,7 +200,7 @@ function VoucherCheckoutPanel({ basePricing, appliedVoucher, onApplied, onRemove
       setError('Enter your voucher code.');
       return;
     }
-    const email = findContactEmail();
+    const email = String(contactEmail || '').trim().toLowerCase();
     if (!email) {
       setError('Enter the primary contact email first so we can verify voucher eligibility and usage.');
       return;
@@ -304,18 +300,19 @@ function VoucherSidebarRow({ appliedVoucher }) {
   );
 }
 
-function VoucherEnhancement() {
+function VoucherEnhancement({contactEmail = ''}) {
   const [paymentHost, setPaymentHost] = useState(null);
   const [sidebarHost, setSidebarHost] = useState(null);
   const [processingHost, setProcessingHost] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const restoredVoucherRef = useRef(false);
   const basePricing = useMemo(() => getCheckoutBasePricing(), []);
 
   useEffect(() => {
     ensureBookingApiVoucherBridge();
     currentVoucher = null;
-    sessionStorage.removeItem('tfsAppliedVoucher');
+    // Do not trust a saved voucher until it has been revalidated for this contact and checkout.
 
     const installHosts = () => {
       const payment = ensurePortalHost(
@@ -357,21 +354,8 @@ function VoucherEnhancement() {
     // characterData caused our own price-label edits to recursively wake the observer.
     observer.observe(document.body, { childList: true, subtree: true });
 
-    const clearOnEmailChange = (event) => {
-      if (!currentVoucher) return;
-      const target = event.target;
-      if (!(target instanceof HTMLInputElement) || target.id !== 'contact-email') return;
-      const currentEmail = String(target.value || '').trim().toLowerCase();
-      if (currentEmail !== currentVoucher.validatedEmail) {
-        currentVoucher = null;
-        setAppliedVoucher(null);
-        sessionStorage.removeItem('tfsAppliedVoucher');
-      }
-    };
-
     const resyncAfterInput = scheduleSync;
 
-    document.addEventListener('input', clearOnEmailChange, true);
     document.addEventListener('change', resyncAfterInput, true);
     document.addEventListener('click', resyncAfterInput, true);
 
@@ -381,23 +365,59 @@ function VoucherEnhancement() {
         window.cancelAnimationFrame(syncFrame);
         syncFrame = null;
       }
-      document.removeEventListener('input', clearOnEmailChange, true);
       document.removeEventListener('change', resyncAfterInput, true);
       document.removeEventListener('click', resyncAfterInput, true);
       document.querySelector('.tfs-booking-processing-active')?.classList.remove('tfs-booking-processing-active');
-      currentVoucher = null;
-      sessionStorage.removeItem('tfsAppliedVoucher');
+      currentVoucher = null; // Preserve the scoped voucher code across a refresh for server revalidation.
     };
   }, [basePricing]);
+
+  useEffect(() => {
+    const email=String(contactEmail||'').trim().toLowerCase();
+    if(currentVoucher && currentVoucher.validatedEmail!==email){
+      currentVoucher=null;
+      setAppliedVoucher(null);
+      sessionStorage.removeItem('tfsAppliedVoucher');
+    }
+  }, [contactEmail]);
+
+  useEffect(() => {
+    if(restoredVoucherRef.current || !contactEmail || !basePricing) return;
+    restoredVoucherRef.current = true;
+    let saved;
+    try { saved=JSON.parse(sessionStorage.getItem('tfsAppliedVoucher')||'null'); }catch{return;}
+    const sessionId=sessionStorage.getItem('checkoutSessionToken')||null;
+    if(!saved?.code || saved.checkoutToken!==sessionId ||
+       saved.validatedEmail!==String(contactEmail).trim().toLowerCase()){
+      sessionStorage.removeItem('tfsAppliedVoucher'); return;
+    }
+    let cancelled=false;
+    voucherAPI.validate({
+      code:saved.code,supplierPrice:basePricing.supplierPrice,
+      priceBeforeVoucher:basePricing.priceBeforeVoucher,
+      email:String(contactEmail).trim().toLowerCase()
+    }).then(response=>{
+      if(cancelled)return;
+      const voucher=response?.data;
+      if(response?.success && voucher){
+        const verified={...voucher,validatedEmail:String(contactEmail).trim().toLowerCase(),checkoutToken:sessionId};
+        currentVoucher=verified;
+        setAppliedVoucher(verified);
+        sessionStorage.setItem('tfsAppliedVoucher',JSON.stringify(verified));
+      }else sessionStorage.removeItem('tfsAppliedVoucher');
+    }).catch(()=>{if(!cancelled)sessionStorage.removeItem('tfsAppliedVoucher');});
+    return()=>{cancelled=true;};
+  }, [contactEmail,basePricing]);
 
   useEffect(() => {
     syncDisplayedTotals(basePricing, appliedVoucher);
   }, [basePricing, appliedVoucher]);
 
   const applyVoucher = (voucher) => {
-    currentVoucher = voucher;
-    setAppliedVoucher(voucher);
-    sessionStorage.setItem('tfsAppliedVoucher', JSON.stringify(voucher));
+    const scoped={...voucher,checkoutToken:sessionStorage.getItem('checkoutSessionToken')||null};
+    currentVoucher = scoped;
+    setAppliedVoucher(scoped);
+    sessionStorage.setItem('tfsAppliedVoucher', JSON.stringify(scoped));
     syncDisplayedTotals(basePricing, voucher);
   };
 
@@ -500,6 +520,7 @@ function VoucherEnhancement() {
           appliedVoucher={appliedVoucher}
           onApplied={applyVoucher}
           onRemoved={removeVoucher}
+          contactEmail={contactEmail}
         />,
         paymentHost,
       )}
@@ -513,10 +534,11 @@ function VoucherEnhancement() {
 }
 
 export default function BookingVoucherPage({ initialJourneyPayload = null }) {
+  const [contactEmail,setContactEmail]=useState('');
   return (
     <>
-      <Booking initialJourneyPayload={initialJourneyPayload} />
-      <VoucherEnhancement />
+      <Booking initialJourneyPayload={initialJourneyPayload} onContactEmailChange={setContactEmail} />
+      <VoucherEnhancement contactEmail={contactEmail} />
     </>
   );
 }
