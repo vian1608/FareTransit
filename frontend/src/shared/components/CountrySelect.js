@@ -51,6 +51,7 @@ function CountrySelect({ id, value, onChange, placeholder = 'Select Country', re
   return (
     <Select
       inputId={id}
+      aria-label="Passenger nationality"
       options={countries}
       value={selectedOption}
       onChange={handleChange}
