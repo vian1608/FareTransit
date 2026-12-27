@@ -130,8 +130,10 @@ async function getSession(token, type) {
 async function patchSession(token, type, patch = {}) {
   assertTokenType(token, type);
   const nextPayload = sanitizeValue(patch?.payload ?? patch ?? {});
-  const now = new Date().toISOString();
   const expectedUpdatedAt = patch?.expectedUpdatedAt || patch?.expected_updated_at;
+  // Each successful update advances the timestamp even when two requests arrive
+  // within the same millisecond (PostgREST uses it as the compare-and-swap key).
+  const now = new Date(Math.max(Date.now(), (Date.parse(expectedUpdatedAt) || 0) + 1)).toISOString();
   if (type === JOURNEY_SESSION_TYPES.CHECKOUT && !expectedUpdatedAt) {
     const error = new Error('Checkout revision is required. Refresh the checkout link before saving.');
     error.code = 'CHECKOUT_REVISION_REQUIRED'; error.status = 409; throw error;
