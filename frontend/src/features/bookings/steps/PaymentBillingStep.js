@@ -94,7 +94,7 @@ export default function PaymentBillingStep({
         <div>
           <p className="booking-v3-eyebrow">3. Payment & Billing</p>
           <h1>Finish your reservation</h1>
-          <p className="booking-v3-header-copy">Enter the card and billing details for this reservation, then review the final total before submitting.</p>
+          <p className="booking-v3-header-copy">Review your billing details and reservation request. Your card is not charged or tokenized by this form. Our specialists verify the itinerary and arrange any required payment through an authorized secure method.</p>
         </div>
         <span className="booking-v3-secure-chip"><i className="fas fa-shield-alt" aria-hidden="true" /> Secure checkout</span>
       </div>
@@ -105,9 +105,9 @@ export default function PaymentBillingStep({
             <div className="booking-v3-payment-title-row">
               <div className="booking-v3-payment-title">
                 <span className="booking-v3-payment-heading-icon"><i className="far fa-credit-card" aria-hidden="true" /></span>
-                <div><h2>Add New Credit or Debit Card</h2><p>Use the card details associated with the billing address below.</p></div>
+                <div><h2>Add New Credit or Debit Card</h2><p>Card number and CID/CVV are used for local format checks only, not a payment authorization. The reservation stores masked card details, not chargeable credentials.</p></div>
               </div>
-              <div className="booking-v3-card-brands" aria-label="Accepted card brands">
+              <div className="booking-v3-card-brands" aria-label="Recognized card network formats, not payment acceptance">
                 {CARD_BRANDS.map((cardBrand) => {
                   const active = detectedBrand === cardBrand.name;
                   return (
@@ -125,7 +125,7 @@ export default function PaymentBillingStep({
                 })}
               </div>
             </div>
-            <p className="booking-v3-required-note"><i className="fas fa-lock" aria-hidden="true" /> All card fields are required.</p>
+            <p className="booking-v3-required-note"><i className="fas fa-lock" aria-hidden="true" /> Card format fields are required in the current request workflow. Entering them does not authorize or charge a card.</p>
 
             <PaymentCardEntry
               ref={paymentCardRef}
@@ -210,11 +210,11 @@ export default function PaymentBillingStep({
           </label>
 
           <div className="booking-v3-actions booking-v3-actions--end booking-v3-payment-actions">
-            <button type="submit" aria-label="Complete Reservation" className="booking-v3-primary booking-v3-submit-btn booking-v3-submit-btn--premium" disabled={processing || !termsAccepted}>
+            <button type="submit" aria-label="Submit reservation request" className="booking-v3-primary booking-v3-submit-btn booking-v3-submit-btn--premium" disabled={processing || !termsAccepted}>
               {processing ? (
                 <><i className="fas fa-circle-notch fa-spin" /> Processing Reservation…</>
               ) : (
-                <><i className="fas fa-lock" aria-hidden="true" /> Complete Secure Booking <span className="booking-v3-submit-price">- ${pricingSummary.total.toFixed(2)} USD</span></>
+                <><i className="fas fa-lock" aria-hidden="true" /> Submit reservation request <span className="booking-v3-submit-price">· ${pricingSummary.total.toFixed(2)} USD quoted</span></>
               )}
             </button>
           </div>
@@ -224,7 +224,7 @@ export default function PaymentBillingStep({
           <div className="booking-v3-order-summary__top">
             <span className="booking-v3-summary-kicker"><i className="fas fa-plane" aria-hidden="true" /> FareTransit reservation</span>
             <h2>Your trip total</h2>
-            <p>Review the final amount before completing your reservation.</p>
+            <p>Review the quoted amount for the request. Availability and ticketing remain subject to specialist confirmation.</p>
           </div>
 
           <div className="booking-v3-order-summary__rows">
