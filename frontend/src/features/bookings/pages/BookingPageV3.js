@@ -125,6 +125,7 @@ const airportCode = (point, fallback = '') => {
 
 export default function BookingPageV3({ initialJourneyPayload = null, onContactEmailChange = null }) {
   const navigate = useNavigate();
+  const paymentCardRef = useRef(null);
   const idempotencyKeyRef = useRef(
     sessionStorage.getItem('checkoutSessionToken')
       ? `checkout:${sessionStorage.getItem('checkoutSessionToken')}`
@@ -183,6 +184,7 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
     state: '',
     postalCode: '',
   });
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState('');
   const [cardError, setCardError] = useState('');
@@ -215,7 +217,17 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
   }, [flight, returnFlight, passengersList.length]);
 
   const flexAmount = promoPrice(pricing.total);
-  const reservationTotal = Number((Number(pricing.total || 0) + (tripProtection === true ? flexAmount : 0)).toFixed(2));
+  const voucherContext = useMemo(() => ({
+    email: String(primaryContact?.email || '').trim().toLowerCase(),
+    supplierPrice: Number(pricing.supplierPrice || 0),
+    priceBeforeVoucher: Number(pricing.total || 0),
+    websiteDiscount: Number(pricing.discountAmount || 0),
+    passengerCount: passengersList.length,
+    checkoutToken,
+    flexSelected: tripProtection === true,
+  }), [primaryContact?.email, pricing.supplierPrice, pricing.total, pricing.discountAmount, passengersList.length, checkoutToken, tripProtection]);
+  const voucherDiscount = Number(appliedVoucher?.appliedDiscount || 0);
+  const reservationTotal = Number(Math.max(0, Number(pricing.total || 0) + (tripProtection === true ? flexAmount : 0) - voucherDiscount).toFixed(2));
 
   useEffect(() => {
     sessionStorage.setItem('abandonedSessionKey', abandonedSessionKey.current);
@@ -379,7 +391,7 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
 
   const validatePayment = () => {
     const nextErrors = {};
-    if (!billing.cardholderName.trim()) nextErrors.cardholderName = 'Enter the billing contact name.';
+    if (!billing.cardholderName.trim()) nextErrors.cardholderName = 'Enter the name shown on the card.';
     if (!billing.country.trim()) nextErrors.country = 'Select the billing country.';
     if (!billing.addressLine1.trim()) nextErrors.addressLine1 = 'Enter the billing address.';
     if (!billing.city.trim()) nextErrors.city = 'Enter the billing city.';
@@ -389,6 +401,10 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setCardError(Object.values(nextErrors)[0]);
+      return false;
+    }
+    if (!paymentCardRef.current?.isValid()) {
+      setCardError(paymentCardRef.current?.getValidationMessage?.() || 'Enter valid card details.');
       return false;
     }
     if (!termsAccepted) {
@@ -455,7 +471,16 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
       // Drain draft synchronization before the final request. The server applies the explicit final Boolean even if draft sync failed.
       await protectionQueueRef.current;
       const customerName = `${normalizeLegalName(primaryContact.firstName)} ${normalizeLegalName(primaryContact.lastName)}`;
+      // Only the masked card reference is included in the API request.
+      // Full card number/CID/CVV stay inside the mounted local component.
+      const card = paymentCardRef.current.getMaskedMetadata();
+      const cardExpDate = card.expMonth && card.expYear
+        ? `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`
+        : null;
       const paymentMethod = {
+        cardBrand: card.cardBrand,
+        cardLast4: card.last4,
+        cardExpDate,
         cardholderName: billing.cardholderName,
         billingEmail: primaryContact.email,
         billingPhone: primaryContact.phone,
@@ -490,6 +515,10 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
         paymentStatus: 'PENDING',
         payment_provider: 'manual',
         paymentMethod,
+        cardBrand: card.cardBrand,
+        cardLast4: card.last4,
+        cardExpDate,
+        voucher_code: appliedVoucher?.code || null,
         cardholderName: billing.cardholderName,
         billingEmail: primaryContact.email,
         billingPhone: primaryContact.phone,
@@ -520,6 +549,8 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(FLEX_SELECTION_KEY);
+      sessionStorage.removeItem('tfsAppliedVoucher');
+      paymentCardRef.current?.clear?.();
       const confirmationRef = reservationReadToken || (/^FT[0-9]{6}$/i.test(bookingCode) ? bookingId : bookingCode);
       navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}`);
     } catch (requestError) {
@@ -658,6 +689,10 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
 
           {currentStep === 4 && (
             <PaymentBillingStep
+              paymentCardRef={paymentCardRef}
+              voucherContext={voucherContext}
+              appliedVoucher={appliedVoucher}
+              onVoucherChange={(nextVoucher) => { setAppliedVoucher(nextVoucher); setTermsAccepted(false); }}
               billing={billing}
               setBilling={setBilling}
               fieldErrors={fieldErrors}
