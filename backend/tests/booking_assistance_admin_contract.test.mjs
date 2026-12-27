@@ -119,7 +119,8 @@ assert.match(professionalCss, /font-size:\s*clamp\(1\.85rem, 2\.65vw, 2\.35rem\)
 assert.match(paymentCard, /cardNumber/);
 assert.match(paymentCard, /securityCode/);
 assert.doesNotMatch(paymentCard, /bookingAPI|fetch\(|sessionStorage|localStorage/);
-assert.doesNotMatch(booking, /cardLast4:\s*card\.last4|getMaskedMetadata/);
+assert.match(booking, /cardLast4:\s*card\.last4/);
+assert.match(booking, /getMaskedMetadata/);
 assert.doesNotMatch(booking, /cardNumber\s*:/);
 assert.doesNotMatch(booking, /\bcvv\s*:/i);
 
