@@ -125,7 +125,6 @@ const airportCode = (point, fallback = '') => {
 
 export default function BookingPageV3({ initialJourneyPayload = null, onContactEmailChange = null }) {
   const navigate = useNavigate();
-  const paymentCardRef = useRef(null);
   const idempotencyKeyRef = useRef(
     sessionStorage.getItem('checkoutSessionToken')
       ? `checkout:${sessionStorage.getItem('checkoutSessionToken')}`
@@ -380,7 +379,7 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
 
   const validatePayment = () => {
     const nextErrors = {};
-    if (!billing.cardholderName.trim()) nextErrors.cardholderName = 'Enter the name shown on the card.';
+    if (!billing.cardholderName.trim()) nextErrors.cardholderName = 'Enter the billing contact name.';
     if (!billing.country.trim()) nextErrors.country = 'Select the billing country.';
     if (!billing.addressLine1.trim()) nextErrors.addressLine1 = 'Enter the billing address.';
     if (!billing.city.trim()) nextErrors.city = 'Enter the billing city.';
@@ -390,10 +389,6 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setCardError(Object.values(nextErrors)[0]);
-      return false;
-    }
-    if (!paymentCardRef.current?.isValid()) {
-      setCardError(paymentCardRef.current?.getValidationMessage?.() || 'Enter valid card details.');
       return false;
     }
     if (!termsAccepted) {
@@ -459,16 +454,9 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
     try {
       // Drain draft synchronization before the final request. The server applies the explicit final Boolean even if draft sync failed.
       await protectionQueueRef.current;
-      const card = paymentCardRef.current.getMaskedMetadata();
-      const cardExpDate = card.expMonth && card.expYear
-        ? `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`
-        : null;
       const customerName = `${normalizeLegalName(primaryContact.firstName)} ${normalizeLegalName(primaryContact.lastName)}`;
       const paymentMethod = {
         cardholderName: billing.cardholderName,
-        cardBrand: card.cardBrand,
-        cardLast4: card.last4,
-        cardExpDate,
         billingEmail: primaryContact.email,
         billingPhone: primaryContact.phone,
         billingAddressLine1: billing.addressLine1,
@@ -503,9 +491,6 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
         payment_provider: 'manual',
         paymentMethod,
         cardholderName: billing.cardholderName,
-        cardBrand: card.cardBrand,
-        cardLast4: card.last4,
-        cardExpDate,
         billingEmail: primaryContact.email,
         billingPhone: primaryContact.phone,
         billingAddress: billing.addressLine1,
@@ -532,7 +517,6 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
 
       await trackGoogleAdsLeadConversion({ bookingReference: bookingCode, value: 1, currency: 'USD' }).catch(() => {});
       bookingAPI.deleteAbandoned(abandonedSessionKey.current).catch(() => {});
-      paymentCardRef.current?.clear?.();
       sessionStorage.removeItem('abandonedSessionKey');
       sessionStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(FLEX_SELECTION_KEY);
@@ -674,7 +658,6 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
 
           {currentStep === 4 && (
             <PaymentBillingStep
-              paymentCardRef={paymentCardRef}
               billing={billing}
               setBilling={setBilling}
               fieldErrors={fieldErrors}
