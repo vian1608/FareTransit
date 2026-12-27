@@ -55,6 +55,7 @@ async function checkBrowser(name,browserType,origin) {
       sessionStorage.setItem('ft-support-greeting-seen','1');
     },{token,draft});
     let sentBookings=0, patchCount=0;
+    await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
     await context.route('**/api/**',route=>{
       const request=route.request();
       if(request.method()==='POST'&&/\/bookings(?:\?|$)/.test(request.url()))sentBookings++;
@@ -69,7 +70,6 @@ async function checkBrowser(name,browserType,origin) {
       }
       return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data:{}})});
     });
-    await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
     const page=await context.newPage();
     const failures=[];
     page.on('pageerror',error=>failures.push('JavaScript error: '+error.message));
