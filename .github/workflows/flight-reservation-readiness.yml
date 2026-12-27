@@ -1,0 +1,73 @@
+name: Flight Reservation Production Readiness
+
+on:
+  push:
+    branches: ['fix/flight-reservation-production-readiness']
+  pull_request:
+    paths:
+      - 'frontend/src/features/bookings/**'
+      - 'frontend/src/features/flights/**'
+      - 'frontend/src/shared/**'
+      - 'backend/src/modules/bookings/**'
+      - 'backend/src/modules/travellers/**'
+      - 'backend/src/shared/**'
+      - 'backend/src/modules/itineraries/**'
+      - 'backend/tests/flight_reservation_qa.test.mjs'
+      - '.github/workflows/flight-reservation-readiness.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-booking-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+      - run: npm ci --no-audit
+      - name: Pure QA fixture regressions
+        run: node --test tests/flight_reservation_qa.test.mjs
+      - name: Existing booking, passenger, payment, voucher and itinerary contracts
+        run: |
+          node --test tests/booking_confirmation_full_details.test.mjs tests/manual_payment_storage_contract.test.mjs
+          node tests/stabilization_checkout_card_validation_contract.test.mjs
+          node tests/voucher_system_contract.test.mjs
+          node tests/trip_addons_parity_contract.test.mjs
+          node tests/booking_end_to_end_integrity_contract.test.mjs
+          node tests/checkout_passenger_confirmation_regression.test.mjs
+          node tests/tokenized_journey_url_contract.test.mjs
+      - name: Check all new backend modules parse
+        run: |
+          node --check src/modules/bookings/booking.service.mjs
+          node --check src/shared/utils/airline-lookup.mjs
+          node --check src/shared/utils/phoneValidation.mjs
+          node --check src/shared/utils/validationHelpers.mjs
+          node --check src/modules/travellers/traveller.service.mjs
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+      - run: npm ci --no-audit
+      - name: Build the production frontend without live integrations
+        env:
+          CI: 'false'
+          REACT_APP_TEST_MODE: 'true'
+        run: npm run build
