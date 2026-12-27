@@ -111,15 +111,15 @@ test('FareTransit checkout keeps optional protection navigation and totals consi
     assert.match(paymentStep, /No card details collected/);
     assert.match(paymentStep, /Billing contact name/);
     assert.doesNotMatch(paymentStep, /PaymentCardEntry|CARD_BRANDS|cardNumber|securityCode/);
-    assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\\s*card\\.last4/);
+    assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\s*card\.last4/);
   });
 
   await t.test('legacy card-format utilities remain isolated from public booking', () => {
     assert.match(cardEntry, /maxCardDigits/);
     assert.match(cardEntry, /isCompleteCardNumber/);
     assert.match(cardEntry, /isValidSecurityCode/);
-    assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\\(/);
-    assert.match(paymentFixCss, /booking-v3-card-brand\\.is-active/);
+    assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\(/);
+    assert.match(paymentFixCss, /booking-v3-card-brand\.is-active/);
   });
 
   await t.test('booking conversion adapter is Promise-safe for checkout catch handling', () => {
