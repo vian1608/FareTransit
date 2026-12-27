@@ -115,11 +115,11 @@ assert.match(professionalCss, /-apple-system/);
 assert.match(professionalCss, /font-weight:\s*700\s*!important/);
 assert.match(professionalCss, /font-size:\s*clamp\(1\.85rem, 2\.65vw, 2\.35rem\)/);
 
-// Sensitive card data stays browser-only and the booking payload remains masked metadata only.
+// The public reservation request does not mount the legacy local-only card validator.
 assert.match(paymentCard, /cardNumber/);
 assert.match(paymentCard, /securityCode/);
 assert.doesNotMatch(paymentCard, /bookingAPI|fetch\(|sessionStorage|localStorage/);
-assert.match(booking, /cardLast4:\s*card\.last4/);
+assert.doesNotMatch(booking, /cardLast4:\s*card\.last4|getMaskedMetadata/);
 assert.doesNotMatch(booking, /cardNumber\s*:/);
 assert.doesNotMatch(booking, /\bcvv\s*:/i);
 
