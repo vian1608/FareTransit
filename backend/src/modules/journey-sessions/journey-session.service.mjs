@@ -201,7 +201,7 @@ function maskPublicPhone(value) {
   return digits.length>=4?'••••'+digits.slice(-4):null;
 }
 
-function buildPublicReservationDto(completeBooking = {}) {
+export function buildPublicReservationDto(completeBooking = {}) {
   // The r_ customer read-token flow must render the SAME physical segments as
   // admin, email and authorization evidence. Top-level supplier flights often
   // contain nested fare_details.segments; never call them nonstop by default.
