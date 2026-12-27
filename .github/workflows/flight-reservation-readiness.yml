@@ -16,7 +16,7 @@ on:
       - 'backend/tests/flight_reservation_qa.test.mjs'
       - 'backend/src/modules/vouchers/**'
       - 'backend/src/modules/journey-sessions/**'
-      - 'backend/migrations/125_atomic_voucher_redemption.sql'
+      - 'backend/migrations/126_atomic_voucher_redemption.sql'
       - 'backend/tests/flight_reservation_readiness_guards.test.mjs'
       - '.github/workflows/flight-reservation-readiness.yml'
 
