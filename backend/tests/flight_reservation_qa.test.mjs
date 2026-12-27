@@ -8,6 +8,7 @@ import {
 import {validateContactPhone} from '../src/shared/utils/phoneValidation.mjs';
 import {buildCanonicalItinerary,expandNestedFlightSegments} from '../src/shared/utils/airline-lookup.mjs';
 import {buildPublicReservationDto} from '../src/modules/journey-sessions/journey-session.service.mjs';
+import {buildAuthoritativeTripAddonQuote,applyAuthoritativeTripAddonPricing} from '../src/modules/addons/trip-addon-pricing.service.mjs';
 import {detectCardBrand,passesLuhn,isCompleteCardNumber,isValidSecurityCode,formatCardNumber}
   from '../../frontend/src/features/bookings/components/cardNetworkRules.mjs';
 
@@ -168,4 +169,14 @@ test('report fare reconciliation fixture',()=>{
   assert.equal(customer,548.10);
   assert.equal(customer/adults,274.05);
   assert.equal(Math.round((customer+flex)*100)/100,595.10);
+  const quote=buildAuthoritativeTripAddonQuote({
+    searchParams:{adults:2,children:0,infants:0},
+    selectedFlight:{price:{finalPrice:274.05}},
+    returnFlight:{price:{finalPrice:0}},
+    addons:{flexAssist:{selected:true},baggage:[]}
+  });
+  assert.equal(quote.ticketBase,548.10);
+  assert.equal(quote.flexAssist.offerPrice,47);
+  assert.equal(applyAuthoritativeTripAddonPricing({},quote).customer_price,595.10);
+  assert.equal(applyAuthoritativeTripAddonPricing({voucher_discount:0}, {...quote,addOnTotal:0,flexAssist:{price:0}}).customer_price,548.10);
 });
