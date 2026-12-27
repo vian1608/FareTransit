@@ -289,8 +289,21 @@ export const voucherService = {
 
     const { data, error } = await supabase.from('voucher_redemptions').insert(row).select().single();
     if (error) {
-      if (String(error.code || '') === '23505') return null;
-      throw voucherError('VOUCHER_REDEMPTION_FAILED', error.message, 500);
+      if (String(error.code || '') === '23505') {
+        const { data: existing, error: lookupError } = await supabase
+          .from('voucher_redemptions')
+          .select('*')
+          .eq('voucher_id', row.voucher_id)
+          .eq('booking_id', bookingId)
+          .in('status', REDEEMED_STATUSES)
+          .maybeSingle();
+        if (!lookupError && existing?.id) return existing; // stable request retry
+      }
+      const concurrencyCode = String(error.message || '').match(/VOUCHER_(?:EXHAUSTED|ALREADY_USED|NOT_ACTIVE|CUSTOMER_RESTRICTED|CONTACT_EMAIL_REQUIRED)/)?.[0];
+      if (concurrencyCode) {
+        throw voucherError(concurrencyCode, 'This voucher is no longer available. Please review your total without the voucher.', 409);
+      }
+      throw voucherError('VOUCHER_REDEMPTION_FAILED', 'Unable to confirm voucher availability. Please retry before submitting a discounted booking.', 503);
     }
     return data;
   },
