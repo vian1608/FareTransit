@@ -139,14 +139,14 @@ export default function PaymentBillingStep({
               onBrandChange={setDetectedBrand}
             />
             {fieldErrors.cardholderName && <p className="booking-v3-field-error">{fieldErrors.cardholderName}</p>}
-          </div>
 
-          <CheckoutVoucherSection
-            context={voucherContext}
-            appliedVoucher={appliedVoucher}
-            onVoucherChange={onVoucherChange}
-            disabled={processing}
-          />
+            <CheckoutVoucherSection
+              context={voucherContext}
+              appliedVoucher={appliedVoucher}
+              onVoucherChange={onVoucherChange}
+              disabled={processing}
+            />
+          </div>
 
           <div className="booking-v3-billing-card booking-v3-premium-surface">
             <div className="booking-v3-card-heading-row">
