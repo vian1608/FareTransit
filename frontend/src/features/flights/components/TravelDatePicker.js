@@ -90,9 +90,11 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
 
     setPopupStyle({
       position: 'fixed',
-      top: `${top}px`,
+      top: `${Math.min(Math.max(8,top),Math.max(8,window.innerHeight-380))}px`,
       left: `${left}px`,
       width: `${width}px`,
+      maxHeight: 'calc(100dvh - 16px)',
+      overflowY: 'auto',
       zIndex: 10030,
       pointerEvents: 'auto'
     });
@@ -100,9 +102,17 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
 
   const handleOpen = () => {
     if (disabled) return;
+    // Return calendars must open at the earliest selectable month, never at
+    // the stale month from a previous search or this morning's default.
+    const minimum=getMinDateObj();
+    const minStart=new Date(minimum.getFullYear(),minimum.getMonth(),1);
+    const showing=new Date(calYear,calMonth,1);
+    const year=showing<minStart?minimum.getFullYear():calYear;
+    const month=showing<minStart?minimum.getMonth():calMonth;
+    if(showing<minStart){setCalMonth(month);setCalYear(year);}
     updatePosition();
     setPickerView('days');
-    setYearPageStart(Math.floor(calYear / 12) * 12);
+    setYearPageStart(Math.floor(year / 12) * 12);
     setIsOpen(true);
   };
 
@@ -366,7 +376,7 @@ function TravelDatePicker({ id, value, onChange, label, placeholder = 'MM/DD/YYY
       {inputError && <div id={`${id || 'traveldate'}-error`} className="traveldate-input-error" role="alert">{inputError}</div>}
 
       {isOpen && createPortal(
-        <div className={`traveldate-popover${popoverThemeClass}`} ref={popupRef} style={popupStyle}>
+        <div className={`traveldate-popover${popoverThemeClass}`} ref={popupRef} style={popupStyle} role="dialog" aria-label={label ? `Choose ${label}` : "Choose travel date"}>
           <div className="traveldate-header">
             <button type="button" onClick={goPrevious} disabled={previousDisabled} aria-label="Previous">&lt;</button>
             <div className="traveldate-title-controls">
