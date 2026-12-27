@@ -1,7 +1,7 @@
 // Airport-local schedule times; IANA zones account for seasonal offset changes.
 // Deliberately limited to known airports. Unknown zones never assume UTC.
 const groups={
- 'America/New_York':'ATL BWI BOS CLT CVG CLE CMH DTW FLL RSW IND JAX SDF MIA JFK LGA EWR MCO PHL PIT RDU RIC TPA DCA IAD BUF ALB ROC SYR BDL PVD PWM SAV CHS MYR PBI GSP ORF RSW DAY CAK',
+ 'America/New_York':'ATL BWI BOS CLT CVG CLE CMH DTW FLL RSW IND JAX SDF MIA JFK LGA EWR MCO PHL PIT RDU RIC TPA DCA IAD BUF ALB ROC SYR BDL PVD PWM SAV CHS MYR PBI GSP ORF RSW DAY CAK MLB',
  'America/Chicago':'XNA CID AUS ORD MDW DFW DAL IAH HOU MCI MEM MKE MSP BNA MSY STL OKC TUL SAT ELP GRB DSM OMA LIT BHM PNS',
  'America/Denver':'DEN SLC ABQ COS BOI',
  'America/Los_Angeles':'LAS LAX SNA OAK PDX SMF SAN SFO SJC SEA BUR ONT PSP LGB RNO FAT',
@@ -15,6 +15,9 @@ const groups={
  'America/Halifax':'YHZ',
  'America/Mexico_City':'MEX GDL NLU',
  'America/Cancun':'CUN',
+ 'America/Monterrey':'MTY',
+ 'America/Costa_Rica':'LIR SJO',
+ 'America/Santo_Domingo':'SDQ PUJ',
  'America/Puerto_Rico':'SJU',
  'America/Nassau':'NAS',
  'America/Jamaica':'MBJ KIN',
