@@ -7,6 +7,7 @@ function publicSession(row) {
     payload: row.payload || {},
     status: row.status,
     expiresAt: row.expires_at,
+    updatedAt: row.updated_at,
     bookingId: row.booking_id || null,
   };
 }
