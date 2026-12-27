@@ -10,7 +10,10 @@ import {
   validatePassportExpiry,
   validatePassportNumber,
   validatePostalCode,
+  validateLegalName,
+  normalizeLegalName,
 } from '../../../shared/utils/validationHelpers';
+import {validateContactPhone} from '../../../shared/utils/phoneValidation';
 import { trackGoogleAdsLeadConversion } from '../../../shared/analytics/googleAds';
 import PassengerDetailsStep from '../steps/PassengerDetailsStep';
 import ContactAssistanceStep from '../steps/ContactAssistanceStep';
@@ -120,7 +123,7 @@ const airportCode = (point, fallback = '') => {
   return point.airport || point.code || point.iata || fallback;
 };
 
-export default function BookingPageV3({ initialJourneyPayload = null }) {
+export default function BookingPageV3({ initialJourneyPayload = null, onContactEmailChange = null }) {
   const navigate = useNavigate();
   const paymentCardRef = useRef(null);
   const idempotencyKeyRef = useRef(
@@ -187,7 +190,12 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
   const [processing, setProcessing] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [passengerValidationErrors, setPassengerValidationErrors] = useState({});
+  const [duplicatePair, setDuplicatePair] = useState(null);
+  const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
   const [isModifySearchOpen, setIsModifySearchOpen] = useState(false);
+  useEffect(() => {
+    onContactEmailChange?.(String(primaryContact?.email || '').trim().toLowerCase());
+  }, [primaryContact?.email, onContactEmailChange]);
 
   const pricing = useMemo(() => {
     const isMock = Boolean(flight?.isMock || returnFlight?.isMock);
@@ -274,11 +282,15 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       return next;
     });
     setError('');
+    setDuplicatePair(null);
+    setDuplicateAcknowledged(false);
   };
 
   const validateTravellers = () => {
     const required = [['title', 'Title'], ['firstName', 'First Name'], ['lastName', 'Last Name'], ['gender', 'Gender'], ['dateOfBirth', 'Date of Birth']];
     const departureDate = flight?.departureDate || flight?.departure?.date || '';
+    const returnDate = returnFlight?.departureDate || returnFlight?.departure?.date || '';
+    const identities = new Map();
     for (let index = 0; index < passengersList.length; index += 1) {
       const passenger = passengersList[index];
       const missing = required.filter(([key]) => !String(passenger?.[key] || '').trim()).map(([, label]) => label);
@@ -288,11 +300,31 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
         document.querySelector(`[data-passenger-index="${index}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return false;
       }
-      const dobCheck = validateDateOfBirth(passenger.dateOfBirth, passenger.role || 'adult', departureDate);
+      for(const [field,label,requiredName] of [
+        ['firstName','First name',true], ['middleName','Middle name',false], ['lastName','Last name',true]
+      ]) {
+        const nameCheck = validateLegalName(passenger[field],{required:requiredName,field:label});
+        if(!nameCheck.valid) {
+          setPassengerValidationErrors({[index]:[`${label}: ${nameCheck.message}`]});
+          setError(`Passenger ${index+1}: ${nameCheck.message}`);
+          document.querySelector(`[data-passenger-index="${index}"] input[aria-label="${label}"]`)?.focus();
+          return false;
+        }
+      }
+      const dobCheck = validateDateOfBirth(passenger.dateOfBirth, passenger.role || 'adult', departureDate, returnDate);
       if (!dobCheck.valid) {
         setPassengerValidationErrors({ [index]: [dobCheck.message] });
         setError(`Passenger #${index + 1}: ${dobCheck.message}`);
         return false;
+      }
+      const identity=[passenger.firstName,passenger.middleName,passenger.lastName,passenger.dateOfBirth]
+        .map(x=>String(x||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()).join('|');
+      if(identities.has(identity) && !duplicateAcknowledged && !duplicatePair) {
+        // Flag only full legal-name + DOB identity matches, not shared family surnames.
+        const first=identities.get(identity);
+        setDuplicatePair({first,second:index+1});
+      } else if (!identities.has(identity)) {
+        identities.set(identity,index+1);
       }
       if (passenger.passportNumber) {
         const passportCheck = validatePassportNumber(passenger.passportNumber);
@@ -312,12 +344,31 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       }
     }
     setPassengerValidationErrors({});
+    if (duplicatePair && !duplicateAcknowledged) {
+      setError(`Passenger ${duplicatePair.second} appears to match Passenger ${duplicatePair.first}. Please review both traveler records or confirm that the match is intentional.`);
+      return false;
+    }
+    if (!duplicateAcknowledged && identities.size < passengersList.length) {
+      setError('Duplicate passenger details found. Review and explicitly confirm the matching identities.');
+      return false;
+    }
     return true;
   };
 
   const validateContact = () => {
     if (!primaryContact.firstName.trim() || !primaryContact.lastName.trim() || !primaryContact.email.trim() || !primaryContact.phone.trim()) {
       setError('Please complete first name, last name, email and phone number for the primary contact.');
+      return false;
+    }
+    if(!validateLegalName(primaryContact.firstName,{field:'Contact first name'}).valid ||
+       !validateLegalName(primaryContact.lastName,{field:'Contact last name'}).valid) {
+      setError('Enter valid first and last names for the primary contact.');
+      return false;
+    }
+    const contactPhone=validateContactPhone(primaryContact.phone);
+    if(!contactPhone.valid) {
+      setError(contactPhone.message);
+      document.getElementById('contact-phone')?.focus();
       return false;
     }
     if (!/^\S+@\S+\.\S+$/.test(primaryContact.email.trim())) {
@@ -412,7 +463,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       const cardExpDate = card.expMonth && card.expYear
         ? `${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)}`
         : null;
-      const customerName = `${primaryContact.firstName} ${primaryContact.lastName}`.trim();
+      const customerName = `${normalizeLegalName(primaryContact.firstName)} ${normalizeLegalName(primaryContact.lastName)}`;
       const paymentMethod = {
         cardholderName: billing.cardholderName,
         cardBrand: card.cardBrand,
@@ -432,8 +483,11 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
         idempotency_key: idempotencyKeyRef.current,
         ...(checkoutToken ? { checkoutSessionToken: checkoutToken } : {}),
         customerName,
-        email: primaryContact.email,
-        phone: primaryContact.phone,
+        contactFirstName:normalizeLegalName(primaryContact.firstName),
+        contactLastName:normalizeLegalName(primaryContact.lastName),
+        email: primaryContact.email.trim().toLowerCase(),
+        phone: validateContactPhone(primaryContact.phone).e164,
+        phoneCountry: 'US',
         passengers: passengersList,
         assistance: specialRequests,
         specialRequests,
@@ -483,7 +537,7 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
       sessionStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(FLEX_SELECTION_KEY);
       const confirmationRef = reservationReadToken || (/^FT[0-9]{6}$/i.test(bookingCode) ? bookingId : bookingCode);
-      navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}?email=${encodeURIComponent(primaryContact.email)}`);
+      navigate(`/booking-confirmed/${encodeURIComponent(confirmationRef)}`);
     } catch (requestError) {
       console.error('Reservation submission error:', requestError);
       setCardError(requestError?.response?.data?.error?.message || requestError?.message || 'We could not complete your reservation. Please try again.');
@@ -569,6 +623,14 @@ export default function BookingPageV3({ initialJourneyPayload = null }) {
               pricing={pricing}
               passengers={passengersList}
               passengerErrors={passengerValidationErrors}
+              duplicatePair={duplicatePair}
+              onConfirmDuplicate={() => {
+                setDuplicateAcknowledged(true);
+                setDuplicatePair(null);
+                setError('');
+                setCurrentStep(2);
+                window.scrollTo({top:0,behavior:'smooth'});
+              }}
               suffixOptions={SUFFIX_OPTIONS}
               loyaltyPrograms={LOYALTY_PROGRAMS}
               onPassengerChange={updatePassenger}
