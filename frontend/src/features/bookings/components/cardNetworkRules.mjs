@@ -8,7 +8,12 @@ export function detectCardBrand(value) {
   if(!digits)return '';
   if(/^3[47]/.test(digits))return 'American Express';
   if(/^3(0[0-5]|[68])/.test(digits))return 'Diners Club';
-  if(/^(?:35|2131|1800)/.test(digits))return 'JCB';
+  if (/^(?:2131|1800)/.test(digits)) return 'JCB';
+  if (/^35/.test(digits)) {
+    if (digits.length < 4) return 'JCB';
+    const prefix = Number(digits.slice(0, 4));
+    if (prefix >= 3528 && prefix <= 3589) return 'JCB';
+  }
   if(/^4/.test(digits))return 'Visa';
   const prefix=Number(digits.slice(0,4));
   if(/^5[1-5]/.test(digits) || (digits.length>=4 && prefix>=2221 && prefix<=2720))return 'Mastercard';
