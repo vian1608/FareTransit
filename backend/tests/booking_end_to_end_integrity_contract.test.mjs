@@ -85,16 +85,14 @@ assert.match(passengerProfile, /persistProfiles/);
 assert.match(passengerProfile, /known_traveler_number/);
 assert.match(passengerProfile, /redress_number/);
 
-// The public form may visually accept the complete card number and CID/CVV, but
-// those values live only in PaymentCardEntry. The booking payload contains only
-// masked metadata plus billing data, and the backend still rejects sensitive keys.
-assert.match(paymentStep, /PaymentCardEntry/);
-assert.match(bookingPage, /getMaskedMetadata/);
-assert.match(bookingPage, /cardLast4:\s*card\.last4/);
-assert.match(bookingPage, /cardBrand:\s*card\.cardBrand/);
-assert.match(bookingPage, /billingPostalCode:\s*billing\.postalCode/);
-assert.doesNotMatch(bookingPage, /cardNumber\s*:/);
-assert.doesNotMatch(bookingPage, /\bcvv\s*:/i);
+// The public flight checkout is a pending reservation request, not a
+// card collection endpoint. Legacy card utilities are isolated and unmounted.
+assert.doesNotMatch(paymentStep, /PaymentCardEntry|cardNumber|securityCode/);
+assert.match(paymentStep, /Payment arranged after confirmation/);
+assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\\s*card\\.last4|cardBrand:\\s*card\\.cardBrand/);
+assert.match(bookingPage, /billingPostalCode:\\s*billing\\.postalCode/);
+assert.doesNotMatch(bookingPage, /cardNumber\\s*:/);
+assert.doesNotMatch(bookingPage, /\\bcvv\\s*:/i);
 assert.match(paymentCard, /const \[cardNumber, setCardNumber\] = useState\(''\)/);
 assert.match(paymentCard, /const \[securityCode, setSecurityCode\] = useState\(''\)/);
 assert.match(paymentCard, /autoComplete="cc-number"/);
@@ -107,6 +105,8 @@ assert.match(manualRoutes, /payment_provider:\s*'manual'/);
 assert.match(manualRoutes, /card_last4/);
 assert.match(manualRoutes, /billing_postal_code/);
 assert.match(createNormalization, /normalized\.payment_provider = 'manual'/);
+assert.match(createNormalization, /rejectSensitiveCardPayload/);
+assert.match(createNormalization, /SENSITIVE_CARD_DATA_NOT_ACCEPTED/);
 assert.doesNotMatch(routeIndex, /nmi-vault|paypalController|whopRouter|paymentRouter/);
 
 // Checkout token is a stable idempotency identity, Flex is stored into that
