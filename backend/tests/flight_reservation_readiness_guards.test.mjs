@@ -31,7 +31,7 @@ test('customer flight request rejects PAN, CVV, and untrusted payment tokens at 
 });
 
 test('atomic vouchers block capacity races and only backend service role may redeem', () => {
-  const migration = read('backend/migrations/125_atomic_voucher_redemption.sql');
+  const migration = read('backend/migrations/126_atomic_voucher_redemption.sql');
   const bookingService = read('backend/src/modules/bookings/booking.service.mjs');
   const voucherService = read('backend/src/modules/vouchers/voucher.service.mjs');
   const middleware = read('backend/src/modules/vouchers/voucher-booking.middleware.mjs');
