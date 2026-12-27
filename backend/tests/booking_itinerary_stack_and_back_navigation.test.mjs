@@ -75,12 +75,13 @@ assert.doesNotMatch(booking, /setTripProtection\(null\)/);
 assert.doesNotMatch(booking, /removeItem\(FLEX_SELECTION_KEY\)[\s\S]{0,250}setProtectionSyncWarning/);
 
 // Pending reservation checkout now collects billing contact details only.
-assert.match(paymentStep, /Payment arranged after confirmation/);
-assert.doesNotMatch(paymentStep, /PaymentCardEntry|Add New Credit or Debit Card/);
+assert.match(paymentStep, /Add New Credit or Debit Card/);
+assert.match(paymentStep, /PaymentCardEntry/);
+assert.match(paymentStep, /CheckoutVoucherSection/);
 assert.match(paymentStep, /Address Line 1/);
 assert.match(paymentStep, /State\/Province/);
 assert.match(paymentStep, /Postal Code/);
-assert.match(paymentStep, /Submit reservation request/);
+assert.match(paymentStep, /Complete Secure Booking/);
 assert.match(cardEntry, /Card Number/);
 assert.match(cardEntry, /Name on Card/);
 assert.match(cardEntry, /CID\/CVV/);
