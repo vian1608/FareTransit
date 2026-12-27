@@ -89,10 +89,10 @@ assert.match(passengerProfile, /redress_number/);
 // card collection endpoint. Legacy card utilities are isolated and unmounted.
 assert.doesNotMatch(paymentStep, /PaymentCardEntry|cardNumber|securityCode/);
 assert.match(paymentStep, /Payment arranged after confirmation/);
-assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\\s*card\\.last4|cardBrand:\\s*card\\.cardBrand/);
-assert.match(bookingPage, /billingPostalCode:\\s*billing\\.postalCode/);
-assert.doesNotMatch(bookingPage, /cardNumber\\s*:/);
-assert.doesNotMatch(bookingPage, /\\bcvv\\s*:/i);
+assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\s*card\.last4|cardBrand:\s*card\.cardBrand/);
+assert.match(bookingPage, /billingPostalCode:\s*billing\.postalCode/);
+assert.doesNotMatch(bookingPage, /cardNumber\s*:/);
+assert.doesNotMatch(bookingPage, /\bcvv\s*:/i);
 assert.match(paymentCard, /const \[cardNumber, setCardNumber\] = useState\(''\)/);
 assert.match(paymentCard, /const \[securityCode, setSecurityCode\] = useState\(''\)/);
 assert.match(paymentCard, /autoComplete="cc-number"/);
