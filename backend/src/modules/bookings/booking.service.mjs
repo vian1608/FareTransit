@@ -115,7 +115,23 @@ export const bookingService = {
     try {
       const tStartInsert = Date.now();
       const insertRow = bookingMapper.toDatabaseInsert(confirmationCode, payloadWithPassengerName);
-      booking = await bookingRepository.createBookingRecord(insertRow);
+      try {
+        booking = await bookingRepository.createBookingRecord(insertRow);
+      } catch(insertError) {
+        // Postgres enforces unique client_request_id/idempotency_key. When two
+        // requests race across workers, return the first committed booking.
+        // A network response lost after commit is also safe to replay.
+        const duplicateKey = /(?:23505|duplicate key|unique constraint|ux_bookings_(?:client_request_id|idempotency_key))/i
+          .test(String(insertError?.message||'')+' '+String(insertError?.code||''));
+        if(!duplicateKey || !clientRequestId)throw insertError;
+        const prior=await bookingRepository.getBookingByClientRequestId(clientRequestId);
+        if(!prior?.id)throw insertError;
+        return {
+          booking:prior,id:prior.id,
+          confirmation_code:prior.confirmation_code||prior.confirmationCode,
+          idempotentReused:true
+        };
+      }
 
       if (!booking || !booking.id) {
         throw new Error('Failed to insert booking record.');
