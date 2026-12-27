@@ -42,6 +42,7 @@ export async function completeJourneySessionAfterBooking(req, res, next) {
       const finalPayload = applyFinalFlexSelection(checkout?.payload || {}, req.body || {});
       tripAddons = buildAuthoritativeTripAddonQuote(finalPayload);
       await journeySessionService.patchCheckout(checkoutToken, {
+        expectedUpdatedAt: checkout.updated_at,
         payload: {
           ...(checkout?.payload || {}),
           addons: tripAddons,
