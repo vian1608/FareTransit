@@ -80,13 +80,13 @@ assert.doesNotMatch(paymentStep, /PaymentCardEntry|Add New Credit or Debit Card/
 assert.match(paymentStep, /Address Line 1/);
 assert.match(paymentStep, /State\/Province/);
 assert.match(paymentStep, /Postal Code/);
-assert.match(paymentStep, /Complete Reservation/);
+assert.match(paymentStep, /Submit reservation request/);
 assert.match(cardEntry, /Card Number/);
 assert.match(cardEntry, /Name on Card/);
 assert.match(cardEntry, /CID\/CVV/);
 assert.match(cardEntry, /Expiration Date/);
 assert.match(cardEntry, /getMaskedMetadata/);
-assert.match(cardEntry, /CARD_NUMBER_DIGITS = 16/);
+assert.match(cardEntry, /maxCardDigits/);
 assert.match(cardEntry, /isCompleteCardNumber/);
 assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\(/);
 assert.match(paymentStep, /Our travel specialist may call you to confirm your itinerary based on availability/);
