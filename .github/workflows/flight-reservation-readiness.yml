@@ -52,6 +52,8 @@ jobs:
           node tests/booking_end_to_end_integrity_contract.test.mjs
           node tests/checkout_passenger_confirmation_regression.test.mjs
           node tests/tokenized_journey_url_contract.test.mjs
+      - name: Full existing backend production-readiness regression suite
+        run: npm run verify:production-ready
       - name: Check all new backend modules parse
         run: |
           node --check src/modules/bookings/booking.service.mjs
