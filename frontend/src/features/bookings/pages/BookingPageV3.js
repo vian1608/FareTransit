@@ -417,7 +417,7 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
         const latest = await journeySessionAPI.getCheckout(checkoutToken);
         if (revision !== protectionRevisionRef.current) return;
         const latestPayload = latest?.data?.payload || initialJourneyPayload || {};
-        await journeySessionAPI.updateCheckout(checkoutToken, { payload: {
+        await journeySessionAPI.updateCheckout(checkoutToken, { expectedUpdatedAt: latest?.data?.updatedAt, payload: {
           ...latestPayload,
           addons: {
             ...(latestPayload.addons || {}),
