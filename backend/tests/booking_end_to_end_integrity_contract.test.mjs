@@ -85,11 +85,14 @@ assert.match(passengerProfile, /persistProfiles/);
 assert.match(passengerProfile, /known_traveler_number/);
 assert.match(passengerProfile, /redress_number/);
 
-// The public flight checkout is a pending reservation request, not a
-// card collection endpoint. Legacy card utilities are isolated and unmounted.
-assert.doesNotMatch(paymentStep, /PaymentCardEntry|cardNumber|securityCode/);
-assert.match(paymentStep, /Payment arranged after confirmation/);
-assert.doesNotMatch(bookingPage, /getMaskedMetadata|cardLast4:\s*card\.last4|cardBrand:\s*card\.cardBrand/);
+// The original card UI is mounted. Only masked references reach the API/CRM;
+// local format validation is NOT a card authorization, charge or ticket issuance.
+assert.match(paymentStep, /PaymentCardEntry/);
+assert.match(paymentStep, /Complete Secure Booking/);
+assert.match(paymentStep, /CheckoutVoucherSection/);
+assert.match(bookingPage, /getMaskedMetadata/);
+assert.match(bookingPage, /cardLast4:\s*card\.last4/);
+assert.match(bookingPage, /cardBrand:\s*card\.cardBrand/);
 assert.match(bookingPage, /billingPostalCode:\s*billing\.postalCode/);
 assert.doesNotMatch(bookingPage, /cardNumber\s*:/);
 assert.doesNotMatch(bookingPage, /\bcvv\s*:/i);
