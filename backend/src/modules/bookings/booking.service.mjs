@@ -25,6 +25,17 @@ const profileValue=(value,max=100)=>String(value??'').trim().slice(0,max)||null;
 const idempotencyStore = new Map();
 const idempotencyCache = new Map();
 
+async function assertVoucherCommittedForReplay(voucherId, bookingId) {
+  if (!voucherId) return;
+  const committed = await voucherService.hasCommittedRedemption(voucherId, bookingId);
+  if (!committed) {
+    const error = new Error('This reservation is still being finalized. Retry with the same request key.');
+    error.code = 'VOUCHER_REDEMPTION_PENDING';
+    error.status = 409;
+    throw error;
+  }
+}
+
 export const bookingService = {
   create: async (payload, {adminCreate=false}={}) => {
     const startTime = Date.now();
@@ -36,6 +47,7 @@ export const bookingService = {
     if (clientRequestId) {
       const existingBooking = await bookingRepository.getBookingByClientRequestId(clientRequestId);
       if (existingBooking) {
+        await assertVoucherCommittedForReplay(payload.voucher_id, existingBooking.id);
         logger.info(`[CreateBookingTiming] [Idempotency] Returning existing booking ${existingBooking.id} for clientRequestId ${clientRequestId}`);
         return {
           booking: existingBooking,
@@ -127,6 +139,7 @@ export const bookingService = {
         if(!duplicateKey || !clientRequestId)throw insertError;
         const prior=await bookingRepository.getBookingByClientRequestId(clientRequestId);
         if(!prior?.id)throw insertError;
+        await assertVoucherCommittedForReplay(payload.voucher_id, prior.id);
         return {
           booking:prior,id:prior.id,
           confirmation_code:prior.confirmation_code||prior.confirmationCode,
