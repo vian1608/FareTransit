@@ -10,6 +10,7 @@ const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'
 const read=filename=>fs.readFileSync(path.join(repoRoot,filename),'utf8');
 const paymentEntry=read('frontend/src/features/bookings/components/PaymentCardEntry.js');
 const bookingPage=read('frontend/src/features/bookings/pages/BookingPageV3.js');
+const billingStep=read('frontend/src/features/bookings/steps/PaymentBillingStep.js');
 
 for(const [network,pan,cvv] of [
  ['Visa','4111111111111111','123'],['Mastercard','5555555555554444','123'],
@@ -30,5 +31,7 @@ assert.match(paymentEntry,/isValidSecurityCode/);
 assert.doesNotMatch(paymentEntry,/sessionStorage|localStorage|bookingAPI\.create/);
 assert.doesNotMatch(bookingPage,/cardNumber\s*:/);
 assert.doesNotMatch(bookingPage,/securityCode\s*:/);
-assert.match(bookingPage,/cardLast4:\s*card\.last4/);
+assert.doesNotMatch(bookingPage,/cardLast4:\s*card\.last4|getMaskedMetadata/);
+assert.doesNotMatch(billingStep,/PaymentCardEntry|cardNumber|securityCode/);
+assert.match(billingStep,/Payment arranged after confirmation/);
 console.log('Format-aware card validation and masked-only checkout contract passed.');
