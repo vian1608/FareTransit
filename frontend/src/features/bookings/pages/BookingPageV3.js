@@ -143,7 +143,7 @@ export default function BookingPageV3({ initialJourneyPayload = null, onContactE
   const checkoutToken = sessionStorage.getItem('checkoutSessionToken') || null;
   const savedDraft = readSessionJson(DRAFT_KEY, null);
   const canRestoreDraft = Boolean(savedDraft?.flightFingerprint && savedDraft.flightFingerprint === flightFingerprint(selectedFlight)
-    && (savedDraft.checkoutToken === undefined || savedDraft.checkoutToken === checkoutToken));
+    && (checkoutToken ? savedDraft.checkoutToken === checkoutToken : !savedDraft.checkoutToken));
   const protectionQueueRef = useRef(Promise.resolve());
   const protectionRevisionRef = useRef(0);
 
