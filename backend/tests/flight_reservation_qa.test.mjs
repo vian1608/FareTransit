@@ -142,14 +142,16 @@ test('new opaque reservation-read tokens show every nested leg and only masked c
 
 test('BUG04,08,10 and idempotency path are scoped to active checkout and backend',()=>{
   const voucher=source('../../frontend/src/features/bookings/vouchers/BookingVoucherPage.js');
+  const inlineVoucher=source('../../frontend/src/features/bookings/vouchers/CheckoutVoucherSection.js');
   const page=source('../../frontend/src/features/bookings/pages/BookingPageV3.js');
   const receipt=source('../../frontend/src/features/bookings/pages/PaymentSuccessPage.js');
   const server=source('../src/modules/bookings/booking.service.mjs');
   const bookingRules=source('../src/modules/travellers/traveller.service.mjs');
   const payment=source('../../frontend/src/features/bookings/components/PaymentCardEntry.js');
   assert.doesNotMatch(voucher,/findContactEmail\(/);
-  assert.match(voucher,/contactEmail=\{contactEmail\}/);
-  assert.match(voucher,/voucherAPI\.validate\(/);
+  assert.match(page,/voucherContext=\{voucherContext\}/);
+  assert.match(inlineVoucher,/voucherAPI\.validate\(/);
+  assert.match(inlineVoucher,/email: Number|const email = String\(context\?\.email/);
   assert.match(page,/onContactEmailChange/);
   assert.match(page,/duplicatePair/);
   assert.match(page,/normalizeLegalName/);
