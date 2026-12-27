@@ -176,8 +176,8 @@ function restoreVoucher(voucher) {
     const section = input.closest('.tfs-voucher-checkout');
     if (!section || section.querySelector('.tfs-voucher-applied')) return;
     setNativeValue(input, voucher.code);
-    const button = Array.from(section.querySelectorAll('button')).find((node) => /apply/i.test(node.textContent || ''));
-    button?.click();
+    // Restoring the code is harmless. Eligibility must be revalidated against
+    // the current checkout contact by the voucher component, not auto-applied.
   }, 1150);
 }
 
@@ -202,6 +202,7 @@ function CheckoutDraftPersistence({ token, initialPayload }) {
   const payloadRef = useRef(initialPayload || {});
   const timerRef = useRef(null);
   const lastSerializedRef = useRef('');
+  const saveQueueRef = useRef(Promise.resolve());
 
   useEffect(() => {
     payloadRef.current = initialPayload || {};
@@ -219,7 +220,12 @@ function CheckoutDraftPersistence({ token, initialPayload }) {
       if (serialized === lastSerializedRef.current) return;
       lastSerializedRef.current = serialized;
       payloadRef.current = nextPayload;
-      journeySessionAPI.updateCheckout(token, { payload: nextPayload }).catch(() => {/* non-blocking draft save */});
+      // Serialize writes within this tab: an older slow response must never
+      // overwrite a newer local draft on the backend.
+      saveQueueRef.current = saveQueueRef.current
+        .catch(()=>{})
+        .then(()=>journeySessionAPI.updateCheckout(token,{payload:nextPayload}))
+        .catch(()=>{/* non-blocking recovery; next save retries */});
     };
 
     const schedule = () => {
