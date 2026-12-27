@@ -7,6 +7,7 @@ import {
 } from '../src/shared/utils/validationHelpers.mjs';
 import {validateContactPhone} from '../src/shared/utils/phoneValidation.mjs';
 import {buildCanonicalItinerary,expandNestedFlightSegments} from '../src/shared/utils/airline-lookup.mjs';
+import {buildPublicReservationDto} from '../src/modules/journey-sessions/journey-session.service.mjs';
 import {detectCardBrand,passesLuhn,isCompleteCardNumber,isValidSecurityCode,formatCardNumber}
   from '../../frontend/src/features/bookings/components/cardNetworkRules.mjs';
 
@@ -107,6 +108,35 @@ test('BUG06 four nested physical legs render in canonical order without invented
   const doubled=buildCanonicalItinerary({itinerary_segments:expanded,flights});
   assert.equal(doubled.outbound.length,2);
   assert.equal(doubled.return.length,2);
+});
+
+test('new opaque reservation-read tokens show every nested leg and only masked contacts',()=>{
+  const record={
+    id:'a8000000-b000-4c00-8000-000000000001',
+    confirmation_code:'TFS-ISOLATED-1',status:'PENDING',payment_status:'PENDING',
+    passenger_name:'Alex Test',email:'qa-fixture@example.invalid',phone:'+12025550123',
+    customer_price:'548.10',currency:'USD',
+    travellers:[{first_name:'Alex',last_name:'Test',role:'adult'},{first_name:'Morgan',last_name:'Testing',role:'adult'}],
+    flights:[
+      {leg:'outbound',carrier_code:'AA',airline_name:'American Airlines',flight_number:'AA 4600',departure_airport:'JFK',arrival_airport:'MIA',
+        fare_details:{segments:[
+          {flightNumber:'AA 4600',departure:{airport:'JFK',date:'2027-01-14',time:'09:55'},arrival:{airport:'CLE',date:'2027-01-14',time:'11:55'}},
+          {flightNumber:'AA 659',departure:{airport:'CLE',date:'2027-01-14',time:'18:45'},arrival:{airport:'MIA',date:'2027-01-14',time:'21:59'}}
+        ]}},
+      {leg:'return',carrier_code:'AA',airline_name:'American Airlines',flight_number:'AA 1248',departure_airport:'MIA',arrival_airport:'JFK',
+        fare_details:{segments:[
+          {flightNumber:'AA 1248',departure:{airport:'MIA',date:'2027-01-18',time:'20:55'},arrival:{airport:'CLE',date:'2027-01-18',time:'23:57'}},
+          {flightNumber:'AA 4576',departure:{airport:'CLE',date:'2027-01-19',time:'07:33'},arrival:{airport:'JFK',date:'2027-01-19',time:'09:30'}}
+        ]}}
+    ]
+  };
+  const publicReceipt=buildPublicReservationDto(record);
+  assert.deepEqual(publicReceipt.itinerary.outbound.map(s=>s.flightNumber),['4600','659']);
+  assert.deepEqual(publicReceipt.itinerary.return.map(s=>s.flightNumber),['1248','4576']);
+  assert.equal(publicReceipt.booking.email,'q********@example.invalid');
+  assert.equal(publicReceipt.booking.phone,'••••0123');
+  assert.ok(!JSON.stringify(publicReceipt).includes('+12025550123'));
+  assert.ok(!JSON.stringify(publicReceipt).includes('qa-fixture@example.invalid'));
 });
 
 test('BUG04,08,10 and idempotency path are scoped to active checkout and backend',()=>{
