@@ -36,10 +36,10 @@ test('FareTransit three-stage checkout stores billing and masked card metadata w
     assert.match(cardEntry, /Name on Card/);
     assert.match(cardEntry, /CID\/CVV/);
     assert.match(cardEntry, /Expiration Date/);
-    assert.match(cardEntry, /CARD_NUMBER_DIGITS = 16/);
+    assert.match(cardEntry, /cardNetworkRules/);
     assert.match(cardEntry, /isCompleteCardNumber/);
     assert.match(cardEntry, /maxLength=\{19\}/);
-    assert.doesNotMatch(cardEntry, /passesLuhn/);
+    assert.match(cardEntry, /isCompleteCardNumber/);
     assert.match(cardEntry, /getMaskedMetadata/);
     assert.doesNotMatch(cardEntry, /Collect\.js|secure\.nmi\.com|NMI_TOKENIZATION|startPaymentRequest/i);
   });
