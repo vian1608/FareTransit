@@ -18,6 +18,7 @@ on:
       - 'backend/src/modules/journey-sessions/**'
       - 'backend/migrations/126_atomic_voucher_redemption.sql'
       - 'backend/tests/flight_reservation_readiness_guards.test.mjs'
+      - 'backend/tests/flight_restored_checkout_networks.test.mjs'
       - '.github/workflows/flight-reservation-readiness.yml'
 
 permissions:
@@ -42,6 +43,8 @@ jobs:
         run: node --test tests/flight_reservation_qa.test.mjs
       - name: Card, voucher concurrency and checkout revision safeguards
         run: node --test tests/flight_reservation_readiness_guards.test.mjs
+      - name: Restored original checkout and six card-network regression tests
+        run: node --test tests/flight_restored_checkout_networks.test.mjs
       - name: Simulated two-adult booking, CRM persistence and idempotent replay
         run: node --test tests/flight_reservation_isolated_e2e.test.mjs
       - name: Existing booking, passenger, payment, voucher and itinerary contracts
