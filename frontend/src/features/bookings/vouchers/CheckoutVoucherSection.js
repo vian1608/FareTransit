@@ -30,7 +30,7 @@ export default function CheckoutVoucherSection({ context, appliedVoucher, onVouc
     const normalized = String(rawCode || '').trim().toUpperCase();
     const email = String(context?.email || '').trim().toLowerCase();
     if (!normalized) { if (!restore) setError('Enter your voucher code.'); return; }
-    if (!/^\\S+@\\S+\\.\\S+$/.test(email)) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
       if (!restore) setError('Enter a valid primary contact email before applying a voucher.');
       return;
     }
