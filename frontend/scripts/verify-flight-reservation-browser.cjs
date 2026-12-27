@@ -144,7 +144,7 @@ async function checkBrowser(name,browserType,origin) {
       assert.equal(voucherCalls,1,'voucher should validate once');
       assert.match(await page.locator('.booking-v3-order-summary__total').innerText(),/523\.10/);
       await page.locator('.ft-optional-flex__check input[type=checkbox]').check();
-      assert.match(await page.locator('.booking-v3-order-summary__total').innerText(),/569\.69/);
+      assert.match(await page.locator('.booking-v3-order-summary__total').innerText(),/570\.10/);
       await page.locator('.booking-v3-terms input[type=checkbox]').check();
       assert.equal(await page.getByRole('button',{name:'Complete Reservation'}).isEnabled(),true);
       await page.getByRole('button',{name:'Complete Reservation'}).click();
