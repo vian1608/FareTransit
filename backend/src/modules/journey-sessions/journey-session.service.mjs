@@ -131,24 +131,35 @@ async function patchSession(token, type, patch = {}) {
   assertTokenType(token, type);
   const nextPayload = sanitizeValue(patch?.payload ?? patch ?? {});
   const now = new Date().toISOString();
+  const expectedUpdatedAt = patch?.expectedUpdatedAt || patch?.expected_updated_at;
+  if (type === JOURNEY_SESSION_TYPES.CHECKOUT && !expectedUpdatedAt) {
+    const error = new Error('Checkout revision is required. Refresh the checkout link before saving.');
+    error.code = 'CHECKOUT_REVISION_REQUIRED'; error.status = 409; throw error;
+  }
 
   // One conditional UPDATE only. The browser already owns the loaded payload and
   // sends its complete replacement, so autosave never becomes read-then-write fan-out.
-  const { data, error } = await supabase
+  let write = supabase
     .from('journey_sessions')
     .update({ payload: nextPayload, updated_at: now })
     .eq('token', token)
     .eq('session_type', type)
-    .neq('status', 'REVOKED')
-    .gt('expires_at', now)
-    .select(SESSION_COLUMNS)
-    .maybeSingle();
+    .eq('status', 'ACTIVE')
+    .gt('expires_at', now);
+  if (expectedUpdatedAt) write = write.eq('updated_at', expectedUpdatedAt);
+  const { data, error } = await write.select(SESSION_COLUMNS).maybeSingle();
 
   if (error) {
     const wrapped = new Error(`Unable to update travel session: ${error.message}`);
     wrapped.status = 500;
     wrapped.code = 'JOURNEY_SESSION_UPDATE_FAILED';
     throw wrapped;
+  }
+  if (!data && expectedUpdatedAt) {
+    const stale = new Error('This checkout was changed in another tab or device. Reload it to review the latest information before saving.');
+    stale.code = 'CHECKOUT_REVISION_CONFLICT';
+    stale.status = 409;
+    throw stale;
   }
   return assertUsable(data);
 }
