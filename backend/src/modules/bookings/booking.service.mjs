@@ -1,5 +1,6 @@
 import { shortFlightReferencesEnabled } from '../../shared/utils/short-flight-reference.mjs';
 import bookingRepository from './booking.repository.mjs';
+import voucherService from '../vouchers/voucher.service.mjs';
 import bookingMapper, { resolvePositiveAmount } from './booking.mapper.mjs';
 import { travellerService } from '../travellers/traveller.service.mjs';
 import { sendBookingConfirmation, sendAdminBookingAcknowledgement } from '../../integrations/resend/resend.service.mjs';
@@ -340,6 +341,25 @@ export const bookingService = {
         savedPaymentMethod || null
       );
       logger.info('[CreateBookingTiming]', { requestId: clientRequestId, stage: 'CANONICAL_MAPPING_COMPLETE', durationMs: Date.now() - tStartCanonical });
+
+      // A discounted booking is NOT successful until its voucher history is
+      // durably reserved under the DB voucher-row lock. This executes before
+      // scheduling customer/admin email, unlike the old res.json after-hook.
+      if (!isDraft && !adminCreate && payload.voucher_id) {
+        await voucherService.redeem({
+          voucherApplication: {
+            voucherId: payload.voucher_id,
+            supplierPrice: payload.supplier_price,
+            priceBeforeVoucher: payload.price_before_voucher,
+            appliedDiscount: payload.voucher_discount,
+            finalPrice: Number(payload.price_before_voucher) - Number(payload.voucher_discount),
+            minimumPayableFloor: payload.minimum_payable_floor,
+          },
+          bookingId: booking.id,
+          confirmationCode,
+          email: contactEmail,
+        });
+      }
 
       // 8 — Persist idempotency key BEFORE returning so retries are safe
       if (clientRequestId && booking?.id) {
