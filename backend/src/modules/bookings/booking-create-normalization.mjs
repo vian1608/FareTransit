@@ -18,7 +18,7 @@ const UNSAFE_CUSTOMER_PAYMENT_KEYS = new Set([
   'paymenttoken', 'paymentmethodtoken', 'provider_payment_method_id'
 ]);
 
-/** Reject unverified card credentials from the public pending-reservation API. */
+/** Reject full card credentials from the public manual-reservation API. */
 function rejectSensitiveCardPayload(payload) {
   const candidates = [payload, payload.paymentMethod, payload.payment_method, payload.billingDetails];
   const seen = new WeakSet();
@@ -27,7 +27,7 @@ function rejectSensitiveCardPayload(payload) {
     seen.add(value);
     for (const [key, nested] of Object.entries(value)) {
       if (UNSAFE_CUSTOMER_PAYMENT_KEYS.has(key.toLowerCase())) {
-        throw createValidationError('Do not enter payment card details in this reservation request. Payment is arranged separately.', 'SENSITIVE_CARD_DATA_NOT_ACCEPTED');
+        throw createValidationError('Full card numbers, security codes and unverified payment tokens must not be transmitted to FareTransit servers.', 'SENSITIVE_CARD_DATA_NOT_ACCEPTED');
       }
       if (nested && typeof nested === 'object') inspect(nested, depth + 1);
     }
