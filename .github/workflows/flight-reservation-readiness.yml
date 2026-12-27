@@ -64,7 +64,7 @@ jobs:
           node --check src/modules/travellers/traveller.service.mjs
 
   frontend-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
