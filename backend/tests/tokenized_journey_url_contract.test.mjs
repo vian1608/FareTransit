@@ -101,7 +101,8 @@ assert.match(journey, /restoreVoucher/);
 // waiting for a later sessionStorage effect.
 assert.match(journey, /<BookingVoucherPage initialJourneyPayload=\{session\.payload \|\| \{\}\} \/>/);
 assert.match(voucherCheckout, /BookingVoucherPage\(\{ initialJourneyPayload = null \}\)/);
-assert.match(voucherCheckout, /<Booking initialJourneyPayload=\{initialJourneyPayload\} \/>/);
+assert.match(voucherCheckout, /<Booking initialJourneyPayload=\\{initialJourneyPayload\\} onContactEmailChange=\\{setContactEmail\\} \\/>/);
+assert.doesNotMatch(voucherCheckout,/findContactEmail\\(/);
 assert.match(bookingPage, /function BookingPageV2\(\{ initialJourneyPayload = null \}\)/);
 assert.match(bookingPage, /initialJourneyPayload\?\.selectedFlight \|\| readSessionJson\('selectedFlight', null\)/);
 assert.match(bookingPage, /initialJourneyPayload\?\.returnFlight/);
