@@ -85,10 +85,11 @@ assert.match(passengerProfile, /persistProfiles/);
 assert.match(passengerProfile, /known_traveler_number/);
 assert.match(passengerProfile, /redress_number/);
 
-// The public form may visually accept the complete card number and CID/CVV, but
-// those values live only in PaymentCardEntry. The booking payload contains only
-// masked metadata plus billing data, and the backend still rejects sensitive keys.
+// The original card UI is mounted. Only masked references reach the API/CRM;
+// local format validation is NOT a card authorization, charge or ticket issuance.
 assert.match(paymentStep, /PaymentCardEntry/);
+assert.match(paymentStep, /Complete Secure Booking/);
+assert.match(paymentStep, /CheckoutVoucherSection/);
 assert.match(bookingPage, /getMaskedMetadata/);
 assert.match(bookingPage, /cardLast4:\s*card\.last4/);
 assert.match(bookingPage, /cardBrand:\s*card\.cardBrand/);
@@ -107,6 +108,8 @@ assert.match(manualRoutes, /payment_provider:\s*'manual'/);
 assert.match(manualRoutes, /card_last4/);
 assert.match(manualRoutes, /billing_postal_code/);
 assert.match(createNormalization, /normalized\.payment_provider = 'manual'/);
+assert.match(createNormalization, /rejectSensitiveCardPayload/);
+assert.match(createNormalization, /SENSITIVE_CARD_DATA_NOT_ACCEPTED/);
 assert.doesNotMatch(routeIndex, /nmi-vault|paypalController|whopRouter|paymentRouter/);
 
 // Checkout token is a stable idempotency identity, Flex is stored into that

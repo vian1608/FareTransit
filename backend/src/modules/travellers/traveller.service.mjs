@@ -1,6 +1,7 @@
 import travellerRepository from './traveller.repository.mjs';
 import {
   validateDateOfBirth,
+  validateLegalName,
   validatePassportNumber,
   validatePassportExpiry
 } from '../../shared/utils/validationHelpers.mjs';
@@ -24,10 +25,24 @@ export function calculateAge(dobString, departureDateString = '') {
 }
 
 export const travellerService = {
-  validateTravellers: (travellers, departureDate = '', {adminCreate=false}={}) => {
+  validateTravellers: (travellers, departureDate = '', {adminCreate=false,returnDate=''}={}) => {
     const list = Array.isArray(travellers) ? travellers : [];
     if (list.length === 0) {
       throw travellerValidationError('At least one traveler is required for booking.');
+    }
+
+    if (!adminCreate) {
+      const counts={adults:0,children:0,seatedInfants:0,lapInfants:0};
+      for(const traveler of list){
+        const role=String(traveler?.role||'adult').toLowerCase();
+        if(role==='adult')counts.adults++;
+        else if(role==='child')counts.children++;
+        else if(role==='infant' && String(traveler?.infantType||traveler?.infant_type||'ON_LAP').toUpperCase()==='IN_SEAT')counts.seatedInfants++;
+        else if(role==='infant')counts.lapInfants++;
+        else throw travellerValidationError('An unsupported passenger type was selected.');
+      }
+      if(!counts.adults || counts.lapInfants>counts.adults || counts.adults+counts.children+counts.seatedInfants>9)
+        throw travellerValidationError('Select at least one adult, no more than one lap infant per adult, and at most nine occupied seats.');
     }
 
     for (let i = 0; i < list.length; i++) {
@@ -43,6 +58,14 @@ export const travellerService = {
       if (!traveler.lastName || !traveler.lastName.trim()) {
         throw travellerValidationError(`Last name is required for ${name}.`);
       }
+      if(!adminCreate){
+        for(const [key,label,required] of [
+          ['firstName','First name',true],['middleName','Middle name',false],['lastName','Last name',true]
+        ]){
+          const result=validateLegalName(traveler[key],{required,field:label});
+          if(!result.valid)throw travellerValidationError(`Passenger ${i+1}: ${result.message}`);
+        }
+      }
       if (!adminCreate && (!traveler.gender || !String(traveler.gender).trim())) {
         throw travellerValidationError(`Gender is required for ${name}.`);
       }
@@ -56,7 +79,7 @@ export const travellerService = {
       }
 
       // Date of birth validation
-      const dobCheck = validateDateOfBirth(traveler.dateOfBirth, traveler.role || 'adult', departureDate);
+      const dobCheck = validateDateOfBirth(traveler.dateOfBirth, traveler.role || 'adult', departureDate, returnDate);
       if (!dobCheck.valid) {
         throw travellerValidationError(`${name}: ${dobCheck.message}`);
       }

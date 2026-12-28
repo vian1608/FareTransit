@@ -1,12 +1,14 @@
 import { shortFlightReferencesEnabled } from '../../shared/utils/short-flight-reference.mjs';
 import bookingRepository from './booking.repository.mjs';
+import voucherService from '../vouchers/voucher.service.mjs';
 import bookingMapper, { resolvePositiveAmount } from './booking.mapper.mjs';
 import { travellerService } from '../travellers/traveller.service.mjs';
 import { sendBookingConfirmation, sendAdminBookingAcknowledgement } from '../../integrations/resend/resend.service.mjs';
 import { itineraryMapper } from '../itineraries/itinerary.mapper.mjs';
 import bookingValidatorService from './booking-validator.service.mjs';
 import logger from '../../config/logger.mjs';
-import { validatePostalCode } from '../../shared/utils/validationHelpers.mjs';
+import { validatePostalCode,validateLegalName,normalizeLegalName } from '../../shared/utils/validationHelpers.mjs';
+import {validateContactPhone} from '../../shared/utils/phoneValidation.mjs';
 import { bookingSegments, departureOf } from '../../shared/utils/adminBookingRules.mjs';
 
 function generateConfirmationCode() {
@@ -23,6 +25,17 @@ const profileValue=(value,max=100)=>String(value??'').trim().slice(0,max)||null;
 const idempotencyStore = new Map();
 const idempotencyCache = new Map();
 
+async function assertVoucherCommittedForReplay(voucherId, bookingId) {
+  if (!voucherId) return;
+  const committed = await voucherService.hasCommittedRedemption(voucherId, bookingId);
+  if (!committed) {
+    const error = new Error('This reservation is still being finalized. Retry with the same request key.');
+    error.code = 'VOUCHER_REDEMPTION_PENDING';
+    error.status = 409;
+    throw error;
+  }
+}
+
 export const bookingService = {
   create: async (payload, {adminCreate=false}={}) => {
     const startTime = Date.now();
@@ -34,6 +47,7 @@ export const bookingService = {
     if (clientRequestId) {
       const existingBooking = await bookingRepository.getBookingByClientRequestId(clientRequestId);
       if (existingBooking) {
+        await assertVoucherCommittedForReplay(payload.voucher_id, existingBooking.id);
         logger.info(`[CreateBookingTiming] [Idempotency] Returning existing booking ${existingBooking.id} for clientRequestId ${clientRequestId}`);
         return {
           booking: existingBooking,
@@ -51,9 +65,36 @@ export const bookingService = {
 
     const segments = bookingSegments(payload.flight || {});
     const departureDate = departureOf(segments[0]) || payload.flight?.departure?.date || payload.flight?.departureDate || payload.departureDate || '';
+    const returnObjForAge=payload.returnFlight || payload.flight?.returnFlight || payload.flight?.return || null;
+    const returnDate=departureOf(Array.isArray(returnObjForAge) ? returnObjForAge[0] : returnObjForAge)
+      || returnObjForAge?.departure?.date || returnObjForAge?.departureDate || '';
+    let validContactPhone=null;
+    if(payload.actionType!=='create_draft' && !adminCreate) {
+      const email=String(payload.email||'').trim().toLowerCase();
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        const error=new Error('Enter a valid primary contact email.');
+        error.code='INVALID_CONTACT_EMAIL'; error.statusCode=400; throw error;
+      }
+      validContactPhone=validateContactPhone(payload.phone,payload.phoneCountry||'US');
+      if(!validContactPhone.valid) {
+        const error=new Error(validContactPhone.message);
+        error.code='INVALID_CONTACT_PHONE'; error.statusCode=400; throw error;
+      }
+      for(const [field,label] of [['contactFirstName','Contact first name'],['contactLastName','Contact last name']]){
+        if(payload[field]) {
+          const check=validateLegalName(payload[field],{field:label});
+          if(!check.valid) {const err=new Error(check.message);err.code='INVALID_CONTACT_NAME';err.statusCode=400;throw err;}
+        }
+      }
+      if(payload.billingPhone) {
+        const billingCheck=validateContactPhone(payload.billingPhone,payload.billingCountry||'US');
+        if(!billingCheck.valid) {const err=new Error('Billing phone: '+billingCheck.message);err.code='INVALID_BILLING_PHONE';err.statusCode=400;throw err;}
+      }
+    }
+
 
     if (payload.actionType !== 'create_draft') {
-      travellerService.validateTravellers(passengerList, departureDate, {adminCreate});
+      travellerService.validateTravellers(passengerList, departureDate, {adminCreate,returnDate});
     }
 
     // 1.5 — Validate Billing Postal/ZIP Code
@@ -87,7 +128,24 @@ export const bookingService = {
     try {
       const tStartInsert = Date.now();
       const insertRow = bookingMapper.toDatabaseInsert(confirmationCode, payloadWithPassengerName);
-      booking = await bookingRepository.createBookingRecord(insertRow);
+      try {
+        booking = await bookingRepository.createBookingRecord(insertRow);
+      } catch(insertError) {
+        // Postgres enforces unique client_request_id/idempotency_key. When two
+        // requests race across workers, return the first committed booking.
+        // A network response lost after commit is also safe to replay.
+        const duplicateKey = /(?:23505|duplicate key|unique constraint|ux_bookings_(?:client_request_id|idempotency_key))/i
+          .test(String(insertError?.message||'')+' '+String(insertError?.code||''));
+        if(!duplicateKey || !clientRequestId)throw insertError;
+        const prior=await bookingRepository.getBookingByClientRequestId(clientRequestId);
+        if(!prior?.id)throw insertError;
+        await assertVoucherCommittedForReplay(payload.voucher_id, prior.id);
+        return {
+          booking:prior,id:prior.id,
+          confirmation_code:prior.confirmation_code||prior.confirmationCode,
+          idempotentReused:true
+        };
+      }
 
       if (!booking || !booking.id) {
         throw new Error('Failed to insert booking record.');
@@ -101,7 +159,11 @@ export const bookingService = {
         travellers = await bookingRepository.insertTravellers(
           passengerList.map((p,index) => ({
             booking_id: booking.id,
-            ...(adminCreate?{passenger_sequence:index+1,is_primary:p.is_primary===true,suffix:profileValue(p.suffix,20),loyalty_program:profileValue(p.loyaltyProgram??p.loyalty_program),frequent_flyer_number:profileValue(p.frequentFlyerNumber??p.frequent_flyer_number),known_traveler_number:profileValue(p.knownTravelerNumber??p.known_traveler_number),redress_number:profileValue(p.redressNumber??p.redress_number)}:{}),
+            passenger_sequence:index+1,is_primary:adminCreate?p.is_primary===true:index===0,
+            suffix:profileValue(p.suffix,20), loyalty_program:profileValue(p.loyaltyProgram??p.loyalty_program),
+            frequent_flyer_number:profileValue(p.frequentFlyerNumber??p.frequent_flyer_number),
+            known_traveler_number:profileValue(p.knownTravelerNumber??p.known_traveler_number),
+            redress_number:profileValue(p.redressNumber??p.redress_number),
             role: (p.role || 'adult').toLowerCase(),
             title: p.title || null,
             first_name: p.firstName || '',
@@ -122,7 +184,7 @@ export const bookingService = {
 
       // 5 — Save primary contact details
       const tStartContact = Date.now();
-      const rawPhone = String(payload.phone || '').trim();
+      const rawPhone = validContactPhone?.e164 || String(payload.phone || '').trim();
       const contactEmail = String(payload.email || '').trim().toLowerCase();
       if (!contactEmail || !rawPhone) {
         const contactError = new Error('A valid primary contact email and phone number are required.');
@@ -292,6 +354,25 @@ export const bookingService = {
         savedPaymentMethod || null
       );
       logger.info('[CreateBookingTiming]', { requestId: clientRequestId, stage: 'CANONICAL_MAPPING_COMPLETE', durationMs: Date.now() - tStartCanonical });
+
+      // A discounted booking is NOT successful until its voucher history is
+      // durably reserved under the DB voucher-row lock. This executes before
+      // scheduling customer/admin email, unlike the old res.json after-hook.
+      if (!isDraft && !adminCreate && payload.voucher_id) {
+        await voucherService.redeem({
+          voucherApplication: {
+            voucherId: payload.voucher_id,
+            supplierPrice: payload.supplier_price,
+            priceBeforeVoucher: payload.price_before_voucher,
+            appliedDiscount: payload.voucher_discount,
+            finalPrice: Number(payload.price_before_voucher) - Number(payload.voucher_discount),
+            minimumPayableFloor: payload.minimum_payable_floor,
+          },
+          bookingId: booking.id,
+          confirmationCode,
+          email: contactEmail,
+        });
+      }
 
       // 8 — Persist idempotency key BEFORE returning so retries are safe
       if (clientRequestId && booking?.id) {

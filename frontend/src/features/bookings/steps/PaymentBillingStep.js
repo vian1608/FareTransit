@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AddressAutocompleteInput from '../../../shared/components/AddressAutocompleteInput';
 import PaymentCardEntry from '../components/PaymentCardEntry';
+import CheckoutVoucherSection from '../vouchers/CheckoutVoucherSection';
 import '../pages/BookingPageV3Premium.css';
 import '../pages/BookingPageV3VisualPolish.css';
 import '../pages/BookingPageV3PaymentFixes.css';
@@ -42,6 +43,9 @@ const normalizeUsState = (value, usStates = []) => {
 
 export default function PaymentBillingStep({
   paymentCardRef,
+  voucherContext,
+  appliedVoucher,
+  onVoucherChange,
   billing,
   setBilling,
   fieldErrors,
@@ -62,13 +66,13 @@ export default function PaymentBillingStep({
   const pricingSummary = useMemo(() => {
     const flightFare = money(baseFare);
     const flexAssist = tripProtection === true ? promoPrice(flightFare) : 0;
-    const total = money(flightFare + flexAssist);
+    const total = money(flightFare + flexAssist - money(appliedVoucher?.appliedDiscount));
     return {
       flightFare,
       flexAssist,
       total: total || money(reservationTotal),
     };
-  }, [baseFare, reservationTotal, tripProtection]);
+  }, [baseFare, reservationTotal, tripProtection, appliedVoucher?.appliedDiscount]);
 
   const applyBillingSuggestion = (suggestion = {}) => {
     const country = normalizeCountry(suggestion.country, countries) || billing.country || 'United States';
@@ -94,9 +98,9 @@ export default function PaymentBillingStep({
         <div>
           <p className="booking-v3-eyebrow">3. Payment & Billing</p>
           <h1>Finish your reservation</h1>
-          <p className="booking-v3-header-copy">Enter the card and billing details for this reservation, then review the final total before submitting.</p>
+          <p className="booking-v3-header-copy">Review your total and enter card details for local format validation. FareTransit staff handle airline and agency transactions separately after reviewing your reservation; submission does not itself charge or authorize your card.</p>
         </div>
-        <span className="booking-v3-secure-chip"><i className="fas fa-shield-alt" aria-hidden="true" /> Secure checkout</span>
+        <span className="booking-v3-secure-chip"><i className="fas fa-shield-alt" aria-hidden="true" /> Protected card entry</span>
       </div>
 
       <div className="booking-v3-payment-layout">
@@ -125,7 +129,7 @@ export default function PaymentBillingStep({
                 })}
               </div>
             </div>
-            <p className="booking-v3-required-note"><i className="fas fa-lock" aria-hidden="true" /> All card fields are required.</p>
+            <p className="booking-v3-required-note"><i className="fas fa-lock" aria-hidden="true" /> Card fields are checked locally. Only brand, last four digits, and expiration reference are included in the reservation record; your full card number and CID/CVV are not transmitted or stored.</p>
 
             <PaymentCardEntry
               ref={paymentCardRef}
@@ -135,6 +139,13 @@ export default function PaymentBillingStep({
               onBrandChange={setDetectedBrand}
             />
             {fieldErrors.cardholderName && <p className="booking-v3-field-error">{fieldErrors.cardholderName}</p>}
+
+            <CheckoutVoucherSection
+              context={voucherContext}
+              appliedVoucher={appliedVoucher}
+              onVoucherChange={onVoucherChange}
+              disabled={processing}
+            />
           </div>
 
           <div className="booking-v3-billing-card booking-v3-premium-surface">
@@ -206,7 +217,7 @@ export default function PaymentBillingStep({
           <p style={{fontSize:13,lineHeight:1.5}}>{notice} <a href="/refund-policy#flight-changes" target="_blank" rel="noopener noreferrer">Flight change terms</a></p>
           <label className="booking-v3-terms booking-v3-terms--premium">
             <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
-            <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link>, <Link to="/privacy-policy" target="_blank">Privacy Policy</Link>, and <Link to="/refund-policy" target="_blank">Refund Policy</Link>. I verify that passenger details match official identification.</span>
+            <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link>, <Link to="/privacy-policy" target="_blank">Privacy Policy</Link>, and <Link to="/refund-policy" target="_blank">Refund Policy</Link>. I verify the passenger details and consent to FareTransit staff contacting me to confirm the itinerary, payment instructions, and separate airline/agency transactions. Entering card details here does not authorize or charge a card.</span>
           </label>
 
           <div className="booking-v3-actions booking-v3-actions--end booking-v3-payment-actions">
@@ -224,11 +235,12 @@ export default function PaymentBillingStep({
           <div className="booking-v3-order-summary__top">
             <span className="booking-v3-summary-kicker"><i className="fas fa-plane" aria-hidden="true" /> FareTransit reservation</span>
             <h2>Your trip total</h2>
-            <p>Review the final amount before completing your reservation.</p>
+            <p>Review the quoted fare and optional services. Supplier confirmation and manual ticket issuance follow reservation submission.</p>
           </div>
 
           <div className="booking-v3-order-summary__rows">
             <div><span>Flight fare</span><strong>${pricingSummary.flightFare.toFixed(2)}</strong></div>
+            {appliedVoucher && <div><span>Voucher {appliedVoucher.code}</span><strong>−${money(appliedVoucher.appliedDiscount).toFixed(2)}</strong></div>}
             <div><span>FareTransit Flex Assist {tripProtection === true ? '· Offer' : ''}</span><strong>{tripProtection === true ? `$${pricingSummary.flexAssist.toFixed(2)}` : '$0.00'}</strong></div>
           </div>
 
@@ -251,7 +263,7 @@ export default function PaymentBillingStep({
 
           <div className="booking-v3-summary-trust">
             <div><i className="fas fa-user-check" aria-hidden="true" /><span><strong>Specialist review</strong><small>Your reservation is reviewed by FareTransit staff.</small></span></div>
-            <div><i className="fas fa-receipt" aria-hidden="true" /><span><strong>Clear total</strong><small>The amount shown here is the amount attached to this reservation request.</small></span></div>
+            <div><i className="fas fa-receipt" aria-hidden="true" /><span><strong>Clear total</strong><small>Airline and FareTransit service-fee transactions may be recorded separately. No automatic full-amount charge occurs here.</small></span></div>
           </div>
         </aside>
       </div>

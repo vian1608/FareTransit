@@ -1,0 +1,176 @@
+name: Flight Reservation Production Readiness
+
+on:
+  push:
+    branches: ['fix/flight-reservation-production-readiness']
+  pull_request:
+    paths:
+      - 'frontend/src/features/bookings/**'
+      - 'frontend/src/features/flights/**'
+      - 'frontend/src/shared/**'
+      - 'frontend/scripts/verify-flight-reservation-browser.cjs'
+      - 'backend/src/modules/bookings/**'
+      - 'backend/src/modules/travellers/**'
+      - 'backend/src/shared/**'
+      - 'backend/src/modules/itineraries/**'
+      - 'backend/tests/flight_reservation_qa.test.mjs'
+      - 'backend/src/modules/vouchers/**'
+      - 'backend/src/modules/journey-sessions/**'
+      - 'backend/migrations/126_atomic_voucher_redemption.sql'
+      - 'backend/tests/flight_reservation_readiness_guards.test.mjs'
+      - 'backend/tests/flight_restored_checkout_networks.test.mjs'
+      - '.github/workflows/flight-reservation-readiness.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-booking-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+      - run: npm ci --no-audit
+      - name: Pure QA fixture regressions
+        run: node --test tests/flight_reservation_qa.test.mjs
+      - name: Card, voucher concurrency and checkout revision safeguards
+        run: node --test tests/flight_reservation_readiness_guards.test.mjs
+      - name: Restored original checkout and six card-network regression tests
+        run: node --test tests/flight_restored_checkout_networks.test.mjs
+      - name: Simulated two-adult booking, CRM persistence and idempotent replay
+        run: node --test tests/flight_reservation_isolated_e2e.test.mjs
+      - name: Existing booking, passenger, payment, voucher and itinerary contracts
+        run: |
+          node --test tests/booking_confirmation_full_details.test.mjs tests/manual_payment_storage_contract.test.mjs
+          node tests/stabilization_checkout_card_validation_contract.test.mjs
+          node tests/voucher_system_contract.test.mjs
+          node tests/trip_addons_parity_contract.test.mjs
+          node tests/booking_end_to_end_integrity_contract.test.mjs
+          node tests/checkout_passenger_confirmation_regression.test.mjs
+          node tests/tokenized_journey_url_contract.test.mjs
+      - name: Full existing backend production-readiness regression suite
+        run: npm run verify:production-ready
+      - name: Check all new backend modules parse
+        run: |
+          node --check src/modules/bookings/booking.service.mjs
+          node --check src/shared/utils/airline-lookup.mjs
+          node --check src/shared/utils/phoneValidation.mjs
+          node --check src/shared/utils/validationHelpers.mjs
+          node --check src/modules/travellers/traveller.service.mjs
+
+  frontend-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+      - run: npm ci --no-audit
+      - name: Build the production frontend without live integrations
+        env:
+          CI: 'false'
+          REACT_APP_TEST_MODE: 'true'
+          REACT_APP_API_URL: '/api'
+        run: npm run build
+      - name: Install pinned browser QA tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/flight-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/flight-browser/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+      - name: Test synthetic checkout in Chromium Firefox and WebKit
+        env:
+          FLIGHT_BROWSER_TOOLS: ${{ runner.temp }}/flight-browser/node_modules
+        run: node scripts/verify-flight-reservation-browser.cjs
+      - name: Archive synthetic checkout screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-flight-checkout-screenshots
+          path: frontend/flight-qa-screenshots/
+          if-no-files-found: ignore
+
+  baseline-checkout-screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate screenshot script
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: candidate
+      - name: Checkout production checkout baseline (main)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          path: baseline
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: baseline/frontend/package-lock.json
+      - name: Install baseline frontend dependencies
+        run: npm ci --no-audit
+        working-directory: baseline/frontend
+      - name: Build original checkout locally with network integrations mocked
+        env:
+          CI: 'false'
+          REACT_APP_TEST_MODE: 'true'
+          REACT_APP_API_URL: '/api'
+        run: npm run build
+        working-directory: baseline/frontend
+      - name: Install isolated baseline Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/baseline-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/baseline-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture original checkout at mobile tablet desktop
+        env:
+          FLIGHT_BROWSER_TOOLS: ${{ runner.temp }}/baseline-browser/node_modules
+          FLIGHT_BROWSER_BASELINE: 'true'
+          FLIGHT_BROWSER_BUILD_DIR: ${{ github.workspace }}/baseline/frontend/build
+          FLIGHT_BROWSER_SCREENSHOTS_DIR: ${{ github.workspace }}/baseline/flight-qa-screenshots
+        run: node candidate/frontend/scripts/verify-flight-reservation-browser.cjs
+      - name: Publish original checkout screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: before-original-checkout-main
+          path: baseline/flight-qa-screenshots/
+          if-no-files-found: ignore
+
+  voucher-postgres-concurrency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-qa-only
+          POSTGRES_DB: faretransit_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: synthetic-qa-only
+      PGDATABASE: faretransit_qa
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test real Postgres voucher migration, grants, idempotency and concurrent limit
+        run: bash backend/tests/voucher-postgres-concurrency.sh

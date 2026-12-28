@@ -30,6 +30,7 @@
     "express": "^4.18.2",
     "handlebars": "^4.7.9",
     "jsonwebtoken": "^9.0.2",
+    "libphonenumber-js": "1.13.19",
     "mysql2": "^3.23.0",
     "nodemailer": "^6.9.7",
     "pdfkit": "^0.19.1",

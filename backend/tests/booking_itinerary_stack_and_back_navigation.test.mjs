@@ -74,19 +74,20 @@ assert.match(booking, /journeySessionAPI\.updateCheckout/);
 assert.doesNotMatch(booking, /setTripProtection\(null\)/);
 assert.doesNotMatch(booking, /removeItem\(FLEX_SELECTION_KEY\)[\s\S]{0,250}setProtectionSyncWarning/);
 
-// Payment visually collects the normal airline-style card and billing form.
+// Pending reservation checkout now collects billing contact details only.
 assert.match(paymentStep, /Add New Credit or Debit Card/);
 assert.match(paymentStep, /PaymentCardEntry/);
+assert.match(paymentStep, /CheckoutVoucherSection/);
 assert.match(paymentStep, /Address Line 1/);
 assert.match(paymentStep, /State\/Province/);
 assert.match(paymentStep, /Postal Code/);
-assert.match(paymentStep, /Complete Reservation/);
+assert.match(paymentStep, /Complete Secure Booking/);
 assert.match(cardEntry, /Card Number/);
 assert.match(cardEntry, /Name on Card/);
 assert.match(cardEntry, /CID\/CVV/);
 assert.match(cardEntry, /Expiration Date/);
 assert.match(cardEntry, /getMaskedMetadata/);
-assert.match(cardEntry, /CARD_NUMBER_DIGITS = 16/);
+assert.match(cardEntry, /maxCardDigits/);
 assert.match(cardEntry, /isCompleteCardNumber/);
 assert.doesNotMatch(cardEntry, /bookingAPI|sessionStorage|localStorage|fetch\(/);
 assert.match(paymentStep, /Our travel specialist may call you to confirm your itinerary based on availability/);

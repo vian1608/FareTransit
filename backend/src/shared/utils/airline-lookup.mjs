@@ -170,6 +170,67 @@ export function getCarrierLogoUrl(carrierCode) {
   return emailAirlineLogoUrl(code);
 }
 
+// Expand the physical flight legs retained in legacy fare_details. The CRM still
+// has one summary flight row per direction in older records. Never count that
+// summary as an additional physical leg when nested segments are available.
+export function expandNestedFlightSegments(rows = []) {
+  if(!Array.isArray(rows)) return [];
+  const flattened=[];
+  for(const row of rows){
+    if(!row || typeof row!=='object')continue;
+    const nested=[row.fare_details?.segments,row.fareDetails?.segments,row.segments,
+      row.price?.segments].find(v=>Array.isArray(v)&&v.length);
+    const valid=Array.isArray(nested)?nested.filter(part=>{
+      if(!part || typeof part!=='object')return false;
+      const from=part.origin_airport||part.departure_airport||part.originCode||
+        part.departureAirport||part.departure?.airport||part.origin?.code||part.origin;
+      const to=part.destination_airport||part.arrival_airport||part.destinationCode||
+        part.arrivalAirport||part.arrival?.airport||part.destination?.code||part.destination;
+      return Boolean(from&&to);
+    }):[];
+    if(valid.length<2){flattened.push(row);continue;}
+    const direction=row.journey_direction||row.leg||row.direction||'outbound';
+    valid.forEach((part,index)=>{
+      const dep=part.departure||{},arr=part.arrival||{};
+      flattened.push({
+        ...row,...part,
+        id:part.id||String(row.id||'leg')+'_segment_'+(index+1),
+        journey_direction:direction,leg:direction,
+        journey_index:part.journey_index||row.journey_index,
+        segment_sequence:index+1,
+        origin_airport:part.origin_airport||part.departure_airport||part.originCode||
+          part.departureAirport||dep.airport||part.origin?.code||part.origin,
+        destination_airport:part.destination_airport||part.arrival_airport||part.destinationCode||
+          part.arrivalAirport||arr.airport||part.destination?.code||part.destination,
+        flight_number:part.flight_number||part.flightNumber||part.number||row.flight_number||row.flightNumber,
+        carrier_code:part.carrier_code||part.carrierCode||part.marketing_carrier_code||row.carrier_code,
+        airline_name:part.airline_name||part.airlineName||part.carrier_name||row.airline_name,
+        departure_date:part.departure_date||part.departureDate||dep.date||row.departure_date,
+        departure_time_str:part.departure_time_str||part.departure_time||part.departureTime||dep.time||row.departure_time_str,
+        arrival_date:part.arrival_date||part.arrivalDate||arr.date||row.arrival_date,
+        arrival_time_str:part.arrival_time_str||part.arrival_time||part.arrivalTime||arr.time||row.arrival_time_str,
+        cabin_class:part.cabin_class||part.cabinClass||part.class||row.cabin_class,
+        stops:valid.length-1,
+        fare_details:part.fare_details && !part.fare_details.segments ? part.fare_details : null,
+        segments:null,
+      });
+    });
+  }
+  // A nested provider payload sometimes contains the same row already present
+  // in booking_itinerary_segments. Preserve only the first verified physical leg.
+  const seen=new Set();
+  return flattened.filter(row=>{
+    const direction=String(row.journey_direction||row.leg||row.direction||'outbound').toLowerCase();
+    const key=[direction,row.journey_index||'',row.origin_airport||row.departure_airport||row.originCode||'',
+      row.destination_airport||row.arrival_airport||row.destinationCode||'',
+      row.departure_date||row.departureDate||'',row.departure_time_str||row.departureTime||'',
+      row.flight_number||row.flightNumber||''].map(v=>String(v||'').trim().toUpperCase()).join('|');
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function extractRawSegments(bookingOrSegments) {
   if (Array.isArray(bookingOrSegments)) return bookingOrSegments;
   if (!bookingOrSegments || typeof bookingOrSegments !== 'object') return [];
@@ -207,7 +268,7 @@ function extractRawSegments(bookingOrSegments) {
     const candidate = b.flight_details || b.outbound_flight;
     if (candidate && typeof candidate === 'object') rawSegments = [candidate];
   }
-  return rawSegments;
+  return expandNestedFlightSegments(rawSegments);
 }
 
 function normalizeSegment(s, idx, totalInDir, bookingContext = {}, journeyIndex = 1, journeyRole = 'OUTBOUND', itineraryType = 'ONE_WAY') {
@@ -246,7 +307,7 @@ function normalizeSegment(s, idx, totalInDir, bookingContext = {}, journeyIndex 
     cabinClass: s.cabin || s.cabin_class || s.class || s.cabinClass || 'Economy',
     aircraft: s.aircraft || s.aircraft_type || s.equipment || '',
     durationMinutes: explicitDurationMinutes(s.durationMinutes ?? s.duration_minutes ?? s.duration),
-    stops: stopCount(s.stops ?? s.stop_count) ?? (Array.isArray(s.fare_details?.segments) && s.fare_details.segments.length > 1 ? s.fare_details.segments.length - 1 : 0)
+    stops: totalInDir > 1 ? totalInDir - 1 : stopCount(s.stops ?? s.stop_count)
   };
 }
 

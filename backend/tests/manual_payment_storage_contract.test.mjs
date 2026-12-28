@@ -10,6 +10,8 @@ const bookingEntry = read('frontend/src/features/bookings/pages/BookingPage.js')
 const bookingPage = read('frontend/src/features/bookings/pages/BookingPageV3.js');
 const contactStep = read('frontend/src/features/bookings/steps/ContactAssistanceStep.js');
 const cardEntry = read('frontend/src/features/bookings/components/PaymentCardEntry.js');
+const billingStep = read('frontend/src/features/bookings/steps/PaymentBillingStep.js');
+const bookingNormalization = read('backend/src/modules/bookings/booking-create-normalization.mjs');
 const bookingFixesCss = read('frontend/src/features/bookings/pages/BookingPageV3Fixes.css');
 const manualRoutes = read('backend/src/modules/secure-payments/secure-payment.routes.mjs');
 const routesIndex = read('backend/src/routes/index.mjs');
@@ -19,7 +21,7 @@ const backendEnvExample = read('backend/.env.example');
 const rootPackage = read('package.json');
 const localDevLauncher = read('scripts/dev.mjs');
 
-test('FareTransit three-stage checkout stores billing and masked card metadata without a customer gateway', async t => {
+test('FareTransit three-stage checkout stores billing without collecting customer card credentials', async t => {
   await t.test('three mandatory checkout stages and optional protection are active', () => {
     assert.match(bookingEntry, /BookingPageV3/);
     assert.match(bookingPage, /Traveller Details/);
@@ -36,18 +38,18 @@ test('FareTransit three-stage checkout stores billing and masked card metadata w
     assert.match(cardEntry, /Name on Card/);
     assert.match(cardEntry, /CID\/CVV/);
     assert.match(cardEntry, /Expiration Date/);
-    assert.match(cardEntry, /CARD_NUMBER_DIGITS = 16/);
+    assert.match(cardEntry, /cardNetworkRules/);
     assert.match(cardEntry, /isCompleteCardNumber/);
-    assert.match(cardEntry, /maxLength=\{19\}/);
-    assert.doesNotMatch(cardEntry, /passesLuhn/);
+    assert.match(cardEntry, /maxLength=\{23\}/);
+    assert.match(cardEntry, /isCompleteCardNumber/);
     assert.match(cardEntry, /getMaskedMetadata/);
     assert.doesNotMatch(cardEntry, /Collect\.js|secure\.nmi\.com|NMI_TOKENIZATION|startPaymentRequest/i);
   });
 
   await t.test('card network is detected immediately without being confused with number validity', () => {
-    assert.match(cardEntry, /\^4.*Visa/);
-    assert.match(cardEntry, /\^5.*Mastercard/);
-    assert.match(cardEntry, /\^3/);
+    assert.match(cardEntry, /detectCardBrand/);
+    assert.match(cardEntry, /isCompleteCardNumber/);
+    assert.match(cardEntry, /isValidSecurityCode/);
     assert.match(cardEntry, /American Express/);
     assert.match(cardEntry, /Card network/);
     assert.match(cardEntry, /cardNumberValid/);
@@ -55,9 +57,16 @@ test('FareTransit three-stage checkout stores billing and masked card metadata w
     assert.doesNotMatch(bookingFixesCss, /\.booking-v3-detected-brand\s*\{[^}]*display:\s*none/is);
   });
 
-  await t.test('customer checkout sends only masked metadata in the booking request', () => {
+  await t.test('public checkout restores card inputs but transmits only masked card metadata', () => {
     assert.match(bookingPage, /cardBrand:\s*card\.cardBrand/);
     assert.match(bookingPage, /cardLast4:\s*card\.last4/);
+    assert.match(bookingPage, /getMaskedMetadata/);
+    assert.match(billingStep, /PaymentCardEntry/);
+    assert.match(billingStep, /Complete Secure Booking/);
+    assert.match(billingStep, /CheckoutVoucherSection/);
+    assert.doesNotMatch(billingStep, /Payment arranged after confirmation/);
+    assert.match(bookingNormalization, /rejectSensitiveCardPayload/);
+    assert.match(bookingNormalization, /SENSITIVE_CARD_DATA_NOT_ACCEPTED/);
     assert.match(bookingPage, /billingPostalCode:\s*billing\.postalCode/);
     assert.doesNotMatch(bookingPage, /cardNumber\s*:/);
     assert.doesNotMatch(bookingPage, /\bcvv\s*:/i);

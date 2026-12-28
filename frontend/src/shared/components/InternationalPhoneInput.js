@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import {parsePhoneNumberFromString} from 'libphonenumber-js/max';
 import Select, { components } from 'react-select';
 import { countries } from '../data/locations';
 import './InternationalPhoneInput.css';
@@ -50,34 +51,54 @@ function InternationalPhoneInput({
   );
   const [localNumber, setLocalNumber] = useState('');
 
-  /* Parse incoming E.164 value */
+  // Keep the country picker synchronized with restored checkout values.
+  // Never add a second calling code to an international number pasted by a user.
   useEffect(() => {
-    if (value && value.startsWith('+')) {
-      const match = [...countries]
-        .sort((a, b) => b.dialCode.length - a.dialCode.length)
-        .find((c) => value.startsWith(c.dialCode));
-      if (match) {
-        setSelectedCountry(match);
-        setLocalNumber(value.substring(match.dialCode.length).replace(/\D/g, ''));
-      }
+    if(!String(value||'').startsWith('+'))return;
+    const parsed=parsePhoneNumberFromString(value);
+    const dial=parsed ? '+'+parsed.countryCallingCode : null;
+    const match=parsed?.country
+      ? countries.find(c=>c.code===parsed.country)
+      : countries.find(c=>c.dialCode===dial);
+    const chosen=selectedCountry?.dialCode===dial ? selectedCountry : match;
+    if(chosen && chosen.code!==selectedCountry?.code)setSelectedCountry(chosen);
+    if(parsed) {
+      const national=parsed.nationalNumber||'';
+      if(national!==localNumber)setLocalNumber(national);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // run once on mount only
+  }, [value]);
 
-  const handleCountryChange = (option) => {
+  const handleCountryChange = option => {
+    if(!option)return;
     setSelectedCountry(option);
-    onChange(option.dialCode + localNumber);
+    const digits=String(localNumber||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+    onChange(option.dialCode+digits, option.code);
   };
 
-  const handleNumberChange = (e) => {
-    const raw = e.target.value.replace(/\D/g, '');
-    setLocalNumber(raw);
-    onChange(selectedCountry.dialCode + raw);
+  const handleNumberChange = event => {
+    const typed=String(event.target.value||'').trim();
+    if(typed.startsWith('+')){
+      const parsed=parsePhoneNumberFromString(typed);
+      if(parsed){
+        const chosen=countries.find(c=>c.code===parsed.country)
+          || countries.find(c=>c.dialCode==='+'+parsed.countryCallingCode);
+        if(chosen)setSelectedCountry(chosen);
+        setLocalNumber(parsed.nationalNumber||'');
+        onChange(parsed.number,chosen?.code||selectedCountry?.code);
+        return;
+      }
+    }
+    let digits=typed.replace(/\D/g,'').slice(0,15);
+    // The national field is not another place to type the same calling code.
+    if((selectedCountry?.code==='US'||selectedCountry?.code==='CA') &&
+       digits.length===11 && digits.startsWith('1'))digits=digits.slice(1);
+    setLocalNumber(digits);
+    onChange((selectedCountry?.dialCode||'+1')+digits,selectedCountry?.code||'US');
   };
 
   /* Human-readable display per country */
   const formatLocalDisplay = (num, code) => {
-    if (code === 'US' || code === 'CA') {
+    if ((code === 'US' || code === 'CA') && num.length <= 10) {
       if (num.length > 6) return `(${num.slice(0, 3)}) ${num.slice(3, 6)}-${num.slice(6, 10)}`;
       if (num.length > 3) return `(${num.slice(0, 3)}) ${num.slice(3)}`;
       if (num.length > 0) return `(${num}`;
@@ -161,6 +182,7 @@ function InternationalPhoneInput({
         required={required}
         disabled={disabled}
         autoComplete="tel-national"
+        aria-label={label || "Contact phone number"}
       />
     </div>
   );
