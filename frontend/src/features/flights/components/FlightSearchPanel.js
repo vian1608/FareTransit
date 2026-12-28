@@ -330,35 +330,35 @@ function FlightSearchPanel({
                 {showPassengerPopup && (
                   <div className="passenger-popover" role="dialog" aria-label="Traveler selector">
                     <div className="passenger-row">
-                      <div className="passenger-label"><span className="passenger-type">Adults</span><span className="passenger-age-desc">Age 18+</span></div>
+                      <div className="passenger-label"><span className="passenger-type">Adults</span><span className="passenger-age-desc">Age 12+</span></div>
                       <div className="passenger-counters">
-                        <button type="button" className="counter-btn" onClick={() => decrementPassenger('adults')} disabled={searchData.adults <= 1}>-</button>
+                        <button type="button" aria-label="Remove adult" className="counter-btn" onClick={() => decrementPassenger('adults')} disabled={searchData.adults <= 1}>-</button>
                         <span className="counter-value">{searchData.adults}</span>
-                        <button type="button" className="counter-btn" onClick={() => incrementPassenger('adults')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
+                        <button type="button" aria-label="Add adult" className="counter-btn" onClick={() => incrementPassenger('adults')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
                       </div>
                     </div>
                     <div className="passenger-row">
-                      <div className="passenger-label"><span className="passenger-type">Children</span><span className="passenger-age-desc">Age 2-17</span></div>
+                      <div className="passenger-label"><span className="passenger-type">Children</span><span className="passenger-age-desc">Age 2–11</span></div>
                       <div className="passenger-counters">
-                        <button type="button" className="counter-btn" onClick={() => decrementPassenger('children')} disabled={searchData.children <= 0}>-</button>
+                        <button type="button" aria-label="Remove child" className="counter-btn" onClick={() => decrementPassenger('children')} disabled={searchData.children <= 0}>-</button>
                         <span className="counter-value">{searchData.children}</span>
-                        <button type="button" className="counter-btn" onClick={() => incrementPassenger('children')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
+                        <button type="button" aria-label="Add child" className="counter-btn" onClick={() => incrementPassenger('children')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
                       </div>
                     </div>
                     <div className="passenger-row">
                       <div className="passenger-label"><span className="passenger-type">Infants in seat</span><span className="passenger-age-desc">Under 2</span></div>
                       <div className="passenger-counters">
-                        <button type="button" className="counter-btn" onClick={() => decrementPassenger('infantsInSeat')} disabled={searchData.infantsInSeat <= 0}>-</button>
+                        <button type="button" aria-label="Remove infant in seat" className="counter-btn" onClick={() => decrementPassenger('infantsInSeat')} disabled={searchData.infantsInSeat <= 0}>-</button>
                         <span className="counter-value">{searchData.infantsInSeat}</span>
-                        <button type="button" className="counter-btn" onClick={() => incrementPassenger('infantsInSeat')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
+                        <button type="button" aria-label="Add infant in seat" className="counter-btn" onClick={() => incrementPassenger('infantsInSeat')} disabled={totalTravelers >= MAX_TRAVELERS}>+</button>
                       </div>
                     </div>
                     <div className="passenger-row">
                       <div className="passenger-label"><span className="passenger-type">Infants on lap</span><span className="passenger-age-desc">Under 2</span></div>
                       <div className="passenger-counters">
-                        <button type="button" className="counter-btn" onClick={() => decrementPassenger('infantsOnLap')} disabled={searchData.infantsOnLap <= 0}>-</button>
+                        <button type="button" aria-label="Remove lap infant" className="counter-btn" onClick={() => decrementPassenger('infantsOnLap')} disabled={searchData.infantsOnLap <= 0}>-</button>
                         <span className="counter-value">{searchData.infantsOnLap}</span>
-                        <button type="button" className="counter-btn" onClick={() => incrementPassenger('infantsOnLap')} disabled={searchData.infantsOnLap >= searchData.adults || totalTravelers >= MAX_TRAVELERS}>+</button>
+                        <button type="button" aria-label="Add lap infant" className="counter-btn" onClick={() => incrementPassenger('infantsOnLap')} disabled={searchData.infantsOnLap >= searchData.adults || totalTravelers >= MAX_TRAVELERS}>+</button>
                       </div>
                     </div>
                     <button type="button" className="passenger-popup-close" onClick={() => setShowPassengerPopup(false)}>Done</button>

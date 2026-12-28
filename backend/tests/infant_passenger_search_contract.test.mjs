@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateDateOfBirth } from '../src/shared/utils/validationHelpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -23,6 +24,23 @@ for (const source of [home, sharedSearch, modifyModal]) {
   assert.match(source, /infantsInSeat/);
   assert.match(source, /infantsOnLap/);
 }
+
+// Fare class labels must agree with the supplier/checkout validator, not legal adulthood.
+for (const source of [home, sharedSearch]) {
+  assert.match(source, /passenger-age-desc">Age 12\+<\/span>/);
+  assert.match(source, /passenger-age-desc">Age 2[–-]11<\/span>/);
+  assert.equal((source.match(/passenger-age-desc">Under 2<\/span>/g) || []).length, 2);
+  assert.doesNotMatch(source, /passenger-age-desc">Age (?:18\+|2[–-]17)/);
+}
+assert.match(modifyModal, /Adults \(12\+\)/);
+assert.match(modifyModal, /Children \(2-11\)/);
+const departure = '2027-03-15';
+for (const [dob, role, valid] of [
+  ['2015-03-15', 'adult', true], ['2015-03-16', 'adult', false],
+  ['2015-03-15', 'child', false], ['2015-03-16', 'child', true],
+  ['2025-03-15', 'child', true], ['2025-03-16', 'child', false],
+  ['2025-03-15', 'infant', false], ['2025-03-16', 'infant', true],
+]) assert.equal(validateDateOfBirth(dob, role, departure).valid, valid, dob + ' ' + role);
 
 assert.match(home, /infantsOnLap\s*>\s*searchData\.adults|searchData\.infantsOnLap\s*>\s*searchData\.adults/);
 assert.match(sharedSearch, /searchData\.infantsOnLap\s*>\s*searchData\.adults/);

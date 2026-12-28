@@ -17,6 +17,13 @@ export const CORE_SEO_PAGES = {
       serviceType: 'Flight booking assistance',
     },
   },
+  '/flights/call-now': {
+    pageName: 'Flight Reservations by Phone',
+    title: 'Book Flights by Phone | FareTransit',
+    description: 'Call FareTransit, an independent travel agency, to compare available new flight reservations and fares on Delta, Southwest and other airlines.',
+    socialImage: `${CANONICAL_ORIGIN}/images/hero/flight-aircraft.jpg`,
+    parent: '/flights',
+  },
   '/flights/delta': {
     pageName: 'Delta Flight Booking Assistance',
     title: 'Delta Flight Booking Assistance | Fare Transit',
@@ -101,3 +108,4 @@ export function serviceSchemaFor({ canonicalUrl, name, serviceType, areaServed =
     },
   };
 }
+

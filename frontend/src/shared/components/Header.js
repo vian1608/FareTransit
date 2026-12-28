@@ -76,7 +76,7 @@ function Header() {
     '/senior-travel',
     '/senior-travel/flight-deals',
   ]);
-  const isFlightsActive = isDeltaLanding || location.pathname === '/flights'
+  const isFlightsActive = isDeltaLanding || /^\/flights\/call-now\/?$/.test(location.pathname) || location.pathname === '/flights'
     || location.pathname === '/search' || location.pathname.startsWith('/flight-')
     || location.pathname.startsWith('/routes/flight-')
     || flightSupportPaths.has(location.pathname);
@@ -183,3 +183,4 @@ function Header() {
 }
 
 export default Header;
+
