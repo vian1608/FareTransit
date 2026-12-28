@@ -200,6 +200,7 @@ export default function SeoRouteGuard() {
   const navigate = useNavigate();
   const normalizedPath = normalizePath(location.pathname);
   const canonicalPath = CANONICAL_ALIASES[normalizedPath] || normalizedPath;
+  const isFlightCallLanding = canonicalPath === '/flights/call-now';
   const indexable = isIndexablePath(canonicalPath);
   const seo = getSeo(canonicalPath);
 
@@ -226,7 +227,7 @@ export default function SeoRouteGuard() {
   const pageName = getPageName(canonicalPath, seo);
   const robotsValue = indexable
     ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
-    : 'noindex, nofollow, noarchive';
+    : isFlightCallLanding ? 'noindex, follow, noarchive' : 'noindex, nofollow, noarchive';
 
   const webPageData = indexable ? {
     '@context': 'https://schema.org',
@@ -284,9 +285,9 @@ export default function SeoRouteGuard() {
     <Helmet>
       <meta name="robots" content={robotsValue} />
       <meta name="googlebot" content={robotsValue} />
-      {indexable && <link rel="canonical" href={canonicalUrl} />}
-      {indexable && <meta property="og:url" content={canonicalUrl} />}
-      {indexable && <meta property="og:type" content="website" />}
+      {(indexable || isFlightCallLanding) && <link rel="canonical" href={canonicalUrl} />}
+      {(indexable || isFlightCallLanding) && <meta property="og:url" content={canonicalUrl} />}
+      {(indexable || isFlightCallLanding) && <meta property="og:type" content="website" />}
       {seo?.title && <title>{seo.title}</title>}
       {seo?.description && <meta name="description" content={seo.description} />}
       {seo?.title && <meta property="og:title" content={seo.title} />}
@@ -302,3 +303,4 @@ export default function SeoRouteGuard() {
     </Helmet>
   );
 }
+

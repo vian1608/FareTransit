@@ -121,8 +121,8 @@ export default function SupportCallLayer() {
   const location = useBrowserPathname();
   const pathname = location.split('?')[0];
   if (/^\/admin(?:\/|$)/i.test(pathname) || typeof document === 'undefined') return null;
-  // The Delta landing already has a dedicated mobile call CTA.
-  if (/^\/flights\/delta\/?$/.test(pathname)) return null;
+  // Phone-focused flight landing pages own their mobile call CTA.
+  if (/^\/flights\/(?:delta|call-now)\/?$/.test(pathname)) return null;
   const publicChat = isPublicLiveChatRoute(pathname, window.location.search);
   return createPortal(
     publicChat ? <UnifiedSupportWidget /> : <SupportCallCTA
@@ -135,3 +135,4 @@ export default function SupportCallLayer() {
     document.body
   );
 }
+

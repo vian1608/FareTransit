@@ -37,6 +37,15 @@ const pages = [
     lead: 'Compare flight schedules, connections, cabin choices and reservation details before you continue.',
   },
   {
+    path: '/flights/call-now',
+    title: 'Book Flights by Phone | FareTransit',
+    description: 'Call FareTransit, an independent travel agency, to compare available new flight reservations and fares on Delta, Southwest and other airlines.',
+    h1: 'Book your next flight by phone',
+    lead: 'Speak with a FareTransit travel specialist to compare available fares on Delta, Southwest and other airlines and plan your trip.',
+    indexable: false,
+    flightCallLanding: true,
+  },
+  {
     path: '/flights/delta',
     title: 'Delta Flight Booking Assistance | Fare Transit',
     description: 'Explore available Delta flight options with Fare Transit. Contact our independent travel reservation team to discuss new flight bookings and fares.',
@@ -112,6 +121,11 @@ function setRootShell(html, page) {
     const cta = c.cta ? `<section><h2>${escapeHtml(c.cta.title)}</h2><p>${escapeHtml(c.cta.text)}</p>${links([c.cta])}</section>` : '';
     const shell = `<div id="root"><main data-seo-editorial-prerender="true" style="max-width:1000px;margin:auto;padding:3rem 6%;font-family:system-ui,sans-serif;line-height:1.7"><a href="/">FareTransit</a><h1>${escapeHtml(page.h1)}</h1><p>${escapeHtml(page.lead)}</p>${sections}<nav aria-label="Related travel information">${links(c.relatedLinks)}</nav>${cta}<p><a href="/editorial-policy">Editorial policy</a></p></main></div>`;
     return html.replace(rootRe, () => shell);
+  }
+
+  if (page.flightCallLanding) {
+    const shell = `<div id="root"><main data-flight-call-prerender="true" style="min-height:100vh;background:#f3f4f6;color:#111418;font-family:system-ui,sans-serif"><header style="padding:18px max(5%,16px);border-bottom:1px solid #e2e5ea"><a href="/" style="font-size:21px;font-weight:750;color:#111418;text-decoration:none">FareTransit</a></header><section style="max-width:1100px;margin:auto;padding:32px max(5%,16px) 44px"><p style="color:#2563eb;font-size:14px;font-weight:700">Independent flight reservation assistance</p><h1 style="max-width:740px;font-size:clamp(2rem,6vw,4.15rem);line-height:1.12;margin:16px 0">${escapeHtml(page.h1)}</h1><p style="max-width:580px;color:#464d5a;font-size:1.08rem;line-height:1.6">${escapeHtml(page.lead)}</p><a href="${SUPPORT_PHONE_HREF}" style="display:inline-flex;box-sizing:border-box;flex-direction:column;gap:4px;max-width:100%;padding:16px 24px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0e7f8f);color:#fff;font-weight:750;text-decoration:none">Call to book your flight <span data-support-phone-text="true" style="font-size:1.45rem">${SUPPORT_PHONE_DISPLAY}</span></a><p style="font-size:14px;color:#464d5a">Toll-free · New flight reservations</p><p style="max-width:550px;color:#464d5a;font-size:14px">FareTransit is an independent travel agency, not an airline or its official customer service department.</p><p><a href="/flights">Prefer to search online? Explore flights</a></p><h2>Ask about fares on your preferred airline</h2><p>Check available options on Delta, Southwest, United, American, JetBlue and Alaska. Fares and savings vary by route, dates, availability and applicable fees.</p><nav style="display:flex;flex-wrap:wrap;gap:16px"><a href="/contact">Contact</a><a href="/terms">Terms and Conditions</a><a href="/privacy-policy">Privacy Policy</a><a href="/refund-policy">Refund Policy</a></nav></section></main></div>`;
+    return html.replace(rootRe, shell);
   }
 
   if (page.deltaCallLanding) {
@@ -213,7 +227,7 @@ function renderPage(template, page) {
   );
   html = setCanonical(html, canonicalUrl);
   html = setRootShell(html, page);
-  if (page.editorial) {
+  if (page.editorial || page.flightCallLanding) {
     // CRA's template is not server-rendered by Helmet. Mark the route-specific
     // tags as managed so navigation to another route cannot keep stale canonicals
     // or duplicate index/noindex directives.
@@ -223,8 +237,10 @@ function renderPage(template, page) {
     });
     html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, tag =>
       /\bdata-rh=/.test(tag) ? tag : tag.replace(/<link/i, '<link data-rh="true"'));
-    html = addEditorialStructuredData(html, page, canonicalUrl);
-    verifyEditorialOutput(html, page, canonicalUrl);
+    if (page.editorial) {
+      html = addEditorialStructuredData(html, page, canonicalUrl);
+      verifyEditorialOutput(html, page, canonicalUrl);
+    }
   }
   return html;
 }
@@ -249,3 +265,4 @@ for (const page of pages) {
 }
 
 console.log(`Prerender complete for ${pages.length} SEO and paid landing routes.`);
+

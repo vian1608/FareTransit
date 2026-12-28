@@ -1,0 +1,131 @@
+/* Call-first page, using the actual FareTransit day/night theme tokens. */
+.ft-flight-call {
+  color: var(--ft-ink, #111418);
+  background: var(--ft-bg, #f3f4f6);
+  font-family: var(--ft-sans, system-ui, sans-serif);
+  line-height: 1.55;
+}
+.ft-flight-call *, .ft-flight-call__sticky * { box-sizing: border-box; }
+.ft-flight-call .container { max-width: 1240px; }
+.ft-flight-call h1, .ft-flight-call h2, .ft-flight-call h3, .ft-flight-call p { margin-top: 0; }
+.ft-flight-call h1, .ft-flight-call h2, .ft-flight-call h3 { color: var(--ft-ink, #111418); line-height: 1.16; }
+.ft-flight-call a:focus-visible, .ft-flight-call summary:focus-visible, .ft-flight-call__sticky a:focus-visible {
+  outline: 3px solid var(--ft-focus, #2563eb); outline-offset: 4px;
+}
+.ft-flight-call__hero {
+  padding: clamp(36px, 5.6vw, 76px) 0;
+  background: var(--ft-surface-1, #fff);
+  border-bottom: 1px solid var(--ft-border, #e2e5ea);
+}
+.ft-flight-call__hero-grid {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center; gap: clamp(24px, 4vw, 56px);
+}
+.ft-flight-call__intro { min-width: 0; }
+.ft-flight-call__eyebrow {
+  color: var(--ft-accent, #2563eb); font-size: .84rem; font-weight: 700;
+  display: flex; gap: 9px; align-items: center; margin-bottom: 16px;
+}
+.ft-flight-call h1 {
+  font-size: clamp(2.55rem, 4.5vw, 4.15rem); font-weight: 780; letter-spacing: -.033em;
+  margin-bottom: 18px; max-width: 670px;
+}
+.ft-flight-call h1 span { color: var(--ft-accent, #2563eb); }
+.ft-flight-call__lead { font-size: clamp(1rem, 1.25vw, 1.18rem); color: var(--ft-ink-2, #464d5a); max-width: 560px; margin-bottom: 24px; }
+.ft-flight-call__phone {
+  display: inline-flex; min-height: 68px; max-width: 100%; align-items: center; justify-content: center; gap: 16px;
+  padding: 13px 24px; border-radius: var(--ft-radius-lg, 12px); text-decoration: none !important;
+  background: var(--ft-cta, linear-gradient(135deg,#2563eb,#0e7f8f));
+  color: var(--ft-accent-ink, #fff) !important; border: 1px solid transparent;
+  box-shadow: var(--ft-cta-shadow, 0 8px 22px -10px rgba(37,99,235,.7));
+  font-family: var(--ft-sans, system-ui, sans-serif); transition: filter .15s ease;
+}
+.ft-flight-call__phone:hover { filter: brightness(1.08); }
+.ft-flight-call__phone > i { font-size: 1.42rem; flex: 0 0 auto; }
+.ft-flight-call__phone-copy { display: grid; gap: 3px; text-align: left; line-height: 1.18; }
+.ft-flight-call__phone-copy strong { font-size: .94rem; font-weight: 660; }
+.ft-flight-call__phone-copy [data-support-phone-text] { font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 800; letter-spacing: -.015em; }
+.ft-flight-call__phone :is(span,strong,i) { color: inherit; -webkit-text-fill-color: currentColor; }
+.ft-flight-call__hint { margin: 9px 0 13px; font-size: .82rem; font-weight: 650; color: var(--ft-ink-2, #464d5a); }
+.ft-flight-call__disclosure, .ft-flight-call__fine { color: var(--ft-ink-2, #464d5a); font-size: .86rem; line-height: 1.55; }
+.ft-flight-call__disclosure { max-width: 540px; margin-bottom: 16px; }
+.ft-flight-call__online, .ft-flight-call__fine a, .ft-flight-call__legal a {
+  color: var(--ft-accent, #2563eb); font-weight: 650; text-underline-offset: 3px;
+}
+.ft-flight-call__online { display: inline-flex; gap: 8px; align-items: center; font-size: .9rem; }
+.ft-flight-call__visual { position: relative; border-radius: var(--ft-radius-lg, 12px); overflow: hidden; min-width: 0; box-shadow: var(--ft-shadow, 0 12px 32px rgba(15,23,42,.12)); }
+.ft-flight-call__visual img { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; display: block; }
+.ft-flight-call .ft-flight-call__airlines, .ft-flight-call__section, .ft-flight-call .ft-flight-call__faq, .ft-flight-call__final { padding-top: clamp(32px,4.6vw,64px); padding-bottom: clamp(32px,4.6vw,64px); }
+.ft-flight-call__section-heading { margin-bottom: 22px; }
+.ft-flight-call__section-heading h2, .ft-flight-call__callout h2, .ft-flight-call__final h2 { font-size: clamp(1.55rem,2.4vw,2.2rem); margin-bottom: 8px; font-weight: 740; letter-spacing: -.018em; }
+.ft-flight-call__section-heading p, .ft-flight-call__card p, .ft-flight-call__callout p, .ft-flight-call__final p { color: var(--ft-ink-2, #464d5a); margin-bottom: 0; }
+.ft-flight-call__airline-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; }
+.ft-flight-call__airline, .ft-flight-call__card {
+  min-width: 0; background: var(--ft-surface-1,#fff); border: 1px solid var(--ft-border,#e2e5ea);
+  border-radius: var(--ft-radius-lg,12px); padding: 17px 14px; color: var(--ft-ink,#111418);
+}
+.ft-flight-call__airline { display: grid; gap: 7px; align-content: start; font-size: .9rem; }
+.ft-flight-call__airline i, .ft-flight-call__card > i { color: var(--ft-accent,#2563eb); font-size: 1.2rem; }
+.ft-flight-call__airline--featured { border-color: var(--ft-accent,#2563eb); background: var(--ft-button-bg,#eef4ff); }
+.ft-flight-call__airline span { color: var(--ft-ink-2,#464d5a); font-size: .76rem; }
+.ft-flight-call__fine { margin: 17px 0 0; }
+.ft-flight-call__section { background: var(--ft-surface-2,#fff); border-block: 1px solid var(--ft-border,#e2e5ea); }
+.ft-flight-call__benefit-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 15px; }
+.ft-flight-call__card { padding: 22px; }
+.ft-flight-call__card h3 { font-size: 1.1rem; margin: 14px 0 8px; }
+.ft-flight-call__card p { font-size: .9rem; }
+.ft-flight-call__callout {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  margin-top: 28px; padding: 24px; border: 1px solid var(--ft-border-strong,#cfd4dc);
+  border-radius: var(--ft-radius-lg,12px); background: var(--ft-bg,#f3f4f6);
+}
+.ft-flight-call__callout > div { min-width: 0; }
+.ft-flight-call__callout .ft-flight-call__phone { flex-shrink: 0; }
+.ft-flight-call__faq-list { max-width: 920px; display: grid; gap: 10px; }
+.ft-flight-call__faq-list details { padding: 0 18px; background: var(--ft-surface-1,#fff); border: 1px solid var(--ft-border,#e2e5ea); border-radius: var(--ft-radius,10px); }
+.ft-flight-call__faq-list summary { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 17px 0; cursor: pointer; font-weight: 650; list-style: none; }
+.ft-flight-call__faq-list summary::-webkit-details-marker { display: none; }
+.ft-flight-call__faq-list summary i { color: var(--ft-accent,#2563eb); }
+.ft-flight-call__faq-list details[open] summary i { transform: rotate(180deg); }
+.ft-flight-call__faq-list details p { padding: 0 0 16px; margin: 0; color: var(--ft-ink-2,#464d5a); }
+.ft-flight-call__final { text-align: center; background: var(--ft-surface-1,#fff); border-top: 1px solid var(--ft-border,#e2e5ea); }
+.ft-flight-call__final .ft-flight-call__phone { margin: 22px auto; }
+.ft-flight-call__legal { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 19px; font-size: .86rem; }
+.ft-flight-call__sticky { display: none; }
+body.ft-flight-call-active .tfs-customer-back-wrap, body.ft-flight-call-active .tfs-customer-back { display: none !important; }
+@media (max-width: 1000px) {
+  .ft-flight-call__airline-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ft-flight-call__benefit-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .ft-flight-call__hero { padding: 24px 0 30px; }
+  .ft-flight-call__hero-grid { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .ft-flight-call h1 { font-size: clamp(2.05rem,7.8vw,2.85rem); margin-bottom: 12px; }
+  .ft-flight-call__eyebrow { font-size: .76rem; margin-bottom: 10px; }
+  .ft-flight-call__lead { margin-bottom: 17px; font-size: 1rem; }
+  .ft-flight-call__hero .ft-flight-call__phone, .ft-flight-call__callout .ft-flight-call__phone { width: 100%; }
+  .ft-flight-call__visual img { aspect-ratio: 16/9; }
+  .ft-flight-call__callout { flex-direction: column; align-items: stretch; padding: 18px; }
+  .ft-flight-call__airline-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ft-flight-call__card { padding: 15px; }
+  body.ft-flight-call-active #root { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .ft-flight-call__sticky {
+    display: block; position: fixed; bottom: 0; inset-inline: 0; z-index: 4500;
+    background: var(--ft-surface-1,#fff); padding: 9px 14px calc(9px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ft-border-strong,#cfd4dc);
+    box-shadow: 0 -8px 24px rgba(0,0,0,.14);
+  }
+  .ft-flight-call__sticky .ft-flight-call__phone { width: 100%; min-height: 55px; justify-content: center; padding: 8px 12px; border-radius: var(--ft-radius,10px); }
+  .ft-flight-call__sticky .ft-flight-call__phone-copy { grid-template-columns: 1fr; gap: 2px; }
+  .ft-flight-call__sticky .ft-flight-call__phone-copy strong { font-size: .78rem; }
+  .ft-flight-call__sticky .ft-flight-call__phone-copy [data-support-phone-text] { font-size: 1.12rem; }
+  .ft-flight-call__sticky .ft-flight-call__phone > i { font-size: 1.15rem; }
+}
+@media (max-width: 360px) {
+  .ft-flight-call__benefit-grid { grid-template-columns: 1fr; }
+  .ft-flight-call__phone { gap: 10px; padding-inline: 13px; }
+  .ft-flight-call__airline { padding: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-flight-call__phone { transition: none; }
+}
