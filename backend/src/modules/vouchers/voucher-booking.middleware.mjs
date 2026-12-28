@@ -67,33 +67,9 @@ export async function applyVoucherPricingToBooking(req, res, next) {
 
     req.body = payload;
 
-    // Record redemption after the booking controller has successfully produced a
-    // booking id. This remains non-blocking so a history-write issue can never
-    // turn a successfully persisted booking into a duplicate customer retry.
-    if (res.locals.voucherApplication) {
-      const originalJson = res.json.bind(res);
-      res.json = (body) => {
-        const bookingId = body?.data?.booking?.id || body?.data?.id || body?.data?.booking_id || null;
-        const confirmationCode = body?.data?.booking?.confirmation_code
-          || body?.data?.booking?.confirmationCode
-          || body?.data?.confirmation_code
-          || body?.data?.confirmationCode
-          || null;
-
-        if (body?.success && bookingId) {
-          voucherService.redeem({
-            voucherApplication: res.locals.voucherApplication,
-            bookingId,
-            confirmationCode,
-            email: res.locals.voucherCustomerEmail,
-          }).catch((error) => {
-            console.error('[Voucher] Non-blocking redemption history warning:', error.message);
-          });
-        }
-        return originalJson(body);
-      };
-    }
-
+    // Redemption is now awaited by bookingService.create before email and
+    // before a successful response. A concurrent exhausted voucher must not
+    // produce a discounted booking acknowledgment.
     return next();
   } catch (error) {
     return next(error);

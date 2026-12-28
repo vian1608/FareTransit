@@ -1,42 +1,9 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 
-const CARD_NUMBER_DIGITS = 16;
-const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
-
-function detectCardBrand(value) {
-  const digits = digitsOnly(value);
-  if (!digits) return '';
-
-  // Network detection is typing feedback only. FareTransit's checkout accepts
-  // a complete 16-digit card number and leaves issuer/processor verification
-  // to the payment workflow rather than rejecting a customer on a local checksum.
-  if (/^4/.test(digits)) return 'Visa';
-  if (/^5/.test(digits)) return 'Mastercard';
-  if (/^6/.test(digits)) return 'Discover';
-
-  if (/^3/.test(digits)) {
-    if (/^3[47]/.test(digits)) return 'American Express';
-    if (/^35/.test(digits) && digits.length >= 2) return 'JCB';
-    if (/^3(0[0-5]|[68])/.test(digits) && digits.length >= 2) return 'Diners Club';
-    return 'American Express';
-  }
-
-  if (/^(2131|1800)/.test(digits)) return 'JCB';
-  return digits.length >= 6 ? 'Other' : '';
-}
-
-function maxCardDigits() {
-  return CARD_NUMBER_DIGITS;
-}
-
-function isCompleteCardNumber(value) {
-  return digitsOnly(value).length === CARD_NUMBER_DIGITS;
-}
-
-function formatCardNumber(value) {
-  const digits = digitsOnly(value).slice(0, CARD_NUMBER_DIGITS);
-  return digits.replace(/(.{4})/g, '$1 ').trim();
-}
+import {
+  CARD_NUMBER_DIGITS, digitsOnly, detectCardBrand, maxCardDigits,
+  isCompleteCardNumber, isValidSecurityCode, formatCardNumber
+} from './cardNetworkRules.mjs';
 
 function formatExpiry(value) {
   const digits = digitsOnly(value).slice(0, 4);
@@ -70,8 +37,8 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
     Boolean(String(nameOnCard || '').trim())
     && cardNumberValid
     && Boolean(expiryParts)
-    && /^\d{3,4}$/.test(securityCode)
-  ), [nameOnCard, cardNumberValid, expiryParts, securityCode]);
+    && isValidSecurityCode(securityCode, brand)
+  ), [nameOnCard, cardNumberValid, expiryParts, securityCode, brand]);
 
   useEffect(() => {
     onBrandChange?.(brand);
@@ -80,8 +47,12 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
   const getValidationMessage = () => {
     if (!String(nameOnCard || '').trim()) return 'Enter the name shown on the card.';
     const cardDigits = digitsOnly(cardNumber);
-    if (cardDigits.length !== CARD_NUMBER_DIGITS) return 'Enter the complete 16-digit card number.';
-    if (!/^\d{3,4}$/.test(securityCode)) return 'Enter a valid CID/CVV.';
+    if (!cardNumberValid) {
+      if(brand==='Unsupported network' || !brand)return 'This card network is not recognized. Please use a supported card or contact FareTransit for a secure payment link.';
+      const allowed=brand==='American Express'?'15':brand==='Diners Club'?'14 or 16':brand==='Visa'?'13, 16 or 19':brand==='JCB'?'16 to 19':'16';
+      return `Enter a valid ${brand} card number (${allowed} digits), including a valid check digit.`;
+    }
+    if (!isValidSecurityCode(securityCode, brand)) return brand==='American Express' ? 'Enter the 4-digit American Express CID.' : 'Enter the 3-digit card security code.';
     if (!expiryParts) return 'Enter a valid future expiration date in MM/YY format.';
     return '';
   };
@@ -124,10 +95,10 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
           onBlur={() => setTouched(true)}
           onChange={(event) => {
             const digits = digitsOnly(event.target.value);
-            setCardNumber(digits.slice(0, CARD_NUMBER_DIGITS));
+            setCardNumber(digits.slice(0, maxCardDigits(detectCardBrand(digits))));
           }}
           placeholder="Card Number"
-          maxLength={19}
+          maxLength={23}
           aria-invalid={showError && !cardNumberValid}
           required
         />
@@ -169,7 +140,7 @@ const PaymentCardEntry = forwardRef(function PaymentCardEntry({ nameOnCard, onNa
             onBlur={() => setTouched(true)}
             onChange={(event) => setSecurityCode(digitsOnly(event.target.value).slice(0, 4))}
             placeholder="CVV"
-            aria-invalid={showError && !/^\d{3,4}$/.test(securityCode)}
+            aria-invalid={showError && !isValidSecurityCode(securityCode, brand)}
             required
           />
           <i className="fas fa-info-circle booking-v3-cvv-info" title="The 3- or 4-digit security code printed on your card." aria-hidden="true" />

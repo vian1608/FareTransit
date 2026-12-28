@@ -11,6 +11,8 @@ export default function PassengerDetailsStep({
   pricing,
   passengers,
   passengerErrors,
+  duplicatePair,
+  onConfirmDuplicate,
   suffixOptions,
   loyaltyPrograms,
   onPassengerChange,
@@ -56,7 +58,10 @@ export default function PassengerDetailsStep({
 
         <div className="booking-v3-passenger-list">
           {passengers.map((passenger, index) => (
-            <div key={index} data-passenger-index={index} className={`passenger-card-block booking-v3-passenger${passengerErrors[index]?.length ? ' tfs-passenger-card-error' : ''}`}>
+            <fieldset key={index} data-passenger-index={index} className={`passenger-card-block booking-v3-passenger${passengerErrors[index]?.length ? ' tfs-passenger-card-error' : ''}`} style={{minWidth:0}}>
+              <legend style={{position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)'}}>
+                Passenger {index+1}, {passenger.role || 'adult'}
+              </legend>
               <div className="booking-v3-passenger-title">
                 <div><strong>Passenger {index + 1}</strong><span>{safeUpper(passenger.role || 'adult')}</span></div>
                 <small>All required fields are marked *</small>
@@ -68,9 +73,21 @@ export default function PassengerDetailsStep({
                     <option value="">Select</option><option value="Mr">Mr.</option><option value="Mrs">Mrs.</option><option value="Ms">Ms.</option><option value="Miss">Miss</option><option value="Master">Master</option><option value="Dr">Dr.</option>
                   </select>
                 </label>
-                <label className="booking-v3-field">First Name *<input value={passenger.firstName} onChange={(event) => onPassengerChange(index, 'firstName', event.target.value)} placeholder="First Name" /></label>
-                <label className="booking-v3-field">Middle Name<input value={passenger.middleName} onChange={(event) => onPassengerChange(index, 'middleName', event.target.value)} placeholder="Middle Name" /></label>
-                <label className="booking-v3-field">Last Name *<input value={passenger.lastName} onChange={(event) => onPassengerChange(index, 'lastName', event.target.value)} placeholder="Last Name" /></label>
+                <label className="booking-v3-field">First Name *
+                  <input aria-label="First name" aria-invalid={Boolean(passengerErrors[index]?.some(e=>e.startsWith('First name')))}
+                    value={passenger.firstName} onChange={(event) => onPassengerChange(index, 'firstName', event.target.value)} placeholder="First Name" />
+                  {passengerErrors[index]?.find(e=>e.startsWith('First name')) && <small role="alert" className="booking-v3-inline-error">{passengerErrors[index].find(e=>e.startsWith('First name'))}</small>}
+                </label>
+                <label className="booking-v3-field">Middle Name
+                  <input aria-label="Middle name" aria-invalid={Boolean(passengerErrors[index]?.some(e=>e.startsWith('Middle name')))}
+                    value={passenger.middleName} onChange={(event) => onPassengerChange(index, 'middleName', event.target.value)} placeholder="Middle Name" />
+                  {passengerErrors[index]?.find(e=>e.startsWith('Middle name')) && <small role="alert" className="booking-v3-inline-error">{passengerErrors[index].find(e=>e.startsWith('Middle name'))}</small>}
+                </label>
+                <label className="booking-v3-field">Last Name *
+                  <input aria-label="Last name" aria-invalid={Boolean(passengerErrors[index]?.some(e=>e.startsWith('Last name')))}
+                    value={passenger.lastName} onChange={(event) => onPassengerChange(index, 'lastName', event.target.value)} placeholder="Last Name" />
+                  {passengerErrors[index]?.find(e=>e.startsWith('Last name')) && <small role="alert" className="booking-v3-inline-error">{passengerErrors[index].find(e=>e.startsWith('Last name'))}</small>}
+                </label>
                 <label className="booking-v3-field booking-v3-suffix-field">Suffix
                   <select value={passenger.suffix} onChange={(event) => onPassengerChange(index, 'suffix', event.target.value)}>
                     {suffixOptions.map((suffix) => <option key={suffix || 'none'} value={suffix}>{suffix || '--'}</option>)}
@@ -90,16 +107,16 @@ export default function PassengerDetailsStep({
               </div>
 
               <div className="booking-v3-two-grid booking-v3-grid-gap">
-                <div className="booking-v3-field"><label>Date of Birth *</label><DateOfBirthPicker id={`dob-pass-${index}`} value={passenger.dateOfBirth} onChange={(value) => onPassengerChange(index, 'dateOfBirth', value)} /></div>
+                <div className="booking-v3-field"><label htmlFor={`dob-pass-${index}`}>Date of Birth *</label><DateOfBirthPicker id={`dob-pass-${index}`} value={passenger.dateOfBirth} onChange={(value) => onPassengerChange(index, 'dateOfBirth', value)} /></div>
                 <label className="booking-v3-field">Gender *
                   <select value={passenger.gender} onChange={(event) => onPassengerChange(index, 'gender', event.target.value)}><option value="">Select Gender</option><option value="male">Male</option><option value="female">Female</option></select>
                 </label>
               </div>
 
               <div className="booking-v3-three-grid booking-v3-grid-gap">
-                <div className="booking-v3-field"><label>Nationality</label><CountrySelect id={`nat-pass-${index}`} value={passenger.nationality} onChange={(value) => onPassengerChange(index, 'nationality', value)} /></div>
+                <div className="booking-v3-field"><label htmlFor={`nat-pass-${index}`}>Nationality</label><CountrySelect id={`nat-pass-${index}`} value={passenger.nationality} onChange={(value) => onPassengerChange(index, 'nationality', value)} /></div>
                 <label className="booking-v3-field">Passport Number<input value={passenger.passportNumber} onChange={(event) => onPassengerChange(index, 'passportNumber', event.target.value)} placeholder="Passport Number" /></label>
-                <div className="booking-v3-field"><label>Passport Expiry</label><TravelDatePicker id={`passport-exp-${index}`} value={passenger.passportExpiry} onChange={(value) => onPassengerChange(index, 'passportExpiry', value)} placeholder="YYYY-MM-DD" /></div>
+                <div className="booking-v3-field"><label htmlFor={`passport-exp-${index}`}>Passport Expiry</label><TravelDatePicker id={`passport-exp-${index}`} value={passenger.passportExpiry} onChange={(value) => onPassengerChange(index, 'passportExpiry', value)} placeholder="YYYY-MM-DD" /></div>
               </div>
 
               <div className="booking-v3-secure-flight-info">
@@ -110,11 +127,20 @@ export default function PassengerDetailsStep({
                 </div>
               </div>
 
-              {passengerErrors[index]?.length > 0 && <p className="booking-v3-inline-error">Please check: {passengerErrors[index].join(', ')}</p>}
-            </div>
+              {passengerErrors[index]?.length > 0 && <p className="booking-v3-inline-error" role="alert">Please check: {passengerErrors[index].join(', ')}</p>}
+            </fieldset>
           ))}
         </div>
 
+        {duplicatePair && (
+          <div className="booking-v3-passenger-duplicate-warning" role="alert" style={{border:'1px solid #d4a354',background:'#fffbeb',padding:'1rem',borderRadius:'12px',marginTop:16}}>
+            <strong>Possible duplicate traveler</strong>
+            <p>Passenger {duplicatePair.second} has the same legal name and birth date as Passenger {duplicatePair.first}. Please review both travelers before continuing.</p>
+            <button type="button" className="booking-v3-secondary" onClick={onConfirmDuplicate}>
+              I have checked and confirm both passengers are correct
+            </button>
+          </div>
+        )}
         <div className="booking-v3-actions booking-v3-actions--end">
           <button type="button" className="booking-v3-primary" onClick={onContinue}>Continue to Contact & Assistance <span aria-hidden="true">→</span></button>
         </div>

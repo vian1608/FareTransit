@@ -55,6 +55,9 @@ const rootRoutes = read('backend/src/routes/index.mjs');
 const app = read('frontend/src/app/App.js');
 const journeyRoutes = read('frontend/src/features/journey/TokenizedJourneyRoutes.js');
 const checkout = read('frontend/src/features/bookings/vouchers/BookingVoucherPage.js');
+const inlineVoucher = read('frontend/src/features/bookings/vouchers/CheckoutVoucherSection.js');
+const paymentStep = read('frontend/src/features/bookings/steps/PaymentBillingStep.js');
+const bookingPage = read('frontend/src/features/bookings/pages/BookingPageV3.js');
 const adminPage = read('frontend/src/features/admin/pages/AdminVouchersPage.js');
 const voucherShortcut = read('frontend/src/features/admin/components/AdminVoucherShortcut.js');
 const voucherShortcutCss = read('frontend/src/features/admin/components/AdminVoucherShortcut.css');
@@ -96,18 +99,20 @@ assert.match(app, /TokenizedBookingPage/);
 assert.match(journeyRoutes, /features\/bookings\/vouchers\/BookingVoucherPage|\.\.\/bookings\/vouchers\/BookingVoucherPage/);
 assert.match(journeyRoutes, /<BookingVoucherPage initialJourneyPayload=\{session\.payload \|\| \{\}\} \/>/);
 assert.match(app, /path="\/admin\/vouchers"/);
-assert.match(checkout, /voucherAPI\.validate/);
-assert.match(checkout, /Vouchers require a booking amount of at least \$150\.00/);
-assert.match(checkout, /60% of the ticket value/);
-
-// Checkout DOM synchronization must never observe and rewrite the same text in a
-// tight loop. This protects against Chrome's Page Unresponsive failure on /booking/c_.
-assert.match(checkout, /new MutationObserver\(scheduleSync\)/);
-assert.match(checkout, /requestAnimationFrame/);
-assert.match(checkout, /currentText !== finalText/);
-assert.doesNotMatch(checkout, /new MutationObserver\(syncCheckoutState\)/);
-assert.doesNotMatch(checkout, /characterData:\s*true/);
-assert.doesNotMatch(checkout, /setTextIfChanged\(mobileTotal,\s*finalText\)/);
+assert.match(inlineVoucher, /voucherAPI\.validate/);
+assert.match(inlineVoucher, /supplierPrice: Number\(context\.supplierPrice\)/);
+assert.match(inlineVoucher, /priceBeforeVoucher: Number\(context\.priceBeforeVoucher\)/);
+assert.match(inlineVoucher, /passengerCount: Number\(context\.passengerCount\)/);
+assert.match(inlineVoucher, /checkoutSessionToken: context\.checkoutToken/);
+assert.match(inlineVoucher, /contextKey/);
+assert.match(inlineVoucher, /sessionStorage\.setItem\(storageKey/);
+assert.match(inlineVoucher, /onVoucherChangeRef\.current\(voucher\)/);
+assert.match(paymentStep, /<CheckoutVoucherSection/);
+assert.match(paymentStep, /appliedVoucher\?\.appliedDiscount/);
+assert.match(bookingPage, /voucher_code: appliedVoucher\?\.code \|\| null/);
+assert.match(checkout, /return <Booking initialJourneyPayload/);
+// No DOM observers or booking API interception for voucher insertion.
+assert.doesNotMatch(checkout + inlineVoucher, /createPortal|MutationObserver|bookingAPI\.create\s*=/);
 assert.match(adminPage, /Minimum customer payment/);
 assert.match(adminPage, /minimumPayablePercent/);
 assert.match(adminPage, /minimumBookingAmount/);

@@ -18,6 +18,29 @@ const displayText = (value, fallback = '') => {
 
 const safeArray = value => Array.isArray(value) ? value : [];
 
+/** Layovers occur at a shared airport, so local airport times are directly comparable. */
+function layoverLabel(previous, next) {
+  if(!previous || !next) return '';
+  const airport=String(previous.destinationCode||previous.arrivalAirport||previous.arrival_airport||'').toUpperCase();
+  const nextAirport=String(next.originCode||next.departureAirport||next.departure_airport||'').toUpperCase();
+  if(!airport || !nextAirport) return 'Connecting flight details';
+  if(airport!==nextAirport) return `Airport change between ${airport} and ${nextAirport}`;
+  const endDate=String(previous.arrivalDate||previous.arrival_date||'').slice(0,10);
+  const startDate=String(next.departureDate||next.departure_date||'').slice(0,10);
+  const endTime=String(previous.arrivalTime||previous.arrival_time||'');
+  const startTime=String(next.departureTime||next.departure_time||'');
+  const dateTime=(day,time)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time.slice(0,5)))return null;
+    const timestamp=Date.parse(day+'T'+time.slice(0,5)+':00Z');
+    return Number.isFinite(timestamp)?timestamp:null;
+  };
+  const end=dateTime(endDate,endTime),start=dateTime(startDate,startTime);
+  const diff=end!==null&&start!==null?Math.round((start-end)/60000):null;
+  if(diff===null || diff<0) return `Connection at ${airport}`;
+  return `Connection at ${airport}: ${Math.floor(diff/60)}h ${String(diff%60).padStart(2,'0')}m layover`;
+}
+
+
 const AIRLINE_LOGO_SLUGS = {
   'delta': 'delta',
   'delta air lines': 'delta',
@@ -57,7 +80,13 @@ function PaymentSuccessPage() {
   const [searchParams] = useSearchParams();
 
   const confirmationCodeParam = params.confirmationCode || searchParams.get('code') || searchParams.get('booking_id');
-  const userEmailParam = searchParams.get('email');
+  useEffect(() => {
+    if (!searchParams.has('email')) return;
+    const sanitized = new URL(window.location.href);
+    sanitized.searchParams.delete('email');
+    window.history.replaceState(window.history.state, '', sanitized.pathname + sanitized.search + sanitized.hash);
+  }, [searchParams]);
+  // Legacy email URL parameters must never be used as identity or confirmation data.
 
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(null);
@@ -164,7 +193,7 @@ function PaymentSuccessPage() {
   const passengerName = displayText(booking.booking?.passengerName || booking.passenger_name || booking.passengerName, 'Valued Traveler');
   const firstName = passengerName.split(' ')[0] || 'Traveler';
   const code = displayText(booking.booking?.confirmationCode || booking.confirmation_code || booking.confirmationCode || booking.bookingId || confirmationCodeParam, 'Reservation');
-  const email = displayText(booking.booking?.email || booking.email || userEmailParam, 'Email unavailable');
+  const email = displayText(booking.booking?.email || booking.email || booking.contact?.email, 'Email unavailable');
   const phone = displayText(booking.booking?.phone || booking.phone, 'N/A');
   const bookingDate = (booking.booking?.bookingDate || booking.created_at)
     ? new Date(booking.booking?.bookingDate || booking.created_at).toLocaleDateString('en-US', {
@@ -289,13 +318,13 @@ function PaymentSuccessPage() {
           </div>
 
           <h1 className="confirmation-hero-title">
-            {isPaid ? 'Booking and Payment Confirmed' : 'Reservation Received'}
+            {isPaid ? 'Payment Collected, Booking Under Review' : 'Reservation Request Received'}
           </h1>
 
           <p className="confirmation-hero-subtitle">
             {isPaid
               ? `Thank you, ${firstName}. Your payment was successful and your reservation has been confirmed.`
-              : `Thank you, ${firstName}. Your reservation details have been received. Our team will process the booking and provide the final confirmation.`}
+              : `Thank you, ${firstName}. Your reservation request has been received. Our travel specialists will verify availability and complete ticketing. Your reservation is subject to final confirmation.`}
           </p>
 
           <div className="confirmation-status-row">
@@ -382,7 +411,7 @@ function PaymentSuccessPage() {
                           </div>
                           <div className="route-arrow">
                             <i className="fas fa-arrow-right"></i>
-                            <span className="stops-count">{seg.stops === 0 ? 'Non-stop' : `${seg.stops} stop(s)`}</span>
+                            <span className="stops-count">{outboundSegments.length > 1 ? `${outboundSegments.length - 1} stop(s)` : seg.stops === 0 ? 'Non-stop' : Number.isFinite(seg.stops) ? `${seg.stops} stop(s)` : 'Stops not recorded'}</span>
                           </div>
                           <div className="route-point">
                             <span className="airport-code">{displayText(seg.arrivalAirport || seg.destinationCode || seg.arrival_airport || seg.destination_airport)}</span>
@@ -390,6 +419,11 @@ function PaymentSuccessPage() {
                             <span className="time-date">{seg.arrivalDate || seg.arrival_date} {seg.arrivalTime || seg.arrival_time || ''}</span>
                           </div>
                         </div>
+                        {idx < outboundSegments.length - 1 && (
+                          <p className="segment-connection-note" role="note" style={{margin:'8px 12px',fontWeight:650,color:'#78350f'}}>
+                            {layoverLabel(seg,outboundSegments[idx+1])}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -421,7 +455,7 @@ function PaymentSuccessPage() {
                           </div>
                           <div className="route-arrow">
                             <i className="fas fa-arrow-right"></i>
-                            <span className="stops-count">{seg.stops === 0 ? 'Non-stop' : `${seg.stops} stop(s)`}</span>
+                            <span className="stops-count">{returnSegments.length > 1 ? `${returnSegments.length - 1} stop(s)` : seg.stops === 0 ? 'Non-stop' : Number.isFinite(seg.stops) ? `${seg.stops} stop(s)` : 'Stops not recorded'}</span>
                           </div>
                           <div className="route-point">
                             <span className="airport-code">{displayText(seg.arrivalAirport || seg.destinationCode || seg.arrival_airport || seg.destination_airport)}</span>
@@ -429,6 +463,11 @@ function PaymentSuccessPage() {
                             <span className="time-date">{seg.arrivalDate || seg.arrival_date} {seg.arrivalTime || seg.arrival_time || ''}</span>
                           </div>
                         </div>
+                        {idx < returnSegments.length - 1 && (
+                          <p className="segment-connection-note" role="note" style={{margin:'8px 12px',fontWeight:650,color:'#78350f'}}>
+                            {layoverLabel(seg,returnSegments[idx+1])}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>

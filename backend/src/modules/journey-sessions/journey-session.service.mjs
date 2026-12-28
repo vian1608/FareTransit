@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import supabase from '../../integrations/supabase/supabase.client.mjs';
 import bookingService from '../bookings/booking.service.mjs';
+import {buildCanonicalItinerary} from '../../shared/utils/airline-lookup.mjs';
 
 export const JOURNEY_SESSION_TYPES = Object.freeze({
   QUOTE: 'QUOTE',
@@ -129,25 +130,38 @@ async function getSession(token, type) {
 async function patchSession(token, type, patch = {}) {
   assertTokenType(token, type);
   const nextPayload = sanitizeValue(patch?.payload ?? patch ?? {});
-  const now = new Date().toISOString();
+  const expectedUpdatedAt = patch?.expectedUpdatedAt || patch?.expected_updated_at;
+  // Each successful update advances the timestamp even when two requests arrive
+  // within the same millisecond (PostgREST uses it as the compare-and-swap key).
+  const now = new Date(Math.max(Date.now(), (Date.parse(expectedUpdatedAt) || 0) + 1)).toISOString();
+  if (type === JOURNEY_SESSION_TYPES.CHECKOUT && !expectedUpdatedAt) {
+    const error = new Error('Checkout revision is required. Refresh the checkout link before saving.');
+    error.code = 'CHECKOUT_REVISION_REQUIRED'; error.status = 409; throw error;
+  }
 
   // One conditional UPDATE only. The browser already owns the loaded payload and
   // sends its complete replacement, so autosave never becomes read-then-write fan-out.
-  const { data, error } = await supabase
+  let write = supabase
     .from('journey_sessions')
     .update({ payload: nextPayload, updated_at: now })
     .eq('token', token)
     .eq('session_type', type)
-    .neq('status', 'REVOKED')
-    .gt('expires_at', now)
-    .select(SESSION_COLUMNS)
-    .maybeSingle();
+    .eq('status', 'ACTIVE')
+    .gt('expires_at', now);
+  if (expectedUpdatedAt) write = write.eq('updated_at', expectedUpdatedAt);
+  const { data, error } = await write.select(SESSION_COLUMNS).maybeSingle();
 
   if (error) {
     const wrapped = new Error(`Unable to update travel session: ${error.message}`);
     wrapped.status = 500;
     wrapped.code = 'JOURNEY_SESSION_UPDATE_FAILED';
     throw wrapped;
+  }
+  if (!data && expectedUpdatedAt) {
+    const stale = new Error('This checkout was changed in another tab or device. Reload it to review the latest information before saving.');
+    stale.code = 'CHECKOUT_REVISION_CONFLICT';
+    stale.status = 409;
+    throw stale;
   }
   return assertUsable(data);
 }
@@ -189,11 +203,25 @@ function normalizeFlightForConfirmation(f = {}) {
   };
 }
 
-function buildPublicReservationDto(completeBooking = {}) {
-  const rawFlights = Array.isArray(completeBooking.flights) ? completeBooking.flights : [];
-  const flights = rawFlights.map(normalizeFlightForConfirmation);
-  const outbound = flights.filter((f, index) => String(f.leg || '').toLowerCase() !== 'return' && (String(f.leg || '').toLowerCase() === 'outbound' || index === 0));
-  const returned = flights.filter((f, index) => String(f.leg || '').toLowerCase() === 'return' || (!f.leg && index > 0));
+function maskPublicEmail(value) {
+  const raw=String(value||'').trim();
+  const i=raw.indexOf('@');
+  if(i<=0)return null;
+  return raw.slice(0,1)+'*'.repeat(Math.max(3,Math.min(8,i-1)))+raw.slice(i);
+}
+function maskPublicPhone(value) {
+  const digits=String(value||'').replace(/\D/g,'');
+  return digits.length>=4?'••••'+digits.slice(-4):null;
+}
+
+export function buildPublicReservationDto(completeBooking = {}) {
+  // The r_ customer read-token flow must render the SAME physical segments as
+  // admin, email and authorization evidence. Top-level supplier flights often
+  // contain nested fare_details.segments; never call them nonstop by default.
+  const canonical = buildCanonicalItinerary(completeBooking);
+  const outbound = canonical.outbound.map(s=>({...s,leg:'outbound'}));
+  const returned = canonical.return.map(s=>({...s,leg:'return'}));
+  const flights = [...outbound,...returned];
 
   const paymentMethod = completeBooking.paymentMethod || completeBooking.payment_method || {};
   const rawLast4 = String(paymentMethod.card_last4 || paymentMethod.cardLast4 || paymentMethod.last4 || '').replace(/\D/g, '');
@@ -207,38 +235,37 @@ function buildPublicReservationDto(completeBooking = {}) {
       status: completeBooking.status,
       paymentStatus: completeBooking.payment_status || completeBooking.paymentStatus,
       passengerName: completeBooking.passenger_name || completeBooking.customerName || null,
-      email: completeBooking.email || null,
-      phone: completeBooking.phone || null,
+      email: maskPublicEmail(completeBooking.email),
+      phone: maskPublicPhone(completeBooking.phone),
       totalAmount: Number.isFinite(total) && total > 0 ? total : null,
       currency: String(completeBooking.currency || 'USD').toUpperCase(),
       bookingDate: completeBooking.created_at || null,
     },
     flights,
-    itinerary: { outbound, return: returned },
+    itinerary: { ...canonical, outbound, return: returned },
     travellers: Array.isArray(completeBooking.travellers)
       ? completeBooking.travellers.map(normalizePassengerForConfirmation)
       : [],
     contact: Array.isArray(completeBooking.contacts) && completeBooking.contacts[0]
       ? {
-          email: completeBooking.contacts[0].email || completeBooking.email || null,
-          phone: completeBooking.contacts[0].phone_number || completeBooking.contacts[0].phone || completeBooking.phone || null,
+          email: maskPublicEmail(completeBooking.contacts[0].email||completeBooking.email),
+          phone: maskPublicPhone(completeBooking.contacts[0].phone_number||completeBooking.contacts[0].phone||completeBooking.phone),
         }
-      : { email: completeBooking.email || null, phone: completeBooking.phone || null },
+      : { email: maskPublicEmail(completeBooking.email), phone: maskPublicPhone(completeBooking.phone) },
     cardReference: {
       cardholderName: paymentMethod.cardholder_name || paymentMethod.cardholderName || completeBooking.passenger_name || null,
       cardBrand: paymentMethod.card_brand || paymentMethod.cardBrand || null,
       last4,
       expMonth: paymentMethod.card_exp_month || paymentMethod.cardExpMonth || null,
       expYear: paymentMethod.card_exp_year || paymentMethod.cardExpYear || null,
+      // Customer-facing links do not disclose billing street addresses or full
+      // contact telephone numbers, even when the r_ token is available.
       billingAddress: [
-        paymentMethod.billing_address_line1 || paymentMethod.billingAddressLine1 || paymentMethod.billingAddress,
-        paymentMethod.billing_address_line2 || paymentMethod.billingAddressLine2,
         paymentMethod.billing_city || paymentMethod.billingCity,
         paymentMethod.billing_state || paymentMethod.billingState,
-        paymentMethod.billing_postal_code || paymentMethod.billingPostalCode,
         paymentMethod.billing_country || paymentMethod.billingCountry,
       ].filter(Boolean).join(', ') || null,
-      billingPhone: paymentMethod.billing_phone || paymentMethod.billingPhone || completeBooking.phone || null,
+      billingPhone: maskPublicPhone(paymentMethod.billing_phone || paymentMethod.billingPhone || completeBooking.phone),
     },
   };
 }

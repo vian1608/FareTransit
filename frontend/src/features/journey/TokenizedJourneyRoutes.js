@@ -176,8 +176,8 @@ function restoreVoucher(voucher) {
     const section = input.closest('.tfs-voucher-checkout');
     if (!section || section.querySelector('.tfs-voucher-applied')) return;
     setNativeValue(input, voucher.code);
-    const button = Array.from(section.querySelectorAll('button')).find((node) => /apply/i.test(node.textContent || ''));
-    button?.click();
+    // Restoring the code is harmless. Eligibility must be revalidated against
+    // the current checkout contact by the voucher component, not auto-applied.
   }, 1150);
 }
 
@@ -198,16 +198,24 @@ function restoreCheckoutDraft(payload = {}) {
   restoreVoucher(payload.voucher);
 }
 
-function CheckoutDraftPersistence({ token, initialPayload }) {
+function CheckoutDraftPersistence({ token, initialPayload, initialUpdatedAt }) {
   const payloadRef = useRef(initialPayload || {});
   const timerRef = useRef(null);
   const lastSerializedRef = useRef('');
+  const saveQueueRef = useRef(Promise.resolve());
+  const revisionRef = useRef(initialUpdatedAt);
+  const conflictRef = useRef(false);
+  const [conflict, setConflict] = useState(false);
 
   useEffect(() => {
     payloadRef.current = initialPayload || {};
+    revisionRef.current = initialUpdatedAt;
+    conflictRef.current = false;
+    setConflict(false);
     restoreCheckoutDraft(payloadRef.current);
 
     const save = () => {
+      if (conflictRef.current) return;
       const formDraft = collectFormDraft();
       const voucher = readJsonStorage('tfsAppliedVoucher', null);
       const nextPayload = {
@@ -219,7 +227,24 @@ function CheckoutDraftPersistence({ token, initialPayload }) {
       if (serialized === lastSerializedRef.current) return;
       lastSerializedRef.current = serialized;
       payloadRef.current = nextPayload;
-      journeySessionAPI.updateCheckout(token, { payload: nextPayload }).catch(() => {/* non-blocking draft save */});
+      // Serialize writes within this tab: an older slow response must never
+      // overwrite a newer local draft on the backend.
+      saveQueueRef.current = saveQueueRef.current
+        .catch(()=>{})
+        .then(async () => {
+          if (conflictRef.current) return;
+          const result = await journeySessionAPI.updateCheckout(token, {
+            payload: nextPayload, expectedUpdatedAt: revisionRef.current,
+          });
+          revisionRef.current = result?.data?.updatedAt || revisionRef.current;
+        })
+        .catch((error) => {
+          if (error?.response?.status === 409) {
+            conflictRef.current = true;
+            setConflict(true);
+          }
+          // Other failures preserve the local draft for the next save attempt.
+        });
     };
 
     const schedule = () => {
@@ -237,9 +262,13 @@ function CheckoutDraftPersistence({ token, initialPayload }) {
       document.removeEventListener('change', schedule, true);
       document.removeEventListener('click', schedule, true);
     };
-  }, [token, initialPayload]);
+  }, [token, initialPayload, initialUpdatedAt]);
 
-  return null;
+  return conflict ? (
+    <p role="alert" style={{margin:12,padding:12,border:'1px solid #b91c1c',borderRadius:8}}>
+      This checkout was updated in another tab or device. Your edits remain on this device; refresh to review the latest saved reservation before submitting.
+    </p>
+  ) : null;
 }
 
 export function ReturnFlightBootstrap() {
@@ -393,7 +422,7 @@ export function TokenizedBookingPage() {
   return (
     <>
       <BookingVoucherPage initialJourneyPayload={session.payload || {}} />
-      <CheckoutDraftPersistence token={checkoutToken} initialPayload={session.payload || {}} />
+      <CheckoutDraftPersistence token={checkoutToken} initialPayload={session.payload || {}} initialUpdatedAt={session.updatedAt} />
     </>
   );
 }

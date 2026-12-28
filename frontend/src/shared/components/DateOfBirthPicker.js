@@ -26,6 +26,8 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
         setCalMonth(parseInt(m, 10) - 1);
         setCalYear(parseInt(y, 10));
       }
+    } else {
+      setInputValue('');
     }
   }, [value]);
 
@@ -37,26 +39,15 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
       const spaceAbove = rect.top;
       const popupHeight = 350; // approx
       
-      let top = rect.bottom + window.scrollY + 5;
-      if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
-        top = rect.top + window.scrollY - popupHeight - 5;
-      }
-      
-      let left = rect.left + window.scrollX;
-      let width = Math.max(rect.width, 320);
-      if (window.innerWidth < 480) {
-        left = Math.max(10, (window.innerWidth - 300) / 2);
-        width = window.innerWidth - 20;
-      } else if (left + width > window.innerWidth) {
-        left = Math.max(10, window.innerWidth - width - 10);
-      }
-      
+      const width=Math.min(360,window.innerWidth-20);
+      let top=rect.bottom+5;
+      if(spaceBelow<popupHeight && spaceAbove>spaceBelow) top=rect.top-popupHeight-5;
+      top=Math.min(Math.max(8,top),Math.max(8,window.innerHeight-popupHeight-8));
+      const left=Math.min(Math.max(10,rect.left),Math.max(10,window.innerWidth-width-10));
       setPopupStyle({
-        position: 'absolute',
-        top: `${top}px`,
-        left: `${left}px`,
-        width: `${width}px`,
-        zIndex: 9999
+        position:'fixed',top:`${top}px`,left:`${left}px`,
+        width:`${width}px`,maxHeight:'calc(100dvh - 16px)',
+        overflowY:'auto',zIndex:10030
       });
     }
     setViewMode('days');
@@ -75,6 +66,16 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(()=>{
+    if(!isOpen)return;
+    const close=event=>{
+      if(event.key!=='Escape')return;
+      setIsOpen(false); inputRef.current?.focus();
+    };
+    document.addEventListener('keydown',close);
+    return()=>document.removeEventListener('keydown',close);
+  },[isOpen]);
 
   const handleInputChange = (e) => {
     let val = e.target.value.replace(/[^0-9/]/g, '');
@@ -130,12 +131,12 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
   const renderDays = () => (
     <>
       <div className="dob-header">
-        <button type="button" onClick={() => setCalMonth(p => p === 0 ? (setCalYear(y => y - 1), 11) : p - 1)}>&lt;</button>
+        <button type="button" aria-label="Previous month" onClick={() => setCalMonth(p => p === 0 ? (setCalYear(y => y - 1), 11) : p - 1)}>&lt;</button>
         <div className="dob-header-selectors">
-          <span onClick={() => setViewMode('months')} role="button" tabIndex={0}>{monthNames[calMonth]}</span>
-          <span onClick={() => { setViewMode('years'); setYearPage(Math.floor(calYear / 20) * 20); }} role="button" tabIndex={0}>{calYear}</span>
+          <span onClick={() => setViewMode('months')} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setViewMode('months');}}} role="button" tabIndex={0}>{monthNames[calMonth]}</span>
+          <span onClick={() => { setViewMode('years'); setYearPage(Math.floor(calYear / 20) * 20); }} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setViewMode('years');setYearPage(Math.floor(calYear/20)*20);}}} role="button" tabIndex={0}>{calYear}</span>
         </div>
-        <button type="button" disabled={calYear === today.getFullYear() && calMonth === today.getMonth()} onClick={() => setCalMonth(p => p === 11 ? (setCalYear(y => y + 1), 0) : p + 1)}>&gt;</button>
+        <button type="button" aria-label="Next month" disabled={calYear === today.getFullYear() && calMonth === today.getMonth()} onClick={() => setCalMonth(p => p === 11 ? (setCalYear(y => y + 1), 0) : p + 1)}>&gt;</button>
       </div>
       <div className="dob-weekdays">
         {['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => <span key={w}>{w}</span>)}
@@ -147,7 +148,7 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
           const isSelected = value === `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
           return (
             <button
-              key={idx} type="button" className={`dob-day ${isSelected ? 'selected' : ''}`}
+              key={idx} type="button" aria-label={`${monthNames[calMonth]} ${day}, ${calYear}`} className={`dob-day ${isSelected ? 'selected' : ''}`}
               disabled={disabledState} onClick={() => handleSelectDay(day)}
             >{day}</button>
           );
@@ -212,13 +213,13 @@ function DateOfBirthPicker({ id, value, onChange, label, placeholder = 'MM/DD/YY
           onFocus={handleOpen}
           autoComplete="off"
         />
-        <button type="button" className="dob-icon-btn" onClick={handleOpen} disabled={disabled} tabIndex={-1}>
+        <button type="button" className="dob-icon-btn" onClick={handleOpen} disabled={disabled} aria-label="Choose date of birth" aria-expanded={isOpen}>
           <i className="far fa-calendar-alt"></i>
         </button>
       </div>
 
       {isOpen && createPortal(
-        <div className="dob-popover" ref={popupRef} style={popupStyle}>
+        <div className="dob-popover" ref={popupRef} style={popupStyle} role="dialog" aria-label="Date of birth calendar">
           {viewMode === 'days' && renderDays()}
           {viewMode === 'months' && renderMonths()}
           {viewMode === 'years' && renderYears()}
