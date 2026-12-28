@@ -10,6 +10,7 @@ const wrapper = read('frontend/src/features/admin/pages/AdminDashboardPage.js');
 const workspace = read('frontend/src/features/admin/components/AdminBookingWorkspace.js');
 const workspaceCss = read('frontend/src/features/admin/components/AdminBookingWorkspace.css');
 const management = read('frontend/src/features/admin/components/AdminBookingManagementPanel.js');
+const evidenceHook = read('frontend/src/features/admin/useEvidenceDownload.js');
 const managementCss = read('frontend/src/features/admin/components/AdminBookingManagementPanel.css');
 const adminEnhancementsCss = read('frontend/src/features/admin/pages/AdminDashboardEnhancements.css');
 const header = read('frontend/src/shared/components/Header.js');
@@ -93,7 +94,8 @@ test('admin booking route is a dedicated compact booking workspace', async t => 
 
     assert.match(management, /AdminGdsImportModalV2/, 'Itinerary editor must support the existing GDS/JSON importer.');
     assert.match(management, /AdminEmailPreviewModal/, 'Email actions must retain preview support.');
-    assert.match(management, /authorization-pdf/, 'Authorization evidence download must remain available.');
+    assert.match(management, /useEvidenceDownload/, 'Management must use the guarded evidence download hook.');
+    assert.match(evidenceHook, /authorization-pdf/, 'Authorization evidence download must remain available.');
     assert.match(management, /Safe card metadata only/, 'Billing editor must explicitly explain that only safe card metadata is stored.');
     assert.doesNotMatch(
       management,
