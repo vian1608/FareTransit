@@ -148,7 +148,8 @@ assert.match(indexHtml, /"alternateName": \["Fare Transit", "Fare Transit LLC"\]
 assert.match(indexHtml, /"alternateName": "Fare Transit"/);
 assert.match(indexHtml, /<title>FareTransit \(Fare Transit\) \| Flights, Hotels & Car Rental Assistance<\/title>/);
 assert.match(indexHtml, /"@type": "PostalAddress"/);
-assert.match(indexHtml, /"addressLocality": "Casper"/);
+assert.match(indexHtml, /"addressLocality": "Sheridan"/);
+assert.match(indexHtml, /"postalCode": "82801"/);
 assert.match(indexHtml, /Flights, Hotels & Car Rental Assistance/);
 
 const vercelConfig = JSON.parse(vercel);
