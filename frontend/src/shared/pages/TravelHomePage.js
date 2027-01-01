@@ -36,7 +36,7 @@ export default function TravelHomePage() {
           <div className="hero-slider__content ft-home-shared-content">
             <p className="hero-slider__eyebrow">Flights · Hotels · Car Rentals</p>
             <h1 id="travel-home-title" className="hero-slider__title">Travel Booking Assistance for Flights, Hotels &amp; Car Rentals</h1>
-            <p className="hero-slider__lead">Compare travel options and move from trip planning to a clear, trackable reservation request with real human support.</p>
+            <p className="hero-slider__lead">FareTransit is an independent travel agency. Compare flight, hotel and car rental options and get real human reservation assistance.</p>
             <div className="ft-visual-actions">
               <Link className="ft-visual-button" to="/flights">Start with Flights <span aria-hidden="true">→</span></Link>
               <a className="ft-visual-button ft-visual-button--glass" href={SUPPORT_PHONE_HREF}>Call {SUPPORT_PHONE_DISPLAY}</a>
@@ -78,6 +78,7 @@ export default function TravelHomePage() {
         <section className="ft-visual-section" aria-labelledby="travel-process-title">
           <p className="ft-visual-kicker">Clear reservation support</p>
           <h2 id="travel-process-title">How FareTransit helps</h2>
+          <p>Also known as Fare Transit, we provide independent travel reservation assistance. <Link className="ft-visual-link" to="/about">About FareTransit</Link></p>
           <div className="ft-visual-process">
             <article><span>1</span><h3>Tell us the trip</h3><p>Start with your route or destination, dates, traveler count and the service you need.</p></article>
             <article><span>2</span><h3>Review practical options</h3><p>Compare schedules, stay locations, cancellation terms or vehicle and pickup details.</p></article>

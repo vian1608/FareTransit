@@ -3,8 +3,8 @@ export const CANONICAL_ORIGIN = 'https://www.faretransit.com';
 export const CORE_SEO_PAGES = {
   '/': {
     pageName: 'FareTransit',
-    title: 'FareTransit | Flights, Hotels & Car Rental Assistance',
-    description: 'Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit.',
+    title: 'FareTransit (Fare Transit) | Flights, Hotels & Car Rental Assistance',
+    description: 'Plan flights, hotels and car rentals with FareTransit (Fare Transit), an independent travel agency offering personalized reservation assistance.',
     socialImage: `${CANONICAL_ORIGIN}/favicon.png`,
   },
   '/flights': {

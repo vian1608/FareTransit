@@ -24,10 +24,10 @@ const editorialPages = editorialMetadata.map(meta => ({ ...meta, h1: editorialCo
 const pages = [
   {
     path: '/',
-    title: 'FareTransit | Flights, Hotels & Car Rental Assistance',
-    description: 'Plan flights, hotels and car rentals with clear travel information and real human reservation assistance from FareTransit.',
+    title: 'FareTransit (Fare Transit) | Flights, Hotels & Car Rental Assistance',
+    description: 'Plan flights, hotels and car rentals with FareTransit (Fare Transit), an independent travel agency offering personalized reservation assistance.',
     h1: 'Travel Booking Assistance for Flights, Hotels & Car Rentals',
-    lead: 'Compare travel options and move from planning to a clear reservation request with real human support.',
+    lead: 'FareTransit is an independent travel agency. Compare flight, hotel and car rental options and get real human reservation assistance.',
   },
   {
     path: '/flights',
@@ -143,7 +143,7 @@ function setRootShell(html, page) {
   const airportNav = page.airportCode
     ? `<a href="/car-rental/airport">Airport Car Rentals</a>`
     : '';
-  const shell = `<div id="root"><main data-seo-prerender="true" style="min-height:60vh;padding:5rem 8%;background:#f8fafc;color:#0f172a;font-family:Inter,Arial,sans-serif"><p style="font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#8b1538">FareTransit</p><h1 style="max-width:900px;font-size:clamp(2.2rem,5vw,4.2rem);line-height:1.05;margin:.5rem 0 1rem">${escapeHtml(page.h1)}</h1><p style="max-width:860px;font-size:1.1rem;line-height:1.7;color:#475569">${escapeHtml(page.lead)}</p><nav aria-label="Travel services" style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.5rem"><a href="/flights">Flights</a><a href="/hotels">Hotels</a><a href="/car-rentals">Car Rentals</a>${airportNav}</nav></main></div>`;
+  const shell = `<div id="root"><main data-seo-prerender="true" style="min-height:60vh;padding:5rem 8%;background:#f8fafc;color:#0f172a;font-family:Inter,Arial,sans-serif"><p style="font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#8b1538">FareTransit</p><h1 style="max-width:900px;font-size:clamp(2.2rem,5vw,4.2rem);line-height:1.05;margin:.5rem 0 1rem">${escapeHtml(page.h1)}</h1><p style="max-width:860px;font-size:1.1rem;line-height:1.7;color:#475569">${escapeHtml(page.lead)}</p><nav aria-label="Travel services" style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.5rem"><a href="/flights">Flights</a><a href="/hotels">Hotels</a><a href="/car-rentals">Car Rentals</a>${page.path === '/' ? '<a href="/about">About FareTransit</a><a href="/contact">Contact</a>' : ''}${airportNav}</nav></main></div>`;
   return html.replace(rootRe, shell);
 }
 
@@ -227,12 +227,12 @@ function renderPage(template, page) {
   );
   html = setCanonical(html, canonicalUrl);
   html = setRootShell(html, page);
-  if (page.editorial || page.flightCallLanding) {
+  {
     // CRA's template is not server-rendered by Helmet. Mark the route-specific
     // tags as managed so navigation to another route cannot keep stale canonicals
     // or duplicate index/noindex directives.
     html = html.replace(/<meta\b[^>]*>/gi, tag => {
-      if (!/(?:name=["'](?:description|robots|googlebot|twitter:title|twitter:description)["']|property=["']og:(?:title|description|url)["'])/i.test(tag)) return tag;
+      if (!/(?:name=["'](?:description|robots|googlebot|twitter:title|twitter:description|twitter:card|twitter:image)["']|property=["']og:(?:title|description|url|type|image)["'])/i.test(tag)) return tag;
       return /\bdata-rh=/.test(tag) ? tag : tag.replace(/<meta/i, '<meta data-rh="true"');
     });
     html = html.replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, tag =>

@@ -144,6 +144,9 @@ assert.match(indexHtml, /name="robots" content="index, follow/);
 assert.match(indexHtml, /"@type": "TravelAgency"/);
 assert.match(indexHtml, /"@type": "WebSite"/);
 assert.match(indexHtml, /"legalName": "FareTransit LLC"/);
+assert.match(indexHtml, /"alternateName": \["Fare Transit", "Fare Transit LLC"\]/);
+assert.match(indexHtml, /"alternateName": "Fare Transit"/);
+assert.match(indexHtml, /<title>FareTransit \(Fare Transit\) \| Flights, Hotels & Car Rental Assistance<\/title>/);
 assert.match(indexHtml, /"@type": "PostalAddress"/);
 assert.match(indexHtml, /"addressLocality": "Casper"/);
 assert.match(indexHtml, /Flights, Hotels & Car Rental Assistance/);
@@ -155,6 +158,12 @@ const canonicalHostRedirect = (vercelConfig.redirects || []).find((rule) =>
 assert.ok(canonicalHostRedirect, 'Missing non-www to www host redirect.');
 assert.equal(canonicalHostRedirect.destination, 'https://www.faretransit.com/:path*');
 assert.equal(canonicalHostRedirect.permanent, true);
+
+const legacyLondonRedirect = (vercelConfig.redirects || []).find((rule) => rule.source === '/flight-nyc-to-lon');
+assert.equal(legacyLondonRedirect?.destination, 'https://www.faretransit.com/routes/flight-nyc-to-lon');
+assert.equal(legacyLondonRedirect?.permanent, true);
+assert.equal(sitemapPaths.includes('/flight-nyc-to-lon'), false);
+assert.ok(sitemapPaths.includes('/routes/flight-nyc-to-lon'));
 
 const legacyLaxRedirect = (vercelConfig.redirects || []).find((rule) => rule.source === '/car-rentals/lax');
 assert.equal(legacyLaxRedirect?.destination, 'https://www.faretransit.com/car-rental/airport/lax');
