@@ -16,6 +16,11 @@
   },
   "redirects": [
     {
+      "source": "/flight-nyc-to-lon",
+      "destination": "https://www.faretransit.com/routes/flight-nyc-to-lon",
+      "permanent": true
+    },
+    {
       "source": "/car-rentals/lax",
       "destination": "https://www.faretransit.com/car-rental/airport/lax",
       "permanent": true

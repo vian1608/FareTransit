@@ -117,7 +117,7 @@ mustContain(seoGuard, "parent: '/car-rentals'", 'Car breadcrumb parent');
 mustContain(seoGuard, "{ path: '/car-rental/airport', label: 'Airport Car Rentals' }", 'Airport nested breadcrumb parent');
 mustContain(seoConfig, "parent: '/flights'", 'Flight breadcrumb parent');
 
-mustContain(indexHtml, '<title>FareTransit | Flights, Hotels & Car Rental Assistance</title>', 'Broad default title');
+mustContain(indexHtml, '<title>FareTransit (Fare Transit) | Flights, Hotels & Car Rental Assistance</title>', 'Broad default title');
 mustContain(indexHtml, 'flights, hotels and car rentals', 'Broad default description/schema');
 
 ['miami', 'new-york', 'las-vegas', 'orlando'].forEach((slug) => {
